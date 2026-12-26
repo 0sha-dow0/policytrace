@@ -1,0 +1,26 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Build output
+target/
+node_modules/
+dist/
+.vite/
+
+# Tools and OS
+.DS_Store
+.idea/
+.vscode/
+*.log
+.lavish/
+supabase/.temp/
+.claude/worktrees/
+.claude/settings.local.json
+
+# Test output
+test-results/
+playwright-report/

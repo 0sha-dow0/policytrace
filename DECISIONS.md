@@ -1,0 +1,72 @@
+# Decision log
+
+Newest first. Each entry: decision, options considered, reason.
+
+## 2026-12-26: Libraries (SPEC 19)
+
+- **Decision:** All approved.
+  - Backend: Spring Boot 4.2.1 (Web, Security, Data JPA, Validation, Actuator), Flyway 12.11 with `flyway-database-postgresql`, PostgreSQL driver 42.7.15, Stripe Java 35.0.0, springdoc 3.3.1. Tests: JUnit 6.1, Testcontainers 2.0.5, jqwik 1.10.2.
+  - Frontend: React 19.3, Vite 8.4, TypeScript 7.1, MUI 9.6 with Emotion and MUI icons, React Router 8.5, TanStack Query 5.108. Tests: Vitest 5.1, Testing Library with jsdom, Playwright 1.66.
+- **Options considered:** The list above; Spring Boot 3.5 instead of 4.2.
+- **Reason:** Spring Boot 3.5's free support ended in June 2026. The additions to SPEC 19 are required by, or standard with, approved libraries.
+- **Assumption:** jqwik is built for the JUnit 5 platform. It is checked on JUnit 6 in Milestone 2.
+
+## 2026-12-26: Keeping pricing pure (SPEC 6)
+
+- **Decision:** `pricing` is a separate Maven module with no Spring or database dependency. It is still one Spring Boot application.
+- **Options considered:** Separate Maven module; package plus an ArchUnit test; package only, by convention.
+- **Reason:** The build fails if pricing code ever uses database or web code. No extra library.
+
+## 2026-12-26: DocuSign code (SPEC 10)
+
+- **Decision:** Call the DocuSign REST API directly with Spring's HTTP client. The JWT login token is signed with Java's built-in crypto.
+- **Options considered:** Direct REST calls; the official `docusign-esign-java` SDK.
+- **Reason:** Only four calls are needed. No extra library, which matters with 512 MB of memory. The SDK brings Jersey, a second Jackson, and BouncyCastle.
+
+## 2026-12-26: Claims (SPEC 14.3)
+
+- **Decision:** Confirmed as proposed. The policyholder reports date, description and amount. The incident date must be inside active coverage. The broker approves or rejects with a reason. No money is paid out.
+- **Options considered:** The SPEC proposal.
+- **Reason:** Confirms the SPEC proposal.
+
+## 2026-12-26: Commissions (SPEC 14.2)
+
+- **Decision:** Confirmed as proposed. The broker earns 10% of each premium entry, including reversals and credits. None on the early cancellation fee. Shown only to the broker.
+- **Options considered:** The SPEC proposal.
+- **Reason:** Confirms the SPEC proposal.
+
+## 2026-12-26: Harbor Books demo customer (SPEC 13)
+
+- **Decision:** Harbor Books stays the renewal example, as written in SPEC 13.
+- **Options considered:** Keep as the renewal example; make it the cancellation example; keep as a plain second customer; remove it.
+- **Reason:** Renewals stay in scope (the scope cut was reversed).
+
+## 2026-12-26: Past start dates (SPEC 5)
+
+- **Decision:** The broker may enter start and effective dates up to one year in the past. This is a simplification, labeled in the app and README. Real insurers restrict back-dating.
+- **Options considered:** Up to one year back; today or later only; up to 30 days back.
+- **Reason:** Reviewers can rebuild the debrief scenario live. With 30 days, a policy like Rosewood's (started about 186 days ago) could not be created.
+
+## 2026-12-26: Policy term (SPEC 4.1)
+
+- **Decision:** Every policy runs one year: end date = start date + 1 year.
+- **Options considered:** Always one year; the broker picks the end date, up to one year.
+- **Reason:** Every reference case assumes a one-year term, and there is one less input to validate.
+
+## 2026-12-26: Scope cut reversed
+
+- **Decision:** Reversed by 0sha-dow0. Nothing is cut. `SPEC.md` is restored exactly as it was before the cut, including sections 4.7 and 14, the `claims` table, `renewed_from_id`, and Harbor Books as the renewal example.
+- **Options considered:** Keep the cut; reverse it.
+- **Reason:** Owner's decision. The cut order in SPEC 18 applies again only if the schedule slips, and only with the owner's approval.
+
+## 2026-12-26: Scope cut (reversed, see above)
+
+- **Status:** Reversed by 0sha-dow0 on 2026-12-26. Kept here for the record.
+- **Decision at the time:** Cut claims, broker commissions, renewals, removing coverage midway, and corrections after cancellation.
+- **Options considered:** Keep them as extensions after Milestone 7; cut them now.
+
+## 2026-12-26: Database and server region
+
+- **Decision:** Supabase project `policytrace` in US West (Oregon, `us-west-2`), Free plan. The Render backend will use Oregon too.
+- **Options considered:** US West (Oregon), US East (Virginia), Singapore.
+- **Reason:** Closest to the reviewers in San Francisco, so the live demo is fastest. Database and backend in the same region keeps each query short.
