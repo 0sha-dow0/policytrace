@@ -4,7 +4,7 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Container from '@mui/material/Container'
 import { ServerAsleepError } from '../api/http'
-import { useLogOut, useSessionQuery } from '../session/session'
+import { useIsWaking, useLogOut, useSessionQuery } from '../session/session'
 import { DemoNote } from './DemoNote'
 import { errorMessage } from './errorMessage'
 import { Logo } from './Logo'
@@ -16,6 +16,7 @@ export function SignedInLayout({ children }: { children: ReactNode }) {
   const session = useSessionQuery()
   const logOut = useLogOut()
   const serverSlept = logOut.error instanceof ServerAsleepError
+  const wakingServer = useIsWaking(logOut)
 
   return (
     <Box sx={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
@@ -31,9 +32,9 @@ export function SignedInLayout({ children }: { children: ReactNode }) {
       </Box>
       <Container component="main" sx={{ flexGrow: 1, py: { xs: 4, md: 6 } }}>
         <Notices>
-          <WakingMessage waiting={logOut.isPending || session.isFetching} knownAsleep={serverSlept} />
+          <WakingMessage waiting={logOut.isPending || session.isFetching} knownAsleep={wakingServer} />
           {logOut.isError && !serverSlept && <Alert severity="error">{errorMessage(logOut.error)}</Alert>}
-          {serverSlept && session.fetchStatus === 'idle' && session.isSuccess && (
+          {serverSlept && !wakingServer && session.isSuccess && (
             <Alert severity="warning">You are still logged in. Please log out again.</Alert>
           )}
           {session.isError && !session.isFetching && (

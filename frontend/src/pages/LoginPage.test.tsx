@@ -13,6 +13,7 @@ import {
   type Answer,
 } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
+import { returnToTab } from '../test/returnToTab'
 
 const ME = 'GET /api/auth/me'
 const LOGIN = 'POST /api/auth/login'
@@ -218,5 +219,71 @@ describe('when the server is asleep', () => {
     await pass(200)
 
     expect(screen.getByRole('status').textContent).toBe(WAKING)
+  })
+
+  it('does not start the 3 minutes again when someone returns to the tab during the wait', async () => {
+    const api = fakeApi({ [ME]: [networkError] })
+    renderApp('/')
+    await pass(2 * 60_000)
+    const callsBefore = api.count(ME)
+
+    await returnToTab()
+    expect(api.count(ME)).toBe(callsBefore)
+    await pass(60_000 + 100)
+
+    expect(screen.getByRole('alert').textContent).toContain('did not start')
+  })
+})
+
+describe('returning to the tab with the login page open', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+  /** What a person would notice if it changed: their input, the focus, the notice, a locked form. */
+  const whatIsShown = () => ({
+    email: emailInput().value,
+    password: passwordInput().value,
+    focus: document.activeElement?.id,
+    notice: screen.queryByRole('alert')?.textContent,
+    status: screen.getByRole('status').textContent,
+    locked: logInButton().disabled || emailInput().readOnly || passwordInput().readOnly,
+  })
+
+  it.each([
+    ['after a wrong password', { [ME]: [loggedOut, hang], [LOGIN]: [wrongPassword] }],
+    ['after the server woke up', { [ME]: [loggedOut, loggedOut, hang], [LOGIN]: [html(502)] }],
+  ])('changes nothing %s', async (_name, answers) => {
+    const api = fakeApi(answers)
+    renderApp('/login')
+    await pass(100)
+    submitLogin('broker@policytrace.example', 'made-up')
+    await pass(100)
+    act(() => emailInput().focus())
+    const before = whatIsShown()
+    expect(before).toMatchObject({ email: 'broker@policytrace.example', focus: 'email', status: '', locked: false })
+    const callsBefore = api.count(ME)
+
+    await returnToTab()
+    await pass(1_000)
+
+    expect(api.count(ME)).toBe(callsBefore + 1)
+    expect(whatIsShown()).toEqual(before)
+  })
+
+  it('explains the wait after 3 seconds if the server fell asleep, and leaves the form usable', async () => {
+    fakeApi({ [ME]: [loggedOut, networkError] })
+    renderApp('/login')
+    await pass(100)
+    fireEvent.change(emailInput(), { target: { value: 'broker@policytrace.example' } })
+
+    await returnToTab()
+    await pass(2_900)
+    expect(screen.queryByText(WAKING)).toBeNull()
+    await pass(200)
+
+    expect(whatIsShown()).toMatchObject({ email: 'broker@policytrace.example', status: WAKING, locked: false })
   })
 })

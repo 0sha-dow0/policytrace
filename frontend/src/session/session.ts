@@ -21,8 +21,10 @@ export function createQueryClient(): QueryClient {
 
 const sessionQuery = queryOptions({
   queryKey: SESSION_KEY,
-  // Asked on page load, on return to the tab, or on purpose. Not each time a component appears,
+  // Asked on page load, on every return to the tab, or on purpose. Tabs share one login, so another
+  // person may have logged in elsewhere a moment ago. Not asked each time a component appears,
   // because then giving up on a sleeping server would start the next wait at once.
+  refetchOnWindowFocus: 'always',
   refetchOnMount: false,
   queryFn: async ({ client, signal }): Promise<Session> => {
     const user = await untilAwake(fetchUser, signal)
@@ -39,6 +41,16 @@ const sessionQuery = queryOptions({
 
 export function useSessionQuery() {
   return useQuery(sessionQuery)
+}
+
+/**
+ * True from a login or logout that met a sleeping server until the server answers again.
+ * Later checks, such as on return to the tab, happen quietly and do not count.
+ */
+export function useIsWaking(attempt: { error: Error | null; submittedAt: number }): boolean {
+  const session = useSessionQuery()
+  const answeredSince = session.dataUpdatedAt >= attempt.submittedAt
+  return attempt.error instanceof ServerAsleepError && session.isFetching && !answeredSince
 }
 
 export function useLogIn() {

@@ -14,7 +14,7 @@ import { TextInput } from '../components/TextInput'
 import { TraceArtwork } from '../components/TraceArtwork'
 import { WakingMessage } from '../components/WakingMessage'
 import { returnPath } from '../session/returnPath'
-import { useLogIn, useSessionQuery } from '../session/session'
+import { useIsWaking, useLogIn, useSessionQuery } from '../session/session'
 import { colors } from '../theme'
 
 // The logo, form and footer share one left edge.
@@ -69,7 +69,7 @@ function LoginForm() {
   const password = useRef<HTMLInputElement>(null)
   const submit = useRef<HTMLButtonElement>(null)
 
-  const wakingServer = logIn.error instanceof ServerAsleepError && session.isFetching
+  const wakingServer = useIsWaking(logIn)
   const busy = logIn.isPending || wakingServer
   const fields = logIn.error instanceof ApiError ? logIn.error.fields : {}
 
