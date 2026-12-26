@@ -33,6 +33,13 @@ class RequiredSettings implements BeanFactoryPostProcessor, EnvironmentAware {
 		require("DATABASE_URL", "is missing.", problems);
 		require("DATABASE_USERNAME", "is missing.", problems);
 		require("DATABASE_PASSWORD", "is missing.", problems);
+		require("APP_URL", "is missing.", problems);
+		require("STRIPE_SECRET_KEY", "is missing.", problems);
+		require("STRIPE_WEBHOOK_SECRET", "is missing.", problems);
+		require("DOCUSIGN_INTEGRATION_KEY", "is missing.", problems);
+		require("DOCUSIGN_USER_ID", "is missing.", problems);
+		require("DOCUSIGN_ACCOUNT_ID", "is missing.", problems);
+		require("DOCUSIGN_PRIVATE_KEY_BASE64", "is missing.", problems);
 		if (environment.getProperty("app.demo.enabled", Boolean.class, false)) {
 			require("DEMO_BROKER_PASSWORD", "is missing. It is required when DEMO_MODE is true.", problems);
 			require("DEMO_POLICYHOLDER_PASSWORD", "is missing. It is required when DEMO_MODE is true.", problems);
@@ -42,6 +49,18 @@ class RequiredSettings implements BeanFactoryPostProcessor, EnvironmentAware {
 		String url = environment.getProperty("DATABASE_URL", "");
 		if (StringUtils.hasText(url) && (!url.startsWith("jdbc:postgresql://") || holdsPassword(url))) {
 			problems.add("DATABASE_URL must start with jdbc:postgresql:// and must not contain the user name or password.");
+		}
+
+		// Stripe and DocuSign send people back to this address, with a path behind it.
+		String appUrl = environment.getProperty("APP_URL", "");
+		if (StringUtils.hasText(appUrl) && !appUrl.matches("https?://[^/\\s]+")) {
+			problems.add("APP_URL must start with http:// or https:// and must not have a path or a slash at the end.");
+		}
+
+		// A live key would move real money.
+		String stripeKey = environment.getProperty("STRIPE_SECRET_KEY", "");
+		if (StringUtils.hasText(stripeKey) && !stripeKey.startsWith("sk_test_") && !stripeKey.startsWith("rk_test_")) {
+			problems.add("STRIPE_SECRET_KEY must be a test key, which starts with sk_test_ or rk_test_.");
 		}
 
 		if (!problems.isEmpty()) {

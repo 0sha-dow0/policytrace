@@ -28,6 +28,8 @@ class SecurityConfig {
 
 	static final String SESSION_COOKIE = "PT_SESSION";
 
+	private static final String STRIPE_WEBHOOK = "/api/webhooks/stripe";
+
 	@Bean
 	SecurityFilterChain apiSecurity(HttpSecurity http, ApiErrorWriter errors, AppProperties props,
 			SecurityContextRepository contextRepository) throws Exception {
@@ -36,7 +38,12 @@ class SecurityConfig {
 		CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
 		csrfTokens.setCookieCustomizer(cookie -> cookie.path("/").sameSite("Lax").secure(props.cookieSecure()));
 
-		http.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens))
+		String broker = Role.BROKER.name();
+		String policyholder = Role.POLICYHOLDER.name();
+		http.csrf(csrf -> csrf.spa()
+				.csrfTokenRepository(csrfTokens)
+				// Stripe has no browser and no cookie. Its messages are checked by their signature.
+				.ignoringRequestMatchers(STRIPE_WEBHOOK))
 			.securityContext(context -> context.securityContextRepository(contextRepository))
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
@@ -47,7 +54,14 @@ class SecurityConfig {
 				// Uptime pingers use HEAD.
 				.requestMatchers(HttpMethod.GET, "/api/health", "/api/health/**").permitAll()
 				.requestMatchers(HttpMethod.HEAD, "/api/health", "/api/health/**").permitAll()
-				.requestMatchers("/api/metrics", "/api/metrics/**").hasRole(Role.BROKER.name())
+				.requestMatchers(HttpMethod.POST, STRIPE_WEBHOOK).permitAll()
+				.requestMatchers("/api/metrics", "/api/metrics/**").hasRole(broker)
+				.requestMatchers("/api/customers", "/api/quotes").hasRole(broker)
+				.requestMatchers(HttpMethod.POST, "/api/policies", "/api/policies/*/withdraw",
+						"/api/documents/*/paper-signature").hasRole(broker)
+				// Nobody signs or pays for a customer.
+				.requestMatchers(HttpMethod.POST, "/api/documents/*/sign", "/api/policies/*/payments")
+				.hasRole(policyholder)
 				.requestMatchers("/api/**").authenticated()
 				.anyRequest().denyAll())
 			.exceptionHandling(handling -> handling

@@ -11,6 +11,10 @@ public record ApiError(String code, String message, Map<String, String> fields) 
 		return new ApiError(code, message, Map.of());
 	}
 
+	public static ApiError validationFailed(Map<String, String> fields) {
+		return new ApiError("VALIDATION_FAILED", "Please fix the highlighted fields.", fields);
+	}
+
 	/** The standard answer for a status, when nothing more specific is known. */
 	public static ApiError forStatus(HttpStatusCode status) {
 		return switch (status.value()) {
