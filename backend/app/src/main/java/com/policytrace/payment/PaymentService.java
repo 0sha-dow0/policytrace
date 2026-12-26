@@ -139,8 +139,11 @@ public class PaymentService {
 		String url = null;
 		if (payment.isPending() && payment.getStripeSessionId() != null) {
 			PageState state = gateway.check(payment.getStripeSessionId());
-			save(paymentId, state, EXPIRED, null);
 			url = state.url();
+			// The page asks every few seconds. While nothing happened, there is nothing to lock or save.
+			if (state.status() != PageState.Status.OPEN) {
+				save(paymentId, state, EXPIRED, null);
+			}
 		}
 		return view(user, paymentId, url);
 	}

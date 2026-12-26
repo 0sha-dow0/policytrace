@@ -202,6 +202,17 @@ class WithdrawTest {
 		assertThat(story.status()).isEqualTo("AWAITING_PAYMENT");
 	}
 
+	/** The policy has a new version by now, but the same request still gets its first answer. */
+	@Test
+	void repeatingTheSameRequestGivesTheFirstAnswer() {
+		Story story = new Story(port).issued();
+		String path = "/api/policies/" + story.policyId + "/withdraw";
+		String[] key = key();
+		JsonNode first = ok(story.broker.post(path, change(0), key));
+
+		assertThat(ok(story.broker.post(path, change(0), key))).isEqualTo(first);
+	}
+
 	@Test
 	void twiceIsRefused() {
 		Story story = new Story(port).issued();

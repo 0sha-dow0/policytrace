@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -259,7 +260,24 @@ class PaymentTest {
 		ok(story.withdraw(1));
 	}
 
-	/** The same, but the broker withdraws instead of the customer trying again. */
+	/** The broker withdraws while Stripe is still opening the page. */
+	@Test
+	void aPageThatIsClosedBeforeItWasSavedIsNotGivenToTheCustomer() {
+		AtomicBoolean opening = new AtomicBoolean(true);
+		stripe.beforeAnswer(action -> {
+			if (opening.compareAndSet(true, false)) {
+				ok(story.withdraw(1));
+			}
+		});
+
+		assertThat(error(story.pay(story.customer), 409, "NOT_POSSIBLE_NOW"))
+			.isEqualTo("This payment page was closed a moment ago. Please try again.");
+
+		assertThat(story.status()).isEqualTo("WITHDRAWN");
+		assertThat(story.page().get("payments").get(0).get("status").stringValue()).isEqualTo("CLOSED");
+	}
+
+	/** We never heard about the page, and the broker withdraws instead of the customer trying again. */
 	@Test
 	void aPageWeNeverHeardAboutIsClosedToo() {
 		stripe.beforeAnswer(action -> {
