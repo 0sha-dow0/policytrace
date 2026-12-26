@@ -113,6 +113,7 @@ Constraints:
 - Never commit secrets. Keep `.env` in `.gitignore` and maintain `.env.example`.
 - You may create and update `.env`, and generate the demo passwords and database password yourself. Never print secret values in chat, logs, commits, or screenshots. When checking, report only "set" or "missing".
 - I do all sign-ups, logins, terms, and "Allow" clicks. When one is needed, stop and give me the exact step.
+- One exception: Claude may tick DocuSign's "I agree to use electronic records and signatures" in sandbox tests, for made-up customers only.
 - You may use the logged-in `gh`, `supabase`, `render`, and `stripe` command line tools for this project only.
 - Only create, change, or delete resources named `policytrace`. My other GitHub, Supabase, and Render projects are off limits, even to read their settings or logs.
 - Before creating any cloud resource, tell me its name and plan, and confirm it is free. Ask before deleting one.

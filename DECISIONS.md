@@ -2,6 +2,30 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Stripe's amount must always be ours (SPEC 9)
+
+- **Decision:** A different amount must be impossible. The amount Stripe puts on a new payment page is compared with ours before the customer sees it. If they differ, the page is closed and nothing can be paid. If Stripe still reports another amount for a payment, nothing is saved and an error is shown.
+- **Options considered:** Only refuse to save it; send the money back automatically; prevent it before paying.
+- **Reason:** Owner's decision. A wrong amount would be a very serious bug.
+
+## 2026-12-26: Signature of a withdrawn policy (SPEC 5)
+
+- **Decision:** A signed document stays signed, with its date, when the policy is withdrawn. Only unsigned documents become closed.
+- **Options considered:** Keep it signed; close every document.
+- **Reason:** It is true. The policy itself says Withdrawn.
+
+## 2026-12-26: Paper signature while DocuSign is open (SPEC 10)
+
+- **Decision:** The open DocuSign request is left alone. It never counts.
+- **Options considered:** Leave it; cancel it.
+- **Reason:** Paper is for when DocuSign is down. The broker should not have to wait for it.
+
+## 2026-12-26: DocuSign's "I agree" box in tests
+
+- **Decision:** Claude may tick it in sandbox tests, for made-up customers only. All other terms and "Allow" clicks stay with the owner.
+- **Options considered:** Allow it in the sandbox; the owner does it each time.
+- **Reason:** The whole story can be tested without waiting. The integrations builder had already ticked it in its own test on this day, before this was asked.
+
 ## 2026-12-26: Smallest yearly price (SPEC 3)
 
 - **Decision:** A main yearly price under $0.50 is refused with "These sales are too low to price." This replaces the $0.00 rule.
