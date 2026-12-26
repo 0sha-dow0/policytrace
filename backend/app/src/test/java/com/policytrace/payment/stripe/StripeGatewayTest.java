@@ -44,6 +44,10 @@ class StripeGatewayTest {
 
 	static final String APP_URL = "http://localhost:5173";
 
+	static final Instant CREATED_AT = Instant.parse("2026-12-26T18:00:00.123456Z");
+
+	static final String KEY_OF_PAYMENT_7 = "payment 7 2026-12-26T18:00:00.123456Z http://localhost:5173/payments/7";
+
 	static final String PAID = """
 			{"id":"cs_1","object":"checkout.session","status":"complete","payment_status":"paid","url":null,
 			 "payment_intent":{"id":"pi_1","object":"payment_intent","amount_received":912500,
@@ -112,11 +116,23 @@ class StripeGatewayTest {
 
 		gateway.open(request(7, "9125.00"));
 		gateway.open(request(7, "9125.00"));
+
+		assertThat(stripe.requests()).hasSize(2)
+			.extracting(sent -> sent.header("Idempotency-Key"))
+			.containsOnly(KEY_OF_PAYMENT_7);
+	}
+
+	@Test
+	void anotherPaymentOpensAnotherPage() {
+		stripe.answer(200, OPEN);
+
+		gateway.open(request(7, "9125.00"));
 		gateway.open(request(8, "9125.00"));
+		gateway.open(request(7, CREATED_AT.plusSeconds(1), "9125.00"));
 
 		assertThat(stripe.requests()).extracting(sent -> sent.header("Idempotency-Key"))
-			.containsExactly("payment 7 http://localhost:5173/payments/7",
-					"payment 7 http://localhost:5173/payments/7", "payment 8 http://localhost:5173/payments/8");
+			.as("another id, and the same id in a recreated database")
+			.doesNotHaveDuplicates();
 	}
 
 	@ParameterizedTest
@@ -238,7 +254,7 @@ class StripeGatewayTest {
 
 		assertThat(stripe.requests()).hasSize(2)
 			.extracting(sent -> sent.header("Idempotency-Key"))
-			.containsOnly("payment 7 http://localhost:5173/payments/7");
+			.containsOnly(KEY_OF_PAYMENT_7);
 	}
 
 	@Test
@@ -404,8 +420,12 @@ class StripeGatewayTest {
 	}
 
 	private static PageRequest request(long paymentId, String amount) {
-		return new PageRequest(paymentId, new BigDecimal(amount), "Policy GL-100001", "owner@maplestreet.example",
-				APP_URL + "/payments/" + paymentId);
+		return request(paymentId, CREATED_AT, amount);
+	}
+
+	private static PageRequest request(long paymentId, Instant createdAt, String amount) {
+		return new PageRequest(paymentId, createdAt, new BigDecimal(amount), "Policy GL-100001",
+				"owner@maplestreet.example", APP_URL + "/payments/" + paymentId);
 	}
 
 }

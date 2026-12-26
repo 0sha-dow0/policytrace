@@ -76,7 +76,7 @@ class StripeSandboxCheck {
 		gateway.close(gateway.open(request("0.50")).sessionId());
 
 		assertThatExceptionOfType(ServiceUnavailableException.class)
-			.isThrownBy(() -> gateway.open(new PageRequest(paymentId + 1, new BigDecimal("0.49"), "Too small",
+			.isThrownBy(() -> gateway.open(new PageRequest(paymentId + 1, Instant.now(), new BigDecimal("0.49"), "Too small",
 					"owner@maplestreet.example", APP_URL + "/payments/" + (paymentId + 1))));
 	}
 
@@ -120,7 +120,7 @@ class StripeSandboxCheck {
 	}
 
 	private PageRequest request(String amount) {
-		return new PageRequest(paymentId, new BigDecimal(amount), "Policy GL-100001 (test)",
+		return new PageRequest(paymentId, Instant.ofEpochMilli(paymentId), new BigDecimal(amount), "Policy GL-100001 (test)",
 				"owner@maplestreet.example", APP_URL + "/payments/" + paymentId);
 	}
 

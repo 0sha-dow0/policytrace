@@ -3,6 +3,8 @@ package com.policytrace.payment.stripe;
 import static com.policytrace.integrationlog.IntegrationLog.STRIPE;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Map;
 
@@ -115,10 +117,7 @@ class StripeGateway implements PaymentGateway {
 			.setSuccessUrl(request.returnUrl())
 			.setCancelUrl(request.returnUrl())
 			.build();
-		// The return address keeps the same payment id in two copies of the app apart.
-		RequestOptions samePage = RequestOptions.builder()
-			.setIdempotencyKey("payment " + request.paymentId() + " " + request.returnUrl())
-			.build();
+		RequestOptions samePage = RequestOptions.builder().setIdempotencyKey(pageKey(request)).build();
 
 		String payment = "payment " + request.paymentId();
 		Session session = ask(OPEN_PAGE, null, () -> sessions().create(page, samePage));
@@ -229,6 +228,16 @@ class StripeGateway implements PaymentGateway {
 					paymentId, declineReason(object.path("last_payment_error")));
 			default -> other;
 		};
+	}
+
+	/**
+	 * Stripe gives the same page for the same key. The id alone is not enough, because another copy of the app or
+	 * a recreated database can use it again.
+	 */
+	static String pageKey(PageRequest request) {
+		// Rounded to microseconds like the database does, so a time that was saved and read back is the same.
+		Instant createdAt = request.createdAt().plusNanos(500).truncatedTo(ChronoUnit.MICROS);
+		return "payment %d %s %s".formatted(request.paymentId(), createdAt, request.returnUrl());
 	}
 
 	/** Stripe asks shops not to repeat every reason. A stolen card, for example, is only "declined". */
