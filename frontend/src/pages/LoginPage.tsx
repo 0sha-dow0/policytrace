@@ -9,6 +9,7 @@ import { DemoNote } from '../components/DemoNote'
 import { errorMessage } from '../components/errorMessage'
 import { Logo } from '../components/Logo'
 import { Notices } from '../components/Notices'
+import { RetryAlert } from '../components/RetryAlert'
 import { TextInput } from '../components/TextInput'
 import { TraceArtwork } from '../components/TraceArtwork'
 import { WakingMessage } from '../components/WakingMessage'
@@ -139,18 +140,7 @@ function LoginNotice({ error }: { error: Error | null }) {
     return <Alert severity="error">{errorMessage(error)}</Alert>
   }
   if (session.isError && !session.isFetching) {
-    return (
-      <Alert
-        severity="error"
-        action={
-          <Button color="inherit" onClick={() => void session.refetch()}>
-            Try again
-          </Button>
-        }
-      >
-        {errorMessage(session.error)}
-      </Alert>
-    )
+    return <RetryAlert error={session.error} onTryAgain={() => void session.refetch()} />
   }
   if (serverSlept) {
     return <Alert severity="info">The server is ready. Please log in again.</Alert>

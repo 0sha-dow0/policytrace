@@ -7,7 +7,9 @@ import { Logo } from './Logo'
 export function MessagePage({ children }: { children: ReactNode }) {
   return (
     <Container sx={{ py: { xs: 3, md: 4 } }}>
-      <Logo />
+      <header>
+        <Logo />
+      </header>
       <Box component="main" sx={{ mt: { xs: 8, md: 14 }, maxWidth: 520, display: 'grid', gap: 2, justifyItems: 'start' }}>
         {children}
       </Box>

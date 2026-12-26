@@ -9,6 +9,7 @@ import { DemoNote } from './DemoNote'
 import { errorMessage } from './errorMessage'
 import { Logo } from './Logo'
 import { Notices } from './Notices'
+import { RetryAlert } from './RetryAlert'
 import { WakingMessage } from './WakingMessage'
 
 export function SignedInLayout({ children }: { children: ReactNode }) {
@@ -36,16 +37,7 @@ export function SignedInLayout({ children }: { children: ReactNode }) {
             <Alert severity="warning">You are still logged in. Please log out again.</Alert>
           )}
           {session.isError && !session.isFetching && (
-            <Alert
-              severity="error"
-              action={
-                <Button color="inherit" onClick={() => void session.refetch()}>
-                  Try again
-                </Button>
-              }
-            >
-              {errorMessage(session.error)}
-            </Alert>
+            <RetryAlert error={session.error} onTryAgain={() => void session.refetch()} />
           )}
         </Notices>
         {children}
