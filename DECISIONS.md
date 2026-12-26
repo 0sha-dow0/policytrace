@@ -2,6 +2,18 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Browser tests on GitHub (SPEC 15)
+
+- **Decision:** GitHub runs the browser tests on each push, in Chromium only. Firefox and WebKit are run by hand before a release.
+- **Options considered:** Now in Chromium; in Milestone 4; now in all three browsers.
+- **Reason:** Every deploy is guarded by a real browser login, without using too many of the free GitHub minutes.
+
+## 2026-12-26: Remove CsrfCookieFilter
+
+- **Decision:** Delete the class. Spring Security already sets the cookie by itself.
+- **Options considered:** Delete it; keep it.
+- **Reason:** Found by the reviewer, with proof. Less code to explain.
+
 ## 2026-12-26: Going live on free hosting
 
 - **Decision:** Create the private GitHub repository `policytrace`, and the free Render services `policytrace-api` and `policytrace-web`. After the first deploy, later pushes deploy by themselves when the GitHub tests pass. A start of a few minutes is acceptable. Memory is read once after the deploy and not tuned further for now.
