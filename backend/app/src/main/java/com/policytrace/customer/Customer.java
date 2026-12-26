@@ -11,6 +11,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import com.policytrace.pricing.BusinessType;
+
 @Entity
 @Table(name = "customers")
 public class Customer {

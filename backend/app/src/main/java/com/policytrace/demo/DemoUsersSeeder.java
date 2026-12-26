@@ -16,7 +16,7 @@ import com.policytrace.AppProperties;
 import com.policytrace.auth.Role;
 import com.policytrace.auth.UserAccount;
 import com.policytrace.auth.UserAccountRepository;
-import com.policytrace.customer.BusinessType;
+import com.policytrace.pricing.BusinessType;
 import com.policytrace.customer.Customer;
 import com.policytrace.customer.CustomerRepository;
 

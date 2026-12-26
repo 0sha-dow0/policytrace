@@ -2,6 +2,48 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Early cancellation fee (SPEC 4.6)
+
+- **Decision:** The 10% fee is calculated from the sum of the rounded credits, then rounded once.
+- **Options considered:** The rounded credits; the exact amounts before rounding.
+- **Reason:** Anyone can check the fee by hand from the numbers on screen. The two ways can differ by a cent.
+
+## 2026-12-26: Random rule tests without jqwik (SPEC 15 and 19)
+
+- **Decision:** Write the random tests in plain JUnit with a fixed seed. Remove jqwik from the approved libraries.
+- **Options considered:** Plain JUnit; jqwik 1.10.
+- **Reason:** jqwik works on JUnit 6, but its author does not want AI coding agents to use it. One library less. We lose the automatic search for the smallest failing case.
+
+## 2026-12-26: Business date
+
+- **Decision:** "Today" is the date in US Pacific time. Exact times are stored in UTC.
+- **Options considered:** US Pacific; UTC.
+- **Reason:** Dates match the calendar of the reviewers in San Francisco. In UTC, the app would show tomorrow's date from late afternoon.
+
+## 2026-12-26: Main cover as the first coverage (SPEC 7)
+
+- **Decision:** The general liability cover is the first row in `coverages`. Its date cannot be corrected, since it starts with the policy.
+- **Options considered:** A row in `coverages`; only a price on the policy.
+- **Reason:** Every charge and credit points to a coverage and is explained the same way. The yearly price is copied once at issue, so it is stored in two places.
+
+## 2026-12-26: Refund status CLOSED (SPEC 4.8)
+
+- **Decision:** Add `CLOSED` to the refund statuses, for a request that is replaced because a new entry arrived.
+- **Options considered:** Add `CLOSED`; use `FAILED`.
+- **Reason:** SPEC 4.8 closes such a request but has no status for it. Payments already use the same word.
+
+## 2026-12-26: Protection of money records (SPEC 7)
+
+- **Decision:** The database refuses UPDATE, DELETE and also TRUNCATE on `ledger_entries`. The demo reset gets one controlled exception in Milestone 6.
+- **Options considered:** Block all three; only UPDATE and DELETE.
+- **Reason:** TRUNCATE empties a table and goes around the other two protections.
+
+## 2026-12-26: Code reaches main only when GitHub is green
+
+- **Decision:** Work is pushed to a branch first. It goes to `main` only after all GitHub tests pass there.
+- **Options considered:** This rule; pushing to `main` directly.
+- **Reason:** `main` deploys itself to the live site.
+
 ## 2026-12-26: Browser tests on GitHub (SPEC 15)
 
 - **Decision:** GitHub runs the browser tests on each push, in Chromium only. Firefox and WebKit are run by hand before a release.
