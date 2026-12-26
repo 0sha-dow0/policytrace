@@ -109,17 +109,15 @@ class RandomRulesTest {
 			}
 
 			long usedDays = 0;
-			long unusedDays = 0;
+			long unusedOfStarted = 0;
 			for (Coverage coverage : history.coverages) {
 				LocalDate from = coverage.effectiveDate;
 				boolean started = history.cancelledOn.isAfter(from);
 				long unused = priceInCents(coverage, started ? history.cancelledOn : from, history.term.start());
 				usedDays += priceInCents(coverage, from, history.term.start()) - unused;
-				unusedDays += unused;
+				unusedOfStarted += started ? unused : 0;
 			}
-			boolean withFee = history.cancelledBy == CancelledBy.CUSTOMER
-					&& !history.cancelledOn.equals(history.term.start());
-			long fee = withFee ? (unusedDays + 5) / 10 : 0;
+			long fee = history.cancelledBy == CancelledBy.CUSTOMER ? (unusedOfStarted + 5) / 10 : 0;
 			assertEquals(usedDays + fee, cents(history.paid) - cents(history.refunded), "cents kept in the end");
 		});
 	}
