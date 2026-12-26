@@ -17,7 +17,7 @@ export const policyholder: User = {
   customerName: 'Rosewood Bakery',
 }
 
-export type Call = { method: string; path: string; csrf: string | null; body: unknown }
+export type Call = { method: string; path: string; csrf: string | null; body: unknown; idempotencyKey?: string }
 
 /** One prepared answer: a response, a network error, or a request that never ends. */
 export type Answer = (call: Call, signal: AbortSignal) => Response | Promise<Response>
@@ -46,6 +46,9 @@ export const hang: Answer = (_call, signal) =>
 
 export const loggedOut = apiError(401, 'UNAUTHENTICATED', 'Please log in.')
 
+/** For tests that only need some start page to appear after login. */
+const DEFAULT_ROUTES: Record<string, Answer[]> = { 'GET /api/policies': [json(200, [])] }
+
 /**
  * Replaces fetch. Each route is a list of answers used in order, and the last one repeats.
  * Like the real API, every answer sets the CSRF cookie unless `setsCookie` is off.
@@ -54,16 +57,19 @@ export function fakeApi(routes: Record<string, Answer[]>, { setsCookie = true } 
   const calls: Call[] = []
 
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const headers = new Headers(init.headers)
     const call: Call = {
       method: init.method ?? 'GET',
       path: url,
-      csrf: new Headers(init.headers).get('X-XSRF-TOKEN'),
+      csrf: headers.get('X-XSRF-TOKEN'),
       body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+      idempotencyKey: headers.get('Idempotency-Key') ?? undefined,
     }
     calls.push(call)
-    const answers = routes[`${call.method} ${call.path}`]
+    const route = `${call.method} ${call.path}`
+    const answers = routes[route] ?? DEFAULT_ROUTES[route]
     if (!answers?.[0]) {
-      throw new Error(`No fake answer for ${call.method} ${call.path}`)
+      throw new Error(`No fake answer for ${route}`)
     }
     const answer = answers.length > 1 ? answers.shift()! : answers[0]
     const response = await answer(call, init.signal!)
