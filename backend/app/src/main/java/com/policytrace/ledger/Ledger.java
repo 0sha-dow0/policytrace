@@ -193,6 +193,12 @@ public class Ledger {
 
 	private void checkCredit(Charge credit, Version version) {
 		Assert.isTrue(credit.amount().signum() < 0, "A cancellation credit must be below zero.");
+		// Not the start date: a credit starts on the cancellation date or later.
+		Assert.isTrue(
+				credit.calculation() instanceof Proration proration
+						&& proration.yearlyPrice().equals(version.yearlyPrice())
+						&& proration.to().equals(version.policyEnd()),
+				"The credit does not match the yearly price of its coverage and the end date of the policy.");
 		if (latestCharge(version.coverageId()).isEmpty()) {
 			throw new LedgerConflictException("This coverage has no charge to give back.");
 		}
@@ -260,21 +266,22 @@ public class Ledger {
 					"Policy " + policyId + " has no event " + eventId + "."));
 	}
 
-	/** A coverage version, with the yearly price of its coverage. */
-	private record Version(long coverageId, LocalDate effectiveDate, BigDecimal yearlyPrice) {
+	/** A coverage version, with the yearly price of its coverage and the end date of its policy. */
+	private record Version(long coverageId, LocalDate effectiveDate, BigDecimal yearlyPrice, LocalDate policyEnd) {
 	}
 
 	private Version version(Long versionId, long policyId) {
 		Assert.notNull(versionId, "The coverage version is missing.");
 		return jdbc.sql("""
-				select c.id, v.effective_date, c.annual_price from coverages c
+				select c.id, v.effective_date, c.annual_price, p.end_date from coverages c
 				join coverage_versions v on v.coverage_id = c.id
+				join policies p on p.id = c.policy_id
 				where v.id = :versionId and c.policy_id = :policyId
 				""")
 			.param("versionId", versionId)
 			.param("policyId", policyId)
 			.query((rs, row) -> new Version(rs.getLong("id"), rs.getObject("effective_date", LocalDate.class),
-					rs.getBigDecimal("annual_price")))
+					rs.getBigDecimal("annual_price"), rs.getObject("end_date", LocalDate.class)))
 			.optional()
 			.orElseThrow(() -> new IllegalArgumentException(
 					"Policy " + policyId + " has no coverage version " + versionId + "."));

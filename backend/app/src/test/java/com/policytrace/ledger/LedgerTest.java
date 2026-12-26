@@ -314,6 +314,22 @@ class LedgerTest {
 		assertThat(ledger.entries(policy.id)).hasSize(1);
 	}
 
+	/** Its start date is free: a credit starts on the cancellation date or later. */
+	@Test
+	void aCreditMustMatchItsCoverageAndItsPolicy() {
+		long version = addedFromJun15().coverageVersionId();
+		String sentence = "The credit does not match the yearly price of its coverage and the end date of the policy.";
+		BigDecimal yearlyPrice = new BigDecimal("1825.00");
+		Term otherTerm = Term.oneYearFrom(JUN_8);
+
+		assertWrongArgument(sentence, () -> post(version, CANCELLATION_CREDIT,
+				Charge.credit(Proration.of(new BigDecimal("1200.00"), YEAR_2026, OCT_1))));
+		assertWrongArgument(sentence, () -> post(version, CANCELLATION_CREDIT,
+				Charge.credit(Proration.of(yearlyPrice, otherTerm, OCT_1))));
+		assertWrongArgument(sentence, () -> post(version, CANCELLATION_CREDIT, Charge.credit(FEE)));
+		assertThat(ledger.entries(policy.id)).hasSize(1);
+	}
+
 	@Test
 	void wrongArgumentsAreExplained() {
 		long version = addedFromJun15().coverageVersionId();
