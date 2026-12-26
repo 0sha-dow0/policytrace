@@ -14,8 +14,9 @@ import org.springframework.test.context.TestPropertySource;
 import com.policytrace.fake.FakeGateways;
 
 /**
- * Starts the whole app against a real Postgres and with fake Stripe and DocuSign, reachable through MockMvc and through real HTTP. Test classes
- * with only this annotation share one app and one database, which keeps the suite fast.
+ * Starts the whole app against a real Postgres, with a fake Stripe and DocuSign, reachable through MockMvc and
+ * through real HTTP. Test classes with only this annotation share one app and one database, which keeps the suite
+ * fast.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
