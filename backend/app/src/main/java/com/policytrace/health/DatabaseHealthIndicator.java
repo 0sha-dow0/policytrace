@@ -1,29 +1,39 @@
 package com.policytrace.health;
 
+import java.sql.Connection;
+import java.sql.Statement;
+
+import javax.sql.DataSource;
+
+import org.springframework.boot.health.contributor.AbstractHealthIndicator;
 import org.springframework.boot.health.contributor.Health;
-import org.springframework.boot.health.contributor.HealthIndicator;
-import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /** Runs one real query, so the health check proves the database works and keeps Supabase active. */
 @Component("database")
-class DatabaseHealthIndicator implements HealthIndicator {
+class DatabaseHealthIndicator extends AbstractHealthIndicator {
 
-	private final JdbcTemplate jdbc;
+	/** Added to the pool's own waiting limits in application.yml, this keeps the answer under 10 seconds. */
+	private static final int QUERY_TIMEOUT_MS = 2500;
 
-	DatabaseHealthIndicator(JdbcTemplate jdbc) {
-		this.jdbc = jdbc;
+	private final DataSource dataSource;
+
+	DatabaseHealthIndicator(DataSource dataSource) {
+		super("The database health check failed");
+		this.dataSource = dataSource;
 	}
 
+	/** Any exception becomes DOWN in the parent class. */
 	@Override
-	public Health health() {
-		try {
-			jdbc.queryForObject("select 1", Integer.class);
-			return Health.up().build();
-		}
-		catch (DataAccessException e) {
-			return Health.down().build();
+	protected void doHealthCheck(Health.Builder builder) throws Exception {
+		try (Connection connection = dataSource.getConnection()) {
+			// A network timeout, because a query timeout does not help when the server stops answering.
+			// The pool restores its own value when the connection is returned.
+			connection.setNetworkTimeout(Runnable::run, QUERY_TIMEOUT_MS);
+			try (Statement statement = connection.createStatement()) {
+				statement.execute("select 1");
+			}
+			builder.up();
 		}
 	}
 

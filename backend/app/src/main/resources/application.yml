@@ -29,6 +29,15 @@ spring:
       minimum-idle: 1
       # All tables live in their own schema, outside Supabase's public Data API schema.
       schema: policytrace
+      # When the database is down, requests fail after about 5 seconds instead of 30. The health check
+      # depends on these two limits to answer in time.
+      connection-timeout: 5000
+      validation-timeout: 2500
+      data-source-properties:
+        # Seconds. The first connection can be slow on the small free server, so it keeps a longer limit.
+        loginTimeout: 30
+        # Seconds. Without it, a request waits forever when the database stops answering mid-query.
+        socketTimeout: 30
   flyway:
     schemas: policytrace
     create-schemas: true
