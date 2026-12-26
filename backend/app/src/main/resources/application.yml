@@ -20,9 +20,10 @@ spring:
   application:
     name: policytrace
   datasource:
-    url: ${DATABASE_URL}
-    username: ${DATABASE_USERNAME}
-    password: ${DATABASE_PASSWORD}
+    # RequiredSettings stops the start with a clear message when one of these is empty.
+    url: ${DATABASE_URL:}
+    username: ${DATABASE_USERNAME:}
+    password: ${DATABASE_PASSWORD:}
     hikari:
       pool-name: policytrace
       maximum-pool-size: 5

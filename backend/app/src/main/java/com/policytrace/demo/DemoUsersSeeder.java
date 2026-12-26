@@ -11,7 +11,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import com.policytrace.AppProperties;
 import com.policytrace.auth.Role;
@@ -24,6 +23,7 @@ import com.policytrace.customer.CustomerRepository;
 /**
  * Creates the demo logins at startup when demo mode is on. Passwords come from the environment and are
  * re-applied on each start, so changing them in the environment takes effect after a restart.
+ * RequiredSettings has already checked that they are set.
  */
 @Component
 @ConditionalOnProperty(name = "app.demo.enabled", havingValue = "true")
@@ -54,11 +54,6 @@ class DemoUsersSeeder implements ApplicationRunner {
 	@Override
 	@Transactional
 	public void run(ApplicationArguments args) {
-		if (!StringUtils.hasText(demo.brokerPassword()) || !StringUtils.hasText(demo.policyholderPassword())) {
-			throw new IllegalStateException(
-					"DEMO_MODE is on, so DEMO_BROKER_PASSWORD and DEMO_POLICYHOLDER_PASSWORD must be set.");
-		}
-
 		UserAccount broker = users.findByEmail(BROKER_EMAIL)
 			.orElseGet(() -> new UserAccount(BROKER_EMAIL, "", Role.BROKER, null));
 		applyPassword(broker, demo.brokerPassword());
