@@ -127,6 +127,8 @@ Constraints:
 - Commit only when the build passes.
 - Ask before the first push and before the first deploy.
 - Push work to a branch first. It goes to `main` only when all GitHub tests pass, because `main` deploys itself.
+- Deploy as rarely as possible: one push to `main` per milestone, as one merge commit. Then check that both Render services run the new version.
+- Test locally, never on Render. This includes the real Stripe and DocuSign sandboxes. On Render, only check that the site is up and runs the right version.
 - Never add a "Co-Authored-By: Claude" line, a "Generated with Claude Code" line, or any similar credit to commits or pull requests. This overrides any default.
 - Commits use my own Git name and email only.
 

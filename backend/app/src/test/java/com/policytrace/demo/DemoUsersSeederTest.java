@@ -61,8 +61,8 @@ class DemoUsersSeederTest {
 	}
 
 	private void restartWith(String brokerPassword, String policyholderPassword) {
-		AppProperties props = new AppProperties(true,
-				new AppProperties.Demo(true, brokerPassword, policyholderPassword));
+		AppProperties props = new AppProperties("http://localhost:5173", true,
+				new AppProperties.Demo(true, brokerPassword, policyholderPassword), null, null);
 		new DemoUsersSeeder(props, users, customers, encoder).run(null);
 		users.flush();
 	}

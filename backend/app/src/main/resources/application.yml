@@ -82,8 +82,17 @@ management:
       enabled: false
 
 app:
+  url: ${APP_URL:}
   cookie-secure: ${COOKIE_SECURE:true}
   demo:
     enabled: ${DEMO_MODE:false}
     broker-password: ${DEMO_BROKER_PASSWORD:}
     policyholder-password: ${DEMO_POLICYHOLDER_PASSWORD:}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY:}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  docusign:
+    integration-key: ${DOCUSIGN_INTEGRATION_KEY:}
+    user-id: ${DOCUSIGN_USER_ID:}
+    account-id: ${DOCUSIGN_ACCOUNT_ID:}
+    private-key-base64: ${DOCUSIGN_PRIVATE_KEY_BASE64:}

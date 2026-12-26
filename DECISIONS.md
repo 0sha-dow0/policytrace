@@ -2,6 +2,54 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Password of a new customer (SPEC 8)
+
+- **Decision:** Every policyholder logs in with the same demo password. It is labeled as a simplification.
+- **Options considered:** The app makes one and shows it once; the broker types one; one demo password for all.
+- **Reason:** Owner's decision. Simplest for reviewers. All data is made up. Anyone with one login could open another customer's, which a real product must not allow.
+
+## 2026-12-26: Add-ons on a new policy (SPEC 5 and 12)
+
+- **Decision:** The broker can pick add-ons while issuing a policy. One signature covers all, with one PREMIUM entry for each coverage.
+- **Options considered:** Main cover only; add-ons at issue.
+- **Reason:** Owner's decision. More realistic.
+
+## 2026-12-26: Latest start date (SPEC 5)
+
+- **Decision:** A new policy starts at most 90 days ahead.
+- **Options considered:** 90 days; one year; no limit.
+- **Reason:** Close to real insurance practice, and it catches typing mistakes in the year.
+
+## 2026-12-26: A customer pays twice (SPEC 9)
+
+- **Decision:** Only one payment page is open per policy. If a second payment still arrives, it is refunded at Stripe automatically and shown as closed, with the reason.
+- **Options considered:** Refund automatically; flag it for the broker; keep it as a credit.
+- **Reason:** The customer gets the money back without waiting for anyone. No new ledger entry type.
+
+## 2026-12-26: Remembering request keys (SPEC 8)
+
+- **Decision:** A new table `idempotency_keys` with key, user, action, first answer and time.
+- **Options considered:** A table; server memory.
+- **Reason:** It works after the free server sleeps, and with two requests at the same moment.
+
+## 2026-12-26: Stripe webhook on the live site (SPEC 9)
+
+- **Decision:** Create one sandbox webhook to `policytrace-api.onrender.com/api/webhooks/stripe`, and add the Stripe and DocuSign settings to `policytrace-api` on Render.
+- **Options considered:** Now; later.
+- **Reason:** Stripe's signed message is how a payment is confirmed. Free.
+
+## 2026-12-26: Test locally, not on Render
+
+- **Decision:** All tests run on the owner's Mac and on GitHub, including runs against the real Stripe and DocuSign sandboxes. Render gets only finished versions. There, only health and version are checked.
+- **Options considered:** Test on the live site after each deploy; test locally only.
+- **Reason:** Owner's decision. Free deploys and server hours are limited.
+
+## 2026-12-26: As few deploys as possible
+
+- **Decision:** Deploy only when something must go live. One push to `main` for each milestone, as one merge commit that holds all its changes. Render's filters stay, and both live versions are checked by hand after each deploy.
+- **Options considered:** Always deploy both parts; keep the filters and check by hand.
+- **Reason:** Owner's decision. The free plan has a limited number of build minutes. Render looks only at the last commit of a push, and skipped the website once because of that.
+
 ## 2026-12-26: Who is behind an automatic event (SPEC 7)
 
 - **Decision:** An event done by a service carries a service tag, such as `service:stripe`, in a new column `actor_service` on `policy_events`. `service:policytrace` marks what the app does by itself, such as a policy that expires. Every event has either a person or a service, never both and never neither.

@@ -63,7 +63,8 @@ class RequiredSettingsTest {
 
 	@Test
 	void theSettingsObjectNeverPrintsThePasswords() {
-		assertThat(new AppProperties(true, new AppProperties.Demo(true, SECRET, SECRET)).toString())
+		assertThat(new AppProperties("http://localhost:5173", true, new AppProperties.Demo(true, SECRET, SECRET),
+				new AppProperties.Stripe(SECRET, SECRET), new AppProperties.Docusign(SECRET, SECRET, SECRET, SECRET)).toString())
 			.doesNotContain(SECRET);
 	}
 
