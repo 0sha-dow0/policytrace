@@ -2,6 +2,42 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Way of working
+
+- **Decision:** For every milestone, an orchestrator fixes a shared contract, three building subagents work in parallel in separate git worktrees, and a separate reviewer checks the merged result, with at most 3 feedback loops. All on Opus 5.6. Details in `CLAUDE.md`.
+- **Options considered:** This; one session doing everything.
+- **Reason:** Owner's decision.
+
+## 2026-12-26: Node version
+
+- **Decision:** Render and GitHub build the frontend with Node 24.
+- **Options considered:** Node 24; Node 25, the same as the owner's Mac.
+- **Reason:** Node 24 has long-term support. Node 25 no longer gets security fixes.
+
+## 2026-12-26: Frontend helper packages
+
+- **Decision:** Add `@vitejs/plugin-react`, `@types/react`, `@types/react-dom`, `@types/node` and `@testing-library/dom`. No ESLint.
+- **Options considered:** These five; these five plus ESLint.
+- **Reason:** The approved frontend libraries do not work without them. They are used only during development.
+
+## 2026-12-26: Database schema name
+
+- **Decision:** All tables live in their own Postgres schema, `policytrace`.
+- **Options considered:** Own schema; the default `public` schema.
+- **Reason:** Supabase's automatic web API only exposes `public`, so the tables cannot be reached through it.
+
+## 2026-12-26: Server metrics endpoint
+
+- **Decision:** Keep `GET /api/metrics/{name}`, broker only. It is an addition to SPEC 8.
+- **Options considered:** Keep it for the broker; remove it and use only Render's dashboard.
+- **Reason:** Java's own memory numbers can be read on the live site.
+
+## 2026-12-26: Milestone 1 plan and service names
+
+- **Decision:** Plan approved. Names: GitHub repository `policytrace` (private), Render web service `policytrace-api`, Render static site `policytrace-web`. All free.
+- **Options considered:** The plan as proposed.
+- **Reason:** Owner's decision.
+
 ## 2026-12-26: Libraries (SPEC 19)
 
 - **Decision:** All approved.

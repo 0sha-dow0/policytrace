@@ -57,6 +57,20 @@ Follow the build plan in `SPEC.md` section 18, one milestone at a time. At the e
 
 Do not start the next milestone until I say go.
 
+## Way of working, every milestone
+
+The main session is the orchestrator. It and every subagent use Opus 5.6. Check the model that really ran. Do not use agent types with a different fixed model.
+
+1. **Check first.** Read the four documents, git, and existing `policytrace` cloud resources. Say briefly what is done, half done and missing. Keep all good existing work.
+2. **Base commit.** Commit the current work if it builds, so every worktree starts from the same base.
+3. **Contract.** Fix what the parts share in `docs/contracts/m<number>.md` before any building starts.
+4. **Build.** Run the building subagents in parallel, each in its own git worktree, each editing only its own files. Usually backend, frontend and deployment.
+5. **Merge.** The orchestrator merges and runs all tests itself.
+6. **Review.** A separate reviewer subagent that wrote none of the code checks the merged work against `SPEC.md` and this file. It only gives feedback. The builders fix it, and the reviewer checks again. Maximum 3 loops. If problems remain after loop 3, stop and ask me.
+7. **Report.** What works and how I try it, real test results, what each review loop found and fixed, and open issues. Then stop and wait for my go.
+
+Subagents never make decisions. The orchestrator collects their questions and asks me in one message.
+
 ## Stack
 
 - Backend: Java 21, Spring Boot, Maven, Spring Data JPA, Flyway
