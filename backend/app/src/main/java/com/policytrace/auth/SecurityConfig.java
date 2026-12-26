@@ -14,7 +14,6 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
-import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
@@ -33,11 +32,11 @@ class SecurityConfig {
 	SecurityFilterChain apiSecurity(HttpSecurity http, ApiErrorWriter errors, AppProperties props,
 			SecurityContextRepository contextRepository) throws Exception {
 		// The browser reads XSRF-TOKEN and sends it back as the X-XSRF-TOKEN header on every change.
+		// spa() loads the token on every request, so the browser always has the cookie.
 		CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
 		csrfTokens.setCookieCustomizer(cookie -> cookie.path("/").sameSite("Lax").secure(props.cookieSecure()));
 
 		http.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokens))
-			.addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
 			.securityContext(context -> context.securityContextRepository(contextRepository))
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)

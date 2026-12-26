@@ -1,8 +1,11 @@
 package com.policytrace.web;
 
+import static com.policytrace.IntegrationTest.BROKER_EMAIL;
+import static com.policytrace.IntegrationTest.BROKER_PASSWORD;
+import static com.policytrace.IntegrationTest.POLICYHOLDER_EMAIL;
+import static com.policytrace.IntegrationTest.POLICYHOLDER_PASSWORD;
+import static com.policytrace.RealLogin.csrfCookie;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -20,21 +23,18 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.UserRequestPostProcessor;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import com.policytrace.IntegrationTest;
+import com.policytrace.RealLogin;
 import com.policytrace.TestBrowser;
 
 /** Every mistake a caller can make gets its own status and the one error body, never a 500. */
 @IntegrationTest
 class ApiErrorsTest {
-
-	static final UserRequestPostProcessor BROKER = user("broker").roles("BROKER");
-
-	static final UserRequestPostProcessor POLICYHOLDER = user("holder").roles("POLICYHOLDER");
 
 	@Autowired
 	MockMvc mvc;
@@ -45,20 +45,20 @@ class ApiErrorsTest {
 	@ParameterizedTest
 	@ValueSource(strings = { "", "{", "[]", "null", "{\"email\":{\"a\":1},\"password\":\"x\"}" })
 	void aBodyWeCannotReadIs400(String body) throws Exception {
-		expectError(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body), csrf(), 400,
+		expectError(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body), csrfCookie(), 400,
 				"BAD_REQUEST");
 	}
 
 	@Test
 	void aHugeBodyIs400() throws Exception {
 		String body = "{\"email\":\"a@b.example\",\"password\":\"" + "x".repeat(2_000_000) + "\"}";
-		expectError(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body), csrf(), 400,
+		expectError(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content(body), csrfCookie(), 400,
 				"BAD_REQUEST");
 	}
 
 	@Test
 	void aBadParameterIs400() throws Exception {
-		expectError(get("/api/metrics/jvm.memory.used?tag=no-colon"), BROKER, 400, "BAD_REQUEST");
+		expectError(get("/api/metrics/jvm.memory.used?tag=no-colon"), broker(), 400, "BAD_REQUEST");
 	}
 
 	@Test
@@ -69,25 +69,25 @@ class ApiErrorsTest {
 
 	@Test
 	void theWrongRoleIs403() throws Exception {
-		expectError(get("/api/metrics/jvm.memory.used"), POLICYHOLDER, 403, "FORBIDDEN");
+		expectError(get("/api/metrics/jvm.memory.used"), policyholder(), 403, "FORBIDDEN");
 	}
 
 	@Test
 	void aMissingCsrfTokenIs403() throws Exception {
-		expectError(post("/api/auth/logout"), BROKER, 403, "CSRF_TOKEN_INVALID");
+		expectError(post("/api/auth/logout"), broker(), 403, "CSRF_TOKEN_INVALID");
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = { "/api", "/api/no-such-thing", "/api/metrics/no-such-metric", "/api/health/no-such-part" })
 	void anUnknownPathIs404(String path) throws Exception {
-		expectError(get(path), BROKER, 404, "NOT_FOUND");
+		expectError(get(path), broker(), 404, "NOT_FOUND");
 	}
 
 	@Test
 	void theWrongMethodIs405AndNamesTheRightOne() throws Exception {
-		expectError(delete("/api/auth/me").with(csrf()), BROKER, 405, "METHOD_NOT_ALLOWED");
+		expectError(delete("/api/auth/me").with(csrfCookie()), broker(), 405, "METHOD_NOT_ALLOWED");
 
-		mvc.perform(delete("/api/auth/me").with(csrf()).with(BROKER)).andExpect(header().string("Allow", "GET"));
+		mvc.perform(delete("/api/auth/me").with(csrfCookie()).with(broker())).andExpect(header().string("Allow", "GET"));
 	}
 
 	@ParameterizedTest
@@ -99,7 +99,7 @@ class ApiErrorsTest {
 	@ParameterizedTest
 	@ValueSource(strings = { "text/plain", "not a media type", "application/json;charset=made-up" })
 	void aBodyThatIsNotJsonIs415(String contentType) throws Exception {
-		expectError(post("/api/auth/login").header("Content-Type", contentType).content("{}"), csrf(), 415,
+		expectError(post("/api/auth/login").header("Content-Type", contentType).content("{}"), csrfCookie(), 415,
 				"UNSUPPORTED_MEDIA_TYPE");
 	}
 
@@ -120,6 +120,22 @@ class ApiErrorsTest {
 
 		assertThat(response.statusCode()).isEqualTo(404);
 		assertThat(response.body()).contains("\"code\":\"NOT_FOUND\"");
+	}
+
+	private RequestPostProcessor broker() throws Exception {
+		return loggedIn(BROKER_EMAIL, BROKER_PASSWORD);
+	}
+
+	private RequestPostProcessor policyholder() throws Exception {
+		return loggedIn(POLICYHOLDER_EMAIL, POLICYHOLDER_PASSWORD);
+	}
+
+	private RequestPostProcessor loggedIn(String email, String password) throws Exception {
+		MockHttpSession session = RealLogin.login(mvc, email, password);
+		return request -> {
+			request.setSession(session);
+			return request;
+		};
 	}
 
 	private void expectError(MockHttpServletRequestBuilder request, RequestPostProcessor caller, int status,

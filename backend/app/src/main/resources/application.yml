@@ -19,6 +19,10 @@ server:
 spring:
   application:
     name: policytrace
+  lifecycle:
+    # Running requests get 20 seconds to finish. Render kills the app 30 seconds after asking it to stop, and
+    # Spring's default is also 30, which leaves no time to close the database connections.
+    timeout-per-shutdown-phase: 20s
   datasource:
     # RequiredSettings stops the start with a clear message when one of these is empty.
     url: ${DATABASE_URL:}

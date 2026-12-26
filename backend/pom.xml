@@ -19,6 +19,8 @@
 		<java.version>21</java.version>
 		<!-- Tests run in UTC, like the server. -->
 		<argLine>-Duser.timezone=UTC</argLine>
+		<!-- The default follows the file system, so a Mac and GitHub ran the test classes in different orders. -->
+		<surefire.runOrder>alphabetical</surefire.runOrder>
 	</properties>
 
 	<modules>
