@@ -1,5 +1,4 @@
 import { useState, type ReactNode, type Ref } from 'react'
-import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
@@ -29,8 +28,7 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
   const { role } = useUser()
   const step = nextStep(policy, role)
   const { amountDue, inProgress } = policy.account
-  const canPay = step.action?.type === 'pay' || step.action?.type === 'continue-paying'
-  const failure = explainFailure && canPay ? latestFailure(policy.payments) : null
+  const lastFailure = explainFailure ? latestFailure(policy.payments) : null
   const inForce = ['AWAITING_SIGNATURE', 'AWAITING_PAYMENT', 'ACTIVE'].includes(policy.status)
 
   return (
@@ -70,8 +68,7 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
             </Typography>
             <Typography sx={{ mt: 0.75, maxWidth: '58ch', overflowWrap: 'anywhere' }}>{step.text}</Typography>
           </Box>
-          {failure && <Alert severity="warning">Your last try did not go through. {failure}</Alert>}
-          {step.action && <Action action={step.action} policy={policy} />}
+          {step.action && <Action action={step.action} policy={policy} lastFailure={lastFailure} />}
           {children}
         </Box>
         {!isZero(amountDue) && <BigAmount label="Amount due" amount={amountDue} />}
@@ -102,14 +99,14 @@ function BigAmount({ label, amount }: { label: string; amount: string }) {
   )
 }
 
-function Action({ action, policy }: { action: NonNullable<NextStep['action']>; policy: Policy }) {
+type ActionProps = { action: NonNullable<NextStep['action']>; policy: Policy; lastFailure: string | null }
+
+function Action({ action, policy, lastFailure }: ActionProps) {
   const [reading, setReading] = useState(false)
 
-  if (action.type === 'pay') {
-    return <PayButton policyId={policy.id} label={`Pay ${formatMoney(policy.account.amountDue)}`} />
-  }
-  if (action.type === 'continue-paying') {
-    return <PayButton policyId={policy.id} label="Continue paying" />
+  if (action.type !== 'sign') {
+    const label = action.type === 'pay' ? `Pay ${formatMoney(policy.account.amountDue)}` : 'Continue paying'
+    return <PayButton policyId={policy.id} label={label} lastFailure={lastFailure} />
   }
   return (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'start' }}>

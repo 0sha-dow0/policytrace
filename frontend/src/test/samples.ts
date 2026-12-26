@@ -32,7 +32,7 @@ export const quote: Quote = {
   total: '7300.00',
 }
 
-export function aSignature(changes: Partial<Signature> = {}): PolicyDocument {
+export function aDocument(changes: Partial<Signature> = {}): PolicyDocument {
   return {
     id: 11,
     type: 'POLICY',
@@ -41,7 +41,7 @@ export function aSignature(changes: Partial<Signature> = {}): PolicyDocument {
   }
 }
 
-export const signed = aSignature({ status: 'SIGNED', signedAt: '2026-12-26T18:00:00Z' })
+export const signed = aDocument({ status: 'SIGNED', signedAt: '2026-12-26T18:00:00Z' })
 
 export function aPayment(changes: Partial<Payment> = {}): Payment {
   return {
@@ -103,7 +103,7 @@ export const unsignedPolicy: Policy = {
   ],
   account: { amountDue: '0.00', credit: '0.00', inProgress: '0.00' },
   openLines: [],
-  documents: [aSignature()],
+  documents: [aDocument()],
   payments: [],
 }
 
@@ -157,7 +157,7 @@ export const withdrawnPolicy: Policy = {
   ...unsignedPolicy,
   version: 2,
   status: 'WITHDRAWN',
-  documents: [aSignature({ status: 'CLOSED' })],
+  documents: [aDocument({ status: 'CLOSED' })],
 }
 
 export function summaryOf(policy: Policy): PolicySummary {

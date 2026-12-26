@@ -5,7 +5,7 @@ import { apiError, broker, fakeApi, hang, html, json, networkError, policyholder
 import { renderApp } from '../test/renderApp'
 import {
   activePolicy,
-  aSignature,
+  aDocument,
   declinedCard,
   payingPolicy,
   signed,
@@ -68,7 +68,7 @@ describe('what a policy shows', () => {
   })
 
   it('marks a paper signature as simulated', async () => {
-    const onPaper = aSignature({ status: 'SIGNED', method: 'PAPER', signedAt: '2026-12-26T18:00:00Z' })
+    const onPaper = aDocument({ status: 'SIGNED', method: 'PAPER', signedAt: '2026-12-26T18:00:00Z' })
     openAs(broker, { [POLICY]: [json(200, { ...unpaidPolicy, documents: [onPaper] })] })
 
     expect(await screen.findByText(/^Signed on paper \(simulated\)/)).toBeTruthy()
@@ -251,7 +251,7 @@ describe('the broker', () => {
     ['SIGNED', unpaidPolicy, 'DocuSign confirms the signature.'],
     [
       'DECLINED',
-      { ...unsignedPolicy, documents: [aSignature({ status: 'DECLINED' })] },
+      { ...unsignedPolicy, documents: [aDocument({ status: 'DECLINED' })] },
       'DocuSign says the customer declined to sign.',
     ],
   ])('refreshes the signature and says what DocuSign answered: %s', async (status, after, message) => {
@@ -398,8 +398,25 @@ describe('the policyholder', () => {
     expect(button('Continue paying')).toBeTruthy()
   })
 
+  it('sees one message, not two, when Stripe did not answer', async () => {
+    const message = 'Stripe did not answer. Nothing was changed. Please try again.'
+    const failed = { ...declinedCard, cardBrand: null, cardLast4: null, reason: 'Stripe did not answer.' }
+    const { api } = openAs(policyholder, {
+      [POLICY]: [json(200, unpaidPolicy), json(200, { ...unpaidPolicy, payments: [failed] })],
+      [PAY]: [apiError(502, 'STRIPE_UNAVAILABLE', message)],
+    })
+    await nextStep('Pay to make your policy active')
+
+    press('Pay $9,125.00')
+
+    // The page also asks for the policy again, because the failed try is now part of it.
+    expect(await screen.findByText('Failed')).toBeTruthy()
+    expect(api.count(POLICY)).toBe(2)
+    expect(screen.getAllByRole('alert').map((one) => one.textContent)).toEqual([`${message}Try again`])
+  })
+
   it('can start again after declining to sign', async () => {
-    const declined = { ...unsignedPolicy, documents: [aSignature({ status: 'DECLINED' })] }
+    const declined = { ...unsignedPolicy, documents: [aDocument({ status: 'DECLINED' })] }
     openAs(policyholder, { [POLICY]: [json(200, declined)] })
 
     await nextStep('Start again if you change your mind')

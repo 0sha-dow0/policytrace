@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { apiError, broker, fakeApi, json, loggedOut, networkError, policyholder, type Answer } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
-import { activePolicy, aSignature, unpaidPolicy, unsignedPolicy, withdrawnPolicy } from '../test/samples'
+import { activePolicy, aDocument, unpaidPolicy, unsignedPolicy, withdrawnPolicy } from '../test/samples'
 import type { Policy } from '../policies/policies'
 
 const ME = 'GET /api/auth/me'
@@ -42,7 +42,7 @@ describe('coming back from DocuSign', () => {
   })
 
   it('lets someone who declined start again', async () => {
-    const declined = { ...unsignedPolicy, documents: [aSignature({ status: 'DECLINED' })] }
+    const declined = { ...unsignedPolicy, documents: [aDocument({ status: 'DECLINED' })] }
     comeBack({ [CHECK]: [answer('DECLINED', declined)], [POLICY]: [json(200, declined)] })
 
     await title('Signing was declined')

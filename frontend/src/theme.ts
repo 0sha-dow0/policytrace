@@ -94,7 +94,19 @@ export const theme = createTheme({
       styleOverrides: { root: { marginInline: 0, fontSize: '0.9375rem' } },
     },
     MuiAlert: {
-      styleOverrides: { root: { fontSize: '1rem', lineHeight: 1.5, '&:focus': { outline: 'none' } } },
+      styleOverrides: {
+        root: {
+          fontSize: '1rem',
+          lineHeight: 1.5,
+          '&:focus': { outline: 'none' },
+          // On a phone the button goes below the text instead of squeezing it.
+          '@media (max-width: 599px)': {
+            flexWrap: 'wrap',
+            '& .MuiAlert-message': { flex: '1 1 0', minWidth: '70%' },
+            '& .MuiAlert-action': { margin: '0 0 0 14px', padding: 0 },
+          },
+        },
+      },
     },
     MuiLink: {
       defaultProps: { underline: 'always' },

@@ -38,7 +38,9 @@ function PolicyTable({ policies, labelledBy, withCustomer }: Props) {
           {withCustomer && <TableCell>Customer</TableCell>}
           <TableCell>Status</TableCell>
           <TableCell>Policy period</TableCell>
-          <TableCell align="right">Amount due</TableCell>
+          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+            Amount due
+          </TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
@@ -51,7 +53,7 @@ function PolicyTable({ policies, labelledBy, withCustomer }: Props) {
             <TableCell>
               <StatusChip policy={policy} />
             </TableCell>
-            <TableCell sx={amountStyle}>
+            <TableCell sx={{ ...amountStyle, whiteSpace: 'nowrap' }}>
               <Period policy={policy} />
             </TableCell>
             <TableCell align="right" sx={amountStyle}>
