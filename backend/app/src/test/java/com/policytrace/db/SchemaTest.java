@@ -25,9 +25,22 @@ class SchemaTest {
 		assertThat(jdbc.queryForList("""
 				select table_name from information_schema.tables
 				where table_schema = 'policytrace' order by table_name
-				""", String.class)).contains("customers", "users");
+				""", String.class)).contains("customers", "users", "policies", "coverages",
+				"coverage_versions", "policy_events", "ledger_entries", "payments", "payment_lines", "refunds",
+				"refund_lines");
 		assertThat(jdbc.queryForList("""
 				select table_name from information_schema.tables where table_schema = 'public'
+				""", String.class)).isEmpty();
+	}
+
+	/** No row disappears because another one was deleted, and every link can be looked up from both sides. */
+	@Test
+	void everyForeignKeyHasAnIndexAndNoneDeletesAlong() {
+		assertThat(jdbc.queryForList("""
+				select c.conname from pg_constraint c
+				where c.contype = 'f' and c.connamespace = 'policytrace'::regnamespace
+					and (c.confdeltype <> 'a' or c.confupdtype <> 'a' or not exists (
+						select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1]))
 				""", String.class)).isEmpty();
 	}
 
