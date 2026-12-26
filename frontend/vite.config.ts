@@ -12,6 +12,16 @@ export default defineConfig({
   plugins: [react()],
   server: localSite,
   preview: localSite,
+  build: {
+    rolldownOptions: {
+      output: {
+        // The framework changes rarely, so browsers keep this file when only our own code changed.
+        codeSplitting: {
+          groups: [{ name: 'framework', test: /node_modules\/(react|react-dom|react-router|scheduler|@tanstack)\// }],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],

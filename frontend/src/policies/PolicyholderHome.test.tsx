@@ -1,0 +1,80 @@
+import { screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { fakeApi, json, policyholder } from '../test/fakeApi'
+import { renderApp } from '../test/renderApp'
+import { activePolicy, payingPolicy, summaryOf, unpaidPolicy, unsignedPolicy, withdrawnPolicy } from '../test/samples'
+import type { Policy } from './policies'
+
+/** Opens the start page of a policyholder with these policies, newest first. */
+function openHome(...policies: Policy[]) {
+  fakeApi({
+    'GET /api/auth/me': [json(200, policyholder)],
+    'GET /api/policies': [json(200, policies.map(summaryOf))],
+    ...Object.fromEntries(policies.map((policy) => [`GET /api/policies/${policy.id}`, [json(200, policy)]])),
+  })
+  renderApp('/')
+}
+
+describe("the policyholder's start page", () => {
+  it('puts signing first', async () => {
+    openHome(unsignedPolicy)
+
+    expect(await screen.findByRole('heading', { name: 'Read and sign your policy' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Sign in DocuSign' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Read the document' })).toBeTruthy()
+    expect(screen.queryByText('Amount due')).toBeNull()
+  })
+
+  it('shows the amount due, the pay button and which test card to use', async () => {
+    openHome(unpaidPolicy)
+
+    expect(await screen.findByRole('button', { name: 'Pay $9,125.00' })).toBeTruthy()
+    const nextStep = screen.getByRole('region', { name: 'Pay to make your policy active' })
+    expect(within(nextStep).getByText('Amount due')).toBeTruthy()
+    expect(within(nextStep).getByText('$9,125.00')).toBeTruthy()
+    expect(nextStep.textContent).toContain('This is a test payment. Use card 4242 4242 4242 4242.')
+  })
+
+  it('offers to continue a payment that was started', async () => {
+    openHome(payingPolicy)
+
+    expect(await screen.findByRole('button', { name: 'Continue paying' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Finish your payment' })).toBeTruthy()
+    expect(screen.getByText('Not paid yet')).toBeTruthy()
+  })
+
+  it('shows the coverage when there is nothing to do', async () => {
+    openHome(activePolicy)
+
+    expect(await screen.findByRole('heading', { name: 'You are covered' })).toBeTruthy()
+    expect(screen.getByText('Signed and paid. Your coverage ends on Dec 26, 2027.')).toBeTruthy()
+    const coverage = screen.getByRole('table', { name: 'Coverage' })
+    expect(within(coverage).getByText('$7,300.00')).toBeTruthy()
+    expect(within(coverage).getByText('$1,825.00')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Pay|Sign/ })).toBeNull()
+  })
+
+  it('starts with the policy that needs something, and lists all of them below', async () => {
+    openHome(
+      { ...withdrawnPolicy, id: 3, number: 'GL-100003' },
+      { ...activePolicy, id: 2, number: 'GL-100002' },
+      { ...unpaidPolicy, id: 1 },
+    )
+
+    expect(await screen.findByRole('button', { name: 'Pay $9,125.00' })).toBeTruthy()
+    const all = screen.getByRole('table', { name: 'All your policies' })
+    expect(within(all).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'GL-100003',
+      'GL-100002',
+      'GL-100001',
+    ])
+    expect(within(all).queryByText('Customer')).toBeNull()
+  })
+
+  it('says who creates a policy when there is none', async () => {
+    openHome()
+
+    expect(await screen.findByText(/You have no policies yet. Your broker creates a policy for you./)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'New policy' })).toBeNull()
+  })
+})

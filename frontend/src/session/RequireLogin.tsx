@@ -14,7 +14,9 @@ export function RequireLogin() {
     return <Navigate to="/login" replace state={leftOnPurpose ? null : loginStateFor(location)} />
   }
   return (
-    <UserContext value={session.user}>
+    // The key starts every page afresh when another person logs in from a second tab, so nothing that was
+    // typed, opened or shown is left over from the person before.
+    <UserContext key={session.user.id} value={session.user}>
       <SignedInLayout>
         <Outlet />
       </SignedInLayout>
