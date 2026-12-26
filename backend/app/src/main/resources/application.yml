@@ -20,15 +20,25 @@ spring:
   application:
     name: policytrace
   datasource:
-    url: ${DATABASE_URL}
-    username: ${DATABASE_USERNAME}
-    password: ${DATABASE_PASSWORD}
+    # RequiredSettings stops the start with a clear message when one of these is empty.
+    url: ${DATABASE_URL:}
+    username: ${DATABASE_USERNAME:}
+    password: ${DATABASE_PASSWORD:}
     hikari:
       pool-name: policytrace
       maximum-pool-size: 5
       minimum-idle: 1
       # All tables live in their own schema, outside Supabase's public Data API schema.
       schema: policytrace
+      # When the database is down, requests fail after about 5 seconds instead of 30. The health check
+      # depends on these two limits to answer in time.
+      connection-timeout: 5000
+      validation-timeout: 2500
+      data-source-properties:
+        # Seconds. The first connection can be slow on the small free server, so it keeps a longer limit.
+        loginTimeout: 30
+        # Seconds. Without it, a request waits forever when the database stops answering mid-query.
+        socketTimeout: 30
   flyway:
     schemas: policytrace
     create-schemas: true
@@ -44,6 +54,11 @@ spring:
           time_zone: UTC
   jackson:
     time-zone: UTC
+    factory:
+      constraints:
+        read:
+          # Characters. A huge request body could otherwise use up the server's small memory.
+          max-document-length: 1000000
 
 management:
   endpoints:
@@ -51,6 +66,9 @@ management:
       base-path: /api
       exposure:
         include: health, metrics
+      # No list of endpoints at /api.
+      discovery:
+        enabled: false
   endpoint:
     health:
       show-components: always
