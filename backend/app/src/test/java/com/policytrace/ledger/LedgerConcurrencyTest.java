@@ -116,6 +116,18 @@ class LedgerConcurrencyTest {
 		assertThat(ledger.entries(policy.id)).hasSize(2);
 	}
 
+	/** The same cancellation sent twice must not give the money back twice. */
+	@Test
+	void twoCreditsForTheSameCoverage() throws Exception {
+		Callable<?> credit = () -> transaction.execute(status -> ledger.post(policy.id, charge.coverageVersionId(),
+				policy.event("CANCELLED"), EntryType.CANCELLATION_CREDIT, Charge.credit(FROM_JUN_15), TODAY));
+
+		List<Throwable> failures = atTheSameMoment(credit, credit);
+
+		assertThat(failures).singleElement().isInstanceOf(LedgerConflictException.class);
+		assertThat(ledger.entries(policy.id)).hasSize(2);
+	}
+
 	/** Without the ledger code and its lock, the database alone refuses a second reversal. */
 	@Test
 	void twoReversalsWrittenPastTheLedgerCode() throws Exception {

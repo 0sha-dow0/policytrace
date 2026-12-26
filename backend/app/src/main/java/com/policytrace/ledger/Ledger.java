@@ -9,17 +9,20 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.Assert;
 
 import com.policytrace.BusinessClock;
 import com.policytrace.pricing.AccountSummary;
 import com.policytrace.pricing.AccountSummary.LineState;
 import com.policytrace.pricing.Charge;
 import com.policytrace.pricing.DateCorrection;
+import com.policytrace.pricing.Proration;
 
 /**
  * The only code that writes money records. It can add entries, never change or remove one.
@@ -61,25 +64,23 @@ public class Ledger {
 	}
 
 	/**
-	 * Saves one charge or credit. A coverage has at most one valid charge, so a second PREMIUM or ENDORSEMENT is
-	 * refused until the first one is reversed.
+	 * Saves one charge or credit. Nothing counts twice: a second one is refused until the first one is reversed.
 	 *
 	 * @param coverageVersionId null only for the early cancellation fee, which belongs to the whole policy
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public LedgerEntry post(long policyId, Long coverageVersionId, long eventId, EntryType type, Charge charge,
 			LocalDate recordedOn) {
-		if (type == EntryType.REVERSAL || type == EntryType.REBILL) {
-			throw new IllegalArgumentException("A " + type + " only comes from a correction or a reversal.");
-		}
+		Assert.notNull(type, "The entry type is missing.");
+		Assert.notNull(charge, "The charge is missing.");
 		lock(policyId);
 		requireEvent(eventId, policyId);
-		if (coverageVersionId != null) {
-			long coverageId = coverageOf(coverageVersionId, policyId);
-			boolean firstCharge = type == EntryType.PREMIUM || type == EntryType.ENDORSEMENT;
-			if (firstCharge && latestCharge(coverageId).isPresent()) {
-				throw new LedgerConflictException("This coverage was already charged.");
-			}
+		switch (type) {
+			case PREMIUM, ENDORSEMENT -> checkFirstCharge(charge, version(coverageVersionId, policyId));
+			case CANCELLATION_CREDIT -> checkCredit(charge, version(coverageVersionId, policyId));
+			case EARLY_CANCELLATION_FEE -> checkFee(charge, coverageVersionId, policyId);
+			case REVERSAL, REBILL ->
+				throw new IllegalArgumentException("A " + type + " only comes from a correction or a reversal.");
 		}
 		return insert(policyId, coverageVersionId, eventId, type, charge, null, recordedOn);
 	}
@@ -92,13 +93,16 @@ public class Ledger {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void correctDate(long policyId, long newVersionId, long eventId, DateCorrection correction,
 			LocalDate recordedOn) {
+		Assert.notNull(correction, "The correction is missing.");
 		lock(policyId);
 		requireEvent(eventId, policyId);
-		LedgerEntry latest = latestCharge(coverageOf(newVersionId, policyId))
+		Version newVersion = version(newVersionId, policyId);
+		LedgerEntry latest = latestCharge(newVersion.coverageId())
 			.orElseThrow(() -> new LedgerConflictException("This coverage has no charge to correct."));
 		if (!correction.reversal().equals(latest.charge().reversed())) {
 			throw new LedgerConflictException("The latest charge is not the one this correction was calculated from.");
 		}
+		checkMatches(correction.rebill(), newVersion);
 		insert(policyId, newVersionId, eventId, EntryType.REVERSAL, correction.reversal(), latest.id(), recordedOn);
 		insert(policyId, newVersionId, eventId, EntryType.REBILL, correction.rebill(), null, recordedOn);
 	}
@@ -127,15 +131,7 @@ public class Ledger {
 
 	/** The newest charge of any version of the coverage that has not been reversed. */
 	public Optional<LedgerEntry> latestCharge(long coverageId) {
-		return jdbc.sql("""
-				select e.* from ledger_entries e
-				join coverage_versions v on v.id = e.coverage_version_id
-				where v.coverage_id = :coverageId
-					and e.type in ('PREMIUM', 'ENDORSEMENT', 'REBILL')
-					and not exists (select 1 from ledger_entries r where r.reverses_id = e.id)
-				order by e.id desc
-				limit 1
-				""").param("coverageId", coverageId).query(Ledger::entry).optional();
+		return latestValid(coverageId, EntryType.PREMIUM, EntryType.ENDORSEMENT, EntryType.REBILL);
 	}
 
 	/** In the order they were saved. */
@@ -155,20 +151,11 @@ public class Ledger {
 			.list();
 	}
 
-	public AccountSummary summary(long policyId) {
-		Account account = account(policyId);
-		return AccountSummary.of(account.lines(), account.paid(), account.refunded());
-	}
-
-	/** What pricing needs for a summary. */
-	record Account(List<AccountSummary.Line> lines, BigDecimal paid, BigDecimal refunded) {
-	}
-
 	/**
-	 * One query on purpose. With several, a payment that succeeds in between would be counted in one number and
-	 * not in the other, and the totals would not agree.
+	 * What the customer owes. One query on purpose: with several, a payment that succeeds in between would be
+	 * counted in one number and not in the other, and the totals would not agree.
 	 */
-	Account account(long policyId) {
+	public AccountSummary summary(long policyId) {
 		record Row(String kind, BigDecimal amount) {
 		}
 		List<Row> rows = jdbc.sql("select " + STATE + """
@@ -194,7 +181,61 @@ public class Ledger {
 				default -> lines.add(new AccountSummary.Line(row.amount(), LineState.valueOf(row.kind())));
 			}
 		}
-		return new Account(lines, paid, refunded);
+		return AccountSummary.of(lines, paid, refunded);
+	}
+
+	private void checkFirstCharge(Charge charge, Version version) {
+		checkMatches(charge, version);
+		if (latestCharge(version.coverageId()).isPresent()) {
+			throw new LedgerConflictException("This coverage was already charged.");
+		}
+	}
+
+	private void checkCredit(Charge credit, Version version) {
+		Assert.isTrue(credit.amount().signum() < 0, "A cancellation credit must be below zero.");
+		if (latestCharge(version.coverageId()).isEmpty()) {
+			throw new LedgerConflictException("This coverage has no charge to give back.");
+		}
+		if (latestValid(version.coverageId(), EntryType.CANCELLATION_CREDIT).isPresent()) {
+			throw new LedgerConflictException("This coverage was already credited.");
+		}
+	}
+
+	private void checkFee(Charge fee, Long coverageVersionId, long policyId) {
+		Assert.isNull(coverageVersionId,
+				"The early cancellation fee belongs to the whole policy, not to one coverage.");
+		Assert.isTrue(fee.amount().signum() > 0, "A charge must be above zero.");
+		boolean charged = entries(policyId).stream()
+			.anyMatch(entry -> entry.type() == EntryType.EARLY_CANCELLATION_FEE && !isReversed(entry.id()));
+		if (charged) {
+			throw new LedgerConflictException("This policy already has an early cancellation fee.");
+		}
+	}
+
+	/** The formula people see must have the date and the price of the coverage it is for. */
+	private static void checkMatches(Charge charge, Version version) {
+		Assert.isTrue(charge.amount().signum() > 0, "A charge must be above zero.");
+		Assert.isTrue(
+				charge.calculation() instanceof Proration proration
+						&& proration.from().equals(version.effectiveDate())
+						&& proration.yearlyPrice().equals(version.yearlyPrice()),
+				"The charge does not match the effective date and yearly price of its coverage.");
+	}
+
+	private Optional<LedgerEntry> latestValid(long coverageId, EntryType... types) {
+		return jdbc.sql("""
+				select e.* from ledger_entries e
+				join coverage_versions v on v.id = e.coverage_version_id
+				where v.coverage_id = :coverageId
+					and e.type in (:types)
+					and not exists (select 1 from ledger_entries r where r.reverses_id = e.id)
+				order by e.id desc
+				limit 1
+				""")
+			.param("coverageId", coverageId)
+			.param("types", Stream.of(types).map(EntryType::name).toList())
+			.query(Ledger::entry)
+			.optional();
 	}
 
 	/**
@@ -219,19 +260,24 @@ public class Ledger {
 					"Policy " + policyId + " has no event " + eventId + "."));
 	}
 
-	/** Also makes sure that the version is one of this policy. */
-	private long coverageOf(long coverageVersionId, long policyId) {
+	/** A coverage version, with the yearly price of its coverage. */
+	private record Version(long coverageId, LocalDate effectiveDate, BigDecimal yearlyPrice) {
+	}
+
+	private Version version(Long versionId, long policyId) {
+		Assert.notNull(versionId, "The coverage version is missing.");
 		return jdbc.sql("""
-				select c.id from coverages c
+				select c.id, v.effective_date, c.annual_price from coverages c
 				join coverage_versions v on v.coverage_id = c.id
 				where v.id = :versionId and c.policy_id = :policyId
 				""")
-			.param("versionId", coverageVersionId)
+			.param("versionId", versionId)
 			.param("policyId", policyId)
-			.query(Long.class)
+			.query((rs, row) -> new Version(rs.getLong("id"), rs.getObject("effective_date", LocalDate.class),
+					rs.getBigDecimal("annual_price")))
 			.optional()
 			.orElseThrow(() -> new IllegalArgumentException(
-					"Policy " + policyId + " has no coverage version " + coverageVersionId + "."));
+					"Policy " + policyId + " has no coverage version " + versionId + "."));
 	}
 
 	private boolean isReversed(long entryId) {
@@ -243,6 +289,7 @@ public class Ledger {
 
 	private LedgerEntry insert(long policyId, Long coverageVersionId, long eventId, EntryType type, Charge charge,
 			Long reversesId, LocalDate recordedOn) {
+		Assert.notNull(recordedOn, "The business date is missing.");
 		return jdbc.sql("""
 				insert into ledger_entries (policy_id, coverage_version_id, event_id, type, amount, reverses_id,
 					calculation, recorded_on, recorded_at)
