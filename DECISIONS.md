@@ -2,6 +2,18 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Amount in the policy list (SPEC 12)
+
+- **Decision:** The list shows everything that is still unpaid, also while a payment page is open.
+- **Options considered:** The amount with "payment started"; only the amount.
+- **Reason:** Owner's decision. $0.00 was misleading while the full amount was unpaid.
+
+## 2026-12-26: Who gets the payment link (SPEC 2 and 9)
+
+- **Decision:** Only the policyholder. The broker sees that a payment has started, without a link.
+- **Options considered:** Only the policyholder; both.
+- **Reason:** A broker cannot pay for a customer.
+
 ## 2026-12-26: Stripe's amount must always be ours (SPEC 9)
 
 - **Decision:** A different amount must be impossible. The amount Stripe puts on a new payment page is compared with ours before the customer sees it. If they differ, the page is closed and nothing can be paid. If Stripe still reports another amount for a payment, nothing is saved and an error is shown.
