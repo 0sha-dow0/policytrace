@@ -64,6 +64,11 @@ public record AccountSummary(BigDecimal balance, BigDecimal open, BigDecimal inP
 		return open.max(Money.ZERO);
 	}
 
+	/** Everything that is not paid yet, also what a payment under way will settle. Never below zero. */
+	public BigDecimal unpaid() {
+		return balance.max(Money.ZERO);
+	}
+
 	/** The open total when the customer has a credit, as a positive number, otherwise zero. */
 	public BigDecimal credit() {
 		return open.negate().max(Money.ZERO);

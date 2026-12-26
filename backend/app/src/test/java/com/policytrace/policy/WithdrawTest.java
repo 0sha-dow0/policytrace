@@ -1,11 +1,15 @@
 package com.policytrace.policy;
 
+import static com.policytrace.DatabaseLocks.waitUntilBlocked;
 import static com.policytrace.Story.change;
 import static com.policytrace.Story.created;
 import static com.policytrace.Story.error;
 import static com.policytrace.Story.key;
 import static com.policytrace.Story.ok;
 import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.http.HttpResponse;
+import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -14,10 +18,10 @@ import tools.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.policytrace.IntegrationTest;
 import com.policytrace.Story;
-import com.policytrace.TestBrowser;
 import com.policytrace.fake.FakeDocusign;
 import com.policytrace.fake.FakeStripe;
 import com.policytrace.payment.PaymentGateway.PageState;
@@ -39,6 +43,9 @@ class WithdrawTest {
 
 	@Autowired
 	JdbcClient jdbc;
+
+	@Autowired
+	TransactionTemplate transaction;
 
 	@AfterEach
 	void bothServicesWorkAgain() {
@@ -74,6 +81,7 @@ class WithdrawTest {
 	@Test
 	void afterSigningEveryChargeIsReversedWithTheOppositeAmount() {
 		Story story = new Story(port).issued("HIRED_AUTO").signed(docusign);
+		JsonNode documents = story.page().get("documents");
 
 		JsonNode page = ok(story.withdraw(1));
 
@@ -82,12 +90,20 @@ class WithdrawTest {
 			.containsExactly("PREMIUM General liability 7300.00", "PREMIUM Hired and non-owned auto 1825.00",
 					"REVERSAL General liability -7300.00", "REVERSAL Hired and non-owned auto -1825.00");
 		assertThat(page.get("account").toString()).isEqualTo(NOTHING);
-		assertThat(signatureStatus(page)).isEqualTo("CLOSED");
+		assertThat(page.get("documents")).as("signed stays signed, with its date").isEqualTo(documents);
+		assertThat(signatureStatus(page)).isEqualTo("SIGNED");
 		assertThat(error(story.pay(story.customer), 409, "NOT_POSSIBLE_NOW")).isEqualTo("There is nothing to pay.");
-		assertThat(jdbc.sql("select details ->> 'signedAt' from policy_events where policy_id = ? and type = 'SIGNED'")
-			.param(story.policyId)
-			.query(String.class)
-			.single()).as("the history still knows when it was signed").isNotBlank();
+		assertThat(ok(story.refreshSignature(story.customer)).toString())
+			.isEqualTo("{\"status\":\"SIGNED\",\"policyId\":" + story.policyId + ",\"policyStatus\":\"WITHDRAWN\"}");
+	}
+
+	@Test
+	void aDeclinedSignatureIsClosedToo() {
+		Story story = new Story(port).issued();
+		docusign.set(story.envelope(), State.Status.DECLINED);
+		ok(story.refreshSignature(story.customer));
+
+		assertThat(signatureStatus(ok(story.withdraw(0)))).isEqualTo("CLOSED");
 	}
 
 	@Test
@@ -156,17 +172,24 @@ class WithdrawTest {
 	void aNewPageOpenedInBetweenStopsTheWithdrawal() {
 		Story story = new Story(port).issued().signed(docusign);
 		story.pressPay();
-		TestBrowser customer = new TestBrowser(story.customer);
-		stripe.beforeAnswer(action -> {
-			if (action.equals("close")) {
-				created(story.pay(customer));
-			}
+		String[] key = key();
+
+		CompletableFuture<HttpResponse<String>> withdrawal = transaction.execute(status -> {
+			// The withdrawal has to save this key too. So it waits here, after it has closed the page.
+			jdbc.sql("""
+					insert into idempotency_keys (user_id, key, action, response_status, created_at)
+					select id, ?, 'in the way', 200, now() from users where email = ?
+					""").params(key[1], IntegrationTest.BROKER_EMAIL).update();
+			CompletableFuture<HttpResponse<String>> started = CompletableFuture.supplyAsync(
+					() -> story.broker.post("/api/policies/" + story.policyId + "/withdraw", change(1), key));
+			waitUntilBlocked(jdbc, 1);
+			created(story.pay(story.customer));
+			status.setRollbackOnly();
+			return started;
 		});
 
-		assertThat(error(story.withdraw(1), 409, "NOT_POSSIBLE_NOW"))
+		assertThat(error(withdrawal.join(), 409, "NOT_POSSIBLE_NOW"))
 			.isEqualTo("The customer opened the payment page a moment ago. Please try again.");
-		stripe.reset();
-
 		assertThat(story.status()).isEqualTo("AWAITING_PAYMENT");
 		assertThat(story.page().get("account").get("inProgress").stringValue()).isEqualTo("7300.00");
 		ok(story.withdraw(1));

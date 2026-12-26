@@ -7,7 +7,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +25,8 @@ import com.policytrace.TestBrowser;
 import com.policytrace.fake.FakeDocusign;
 import com.policytrace.fake.FakeStripe;
 import com.policytrace.fake.FakeStripe.SignedMessage;
+import com.policytrace.integrationlog.IntegrationLog;
+import com.policytrace.integrationlog.ServiceUnavailableException;
 import com.policytrace.payment.PaymentGateway.Message.Type;
 import com.policytrace.payment.PaymentGateway.PageState;
 
@@ -224,8 +225,7 @@ class PaymentTest {
 
 		JsonNode failed = story.page().get("payments").get(0);
 		assertThat(failed.get("status").stringValue()).isEqualTo("FAILED");
-		assertThat(failed.get("reason").stringValue())
-			.isEqualTo("Stripe did not answer, so the payment page did not open.");
+		assertThat(failed.get("reason").stringValue()).isEqualTo("The payment page could not be opened.");
 		expectAccount("9125.00", "0.00");
 
 		stripe.reset();
@@ -260,21 +260,47 @@ class PaymentTest {
 		ok(story.withdraw(1));
 	}
 
-	/** The broker withdraws while Stripe is still opening the page. */
+	/** Another copy of the server withdraws while ours is still opening the page, for example during a deploy. */
 	@Test
 	void aPageThatIsClosedBeforeItWasSavedIsNotGivenToTheCustomer() {
-		AtomicBoolean opening = new AtomicBoolean(true);
-		stripe.beforeAnswer(action -> {
-			if (opening.compareAndSet(true, false)) {
-				ok(story.withdraw(1));
-			}
-		});
+		stripe.beforeAnswer(action -> jdbc.sql("update payments set status = 'CLOSED', completed_at = now() where policy_id = ?")
+			.param(story.policyId)
+			.update());
 
 		assertThat(error(story.pay(story.customer), 409, "NOT_POSSIBLE_NOW"))
 			.isEqualTo("This payment page was closed a moment ago. Please try again.");
+	}
 
-		assertThat(story.status()).isEqualTo("WITHDRAWN");
-		assertThat(story.page().get("payments").get(0).get("status").stringValue()).isEqualTo("CLOSED");
+	/** Another copy of the server got the page while ours heard nothing. The customer still gets it. */
+	@Test
+	void aFailureWhileAnotherServerGotThePageIsNoFailure() {
+		stripe.beforeAnswer(action -> {
+			if (action.equals("open")) {
+				long payment = story.page().get("payments").get(0).get("id").longValue();
+				jdbc.sql("update payments set stripe_session_id = ? where id = ?")
+					.params(FakeStripe.sessionOf(payment), payment)
+					.update();
+				throw new ServiceUnavailableException(IntegrationLog.STRIPE, "No answer in time", null);
+			}
+		});
+
+		JsonNode link = created(story.pay(story.customer));
+
+		assertThat(link.get("url").stringValue()).endsWith(FakeStripe.sessionOf(link.get("id").longValue()));
+		assertThat(story.page().get("payments")).extracting(row -> row.get("status").stringValue())
+			.containsExactly("PENDING");
+	}
+
+	/** The broker sees that a payment has started, but cannot pay for the customer. */
+	@Test
+	void onlyTheCustomerGetsTheAddressOfThePage() {
+		long payment = story.pressPay();
+
+		JsonNode forTheBroker = ok(story.broker.get("/api/payments/" + payment));
+
+		assertThat(forTheBroker.get("url").isNull()).isTrue();
+		assertThat(forTheBroker.get("status").stringValue()).isEqualTo("PENDING");
+		assertThat(story.payment(payment).get("url").isNull()).isFalse();
 	}
 
 	/** We never heard about the page, and the broker withdraws instead of the customer trying again. */

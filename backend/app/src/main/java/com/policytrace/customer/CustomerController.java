@@ -33,11 +33,16 @@ class CustomerController {
 	 */
 	private static final String EMAIL_WITH_A_DOT = "|.*@([^@.\\[\\]]+\\.)+[^@.\\[\\]]+";
 
+	/** The most that DocuSign takes for the name and the email of a signer. */
+	private static final int MAX_LENGTH = 100;
+
+	private static final String TOO_LONG = "Use at most 100 characters.";
+
 	/** Sales are text, so a value that is not an amount gets its own message. */
 	record NewCustomer(
 
 			@NotBlank(message = "Enter the business name.")
-			@Size(max = 100, message = "Use at most 100 characters.")
+			@Size(max = MAX_LENGTH, message = TOO_LONG)
 			@Pattern(regexp = PlainText.LINE, message = PlainText.MESSAGE)
 			String businessName,
 
@@ -50,7 +55,7 @@ class CustomerController {
 
 			@NotBlank(message = "Enter the contact email.")
 			@Email(regexp = EMAIL_WITH_A_DOT, message = "Enter a valid email.")
-			@Size(max = 200, message = "Use at most 200 characters.")
+			@Size(max = MAX_LENGTH, message = TOO_LONG)
 			@Pattern(regexp = PlainText.LINE, message = PlainText.MESSAGE)
 			String contactEmail) {
 

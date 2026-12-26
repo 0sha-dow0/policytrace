@@ -55,6 +55,17 @@ class AccountSummaryTest {
 		assertEquals(money("35.00"), summary.amountDue());
 	}
 
+	/** Unpaid is everything the customer still owes, whether a payment page is open or not. */
+	@Test
+	void whatIsNotPaidYetIncludesAPaymentUnderWay() {
+		assertUnpaid("9125.00", line("7300.00", IN_PROGRESS), line("1825.00", IN_PROGRESS));
+		assertUnpaid("9125.00", line("7300.00", IN_PROGRESS), line("1825.00", OPEN));
+		assertUnpaid("9125.00", line("7300.00", OPEN), line("1825.00", OPEN));
+		assertUnpaid("80.00", line("100.00", IN_PROGRESS), line("-20.00", OPEN));
+		assertUnpaid("0.00", line("-920.00", IN_PROGRESS));
+		assertUnpaid("0.00");
+	}
+
 	@Test
 	void afterTheRefundNothingIsOpen() {
 		AccountSummary summary = AccountSummary.of(
@@ -82,6 +93,10 @@ class AccountSummaryTest {
 				() -> AccountSummary.of(List.of(), money("0.00"), money("-1.00")));
 		refused("The line amount can have at most 2 decimals.", () -> line("1.001", OPEN));
 		refused("The line state is missing.", () -> line("1.00", null));
+	}
+
+	private static void assertUnpaid(String unpaid, Line... lines) {
+		assertEquals(money(unpaid), AccountSummary.of(List.of(lines), money("0.00"), money("0.00")).unpaid());
 	}
 
 	private static void assertSummary(AccountSummary summary, String balance, String open, String inProgress) {

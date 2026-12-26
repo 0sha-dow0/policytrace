@@ -20,6 +20,7 @@ import com.policytrace.IntegrationTest;
 import com.policytrace.Story;
 import com.policytrace.fake.FakeDocusign;
 import com.policytrace.fake.FakePages;
+import com.policytrace.fake.FakeStripe;
 import com.policytrace.pricing.Term;
 
 /**
@@ -35,6 +36,9 @@ class PolicyListTest {
 
 	@Autowired
 	FakeDocusign docusign;
+
+	@Autowired
+	FakeStripe stripe;
 
 	@Autowired
 	EntityManagerFactory entityManagers;
@@ -61,6 +65,22 @@ class PolicyListTest {
 				+ "\",\"amountDue\":\"7300.00\",\"credit\":\"0.00\"}");
 	}
 
+	/** $0.00 would be misleading while nothing is paid. */
+	@Test
+	void theListShowsWhatIsUnpaidAlsoWhileAPageIsOpen() {
+		Story story = new Story(port).issued("HIRED_AUTO").signed(docusign);
+		assertThat(amountDueInList(story)).isEqualTo("9125.00");
+
+		long payment = story.pressPay();
+		assertThat(amountDueInList(story)).isEqualTo("9125.00");
+		assertThat(story.page().get("account").toString()).as("the policy page keeps them apart")
+			.isEqualTo("{\"amountDue\":\"0.00\",\"credit\":\"0.00\",\"inProgress\":\"9125.00\"}");
+
+		stripe.customerPays(FakeStripe.sessionOf(payment), FakeStripe.VISA);
+		story.payment(payment);
+		assertThat(amountDueInList(story)).isEqualTo("0.00");
+	}
+
 	/** The free database is far away, so the number of queries must not grow with the number of policies. */
 	@Test
 	void theListNeedsOneEntityQueryForAnyNumberOfPolicies() {
@@ -76,6 +96,10 @@ class PolicyListTest {
 		finally {
 			statistics.setStatisticsEnabled(false);
 		}
+	}
+
+	private static String amountDueInList(Story story) {
+		return ok(story.customer.get("/api/policies")).get(0).get("amountDue").stringValue();
 	}
 
 }

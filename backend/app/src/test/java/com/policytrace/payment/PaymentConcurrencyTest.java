@@ -1,5 +1,6 @@
 package com.policytrace.payment;
 
+import static com.policytrace.DatabaseLocks.waitUntilBlocked;
 import static com.policytrace.Story.change;
 import static com.policytrace.Story.created;
 import static com.policytrace.Story.error;
@@ -7,22 +8,19 @@ import static com.policytrace.Story.ok;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CompletionService;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
-import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.AfterEach;
@@ -47,9 +45,9 @@ import com.policytrace.integrationlog.ServiceUnavailableException;
 import com.policytrace.signing.SigningGateway.State;
 
 /**
- * Several things at the same moment, over real HTTP and against the real database. No sleeps. Either all threads
- * meet inside the fake Stripe or DocuSign, so each has read the old state before any of them saves. Or the test
- * holds a database lock until the database says that they are all waiting for it.
+ * Several things at the same moment, over real HTTP and against the real database. No sleeps. All threads meet
+ * inside the fake Stripe or DocuSign, so each has read the old state before any of them saves. Or the first one is
+ * held up until the others are waiting for it.
  */
 @IntegrationTest
 class PaymentConcurrencyTest {
@@ -62,6 +60,9 @@ class PaymentConcurrencyTest {
 
 	@Autowired
 	FakeStripe stripe;
+
+	@Autowired
+	OneAtATime oneAtATime;
 
 	@Autowired
 	JdbcClient jdbc;
@@ -79,62 +80,47 @@ class PaymentConcurrencyTest {
 		assertThat(people.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
 	}
 
-	@Test
-	void twoPayClicksOpenOnePage() throws Exception {
+	/** Stripe takes so long that the second click arrives. Same key: a double click. Other key: another device. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void twoPayClicksEndOnTheSameOpenPage(boolean sameKey) throws Exception {
 		Story story = new Story(port).issued().signed(docusign);
 		TestBrowser secondTab = new TestBrowser(story.customer);
-		stripe.beforeAnswer(meet(2));
-
-		List<HttpResponse<String>> answers = together(() -> story.pay(story.customer), () -> story.pay(secondTab));
-
-		assertThat(created(answers.get(0))).isEqualTo(created(answers.get(1)));
-		assertThat(story.page().get("payments")).hasSize(1);
-	}
-
-	/** A double click: the browser sends the same key twice. */
-	@Test
-	void twoPayClicksWithTheSameKeyGetTheSameAnswer() throws Exception {
-		Story story = new Story(port).issued().signed(docusign);
-		TestBrowser secondTab = new TestBrowser(story.customer);
-		String[] key = Story.key();
 		String path = "/api/policies/" + story.policyId + "/payments";
-		stripe.beforeAnswer(meet(2));
+		String[] key = Story.key();
+		stripe.beforeAnswer(slowUntilAnotherOneArrives(story));
 
 		List<HttpResponse<String>> answers = together(() -> story.customer.post(path, null, key),
-				() -> secondTab.post(path, null, key));
+				() -> secondTab.post(path, null, sameKey ? key : Story.key()));
 
 		assertThat(created(answers.get(0))).isEqualTo(created(answers.get(1)));
-		assertThat(story.page().get("payments")).hasSize(1);
+		long payment = created(answers.get(0)).get("id").longValue();
+		assertThat(story.payment(payment).get("url")).isEqualTo(created(answers.get(0)).get("url"));
+		assertThat(story.page().get("payments")).extracting(row -> row.get("status").stringValue())
+			.containsExactly("PENDING");
 	}
 
-	/** Both clicks ask for the page. One gets it, and after that the other one hears nothing from Stripe. */
+	/** Stripe does not answer the first click. The second one was waiting, and opens a page of its own. */
 	@Test
-	void aFailedClickDoesNotBreakThePageThatTheOtherClickOpened() throws Exception {
+	void aFailedClickDoesNotStopTheOtherOne() throws Exception {
 		Story story = new Story(port).issued().signed(docusign);
 		TestBrowser secondTab = new TestBrowser(story.customer);
-		CountDownLatch bothAsked = new CountDownLatch(2);
-		CountDownLatch oneIsDone = new CountDownLatch(1);
-		AtomicInteger arrived = new AtomicInteger();
+		Consumer<String> slow = slowUntilAnotherOneArrives(story);
+		AtomicBoolean first = new AtomicBoolean(true);
 		stripe.beforeAnswer(action -> {
-			boolean unlucky = arrived.incrementAndGet() == 2;
-			bothAsked.countDown();
-			await(bothAsked);
-			if (unlucky) {
-				await(oneIsDone);
+			slow.accept(action);
+			if (first.compareAndSet(true, false)) {
 				throw new ServiceUnavailableException(IntegrationLog.STRIPE, "No answer in time", null);
 			}
 		});
-		CompletionService<HttpResponse<String>> clicks = new ExecutorCompletionService<>(people);
-		clicks.submit(() -> story.pay(story.customer));
-		clicks.submit(() -> story.pay(secondTab));
 
-		long payment = created(clicks.poll(30, TimeUnit.SECONDS).get()).get("id").longValue();
-		oneIsDone.countDown();
-		error(clicks.poll(30, TimeUnit.SECONDS).get(), 502, "STRIPE_UNAVAILABLE");
-		stripe.reset();
+		List<HttpResponse<String>> answers = together(() -> story.pay(story.customer), () -> story.pay(secondTab));
 
-		assertThat(story.page().get("payments")).hasSize(1);
-		assertThat(story.payment(payment).get("url").isNull()).as("the page can still be used").isFalse();
+		assertThat(answers).extracting(HttpResponse::statusCode).containsExactlyInAnyOrder(502, 201);
+		JsonNode link = created(answers.stream().filter(answer -> answer.statusCode() == 201).findFirst().orElseThrow());
+		assertThat(story.payment(link.get("id").longValue()).get("url")).isEqualTo(link.get("url"));
+		assertThat(story.page().get("payments")).extracting(row -> row.get("status").stringValue())
+			.containsExactly("PENDING", "FAILED");
 	}
 
 	@Test
@@ -205,12 +191,12 @@ class PaymentConcurrencyTest {
 		assertPaidOnce(story);
 	}
 
-	/** Pay may still give the address of the page that is just closing. But nobody can pay there. */
+	/** Pay waits until the page is closed. After that, the withdrawal and a new page exclude each other. */
 	@Test
 	void payingAndWithdrawingAtOnceNeverLeavesAnOpenPageOnAWithdrawnPolicy() throws Exception {
 		Story story = new Story(port).issued().signed(docusign);
 		story.pressPay();
-		stripe.beforeAnswer(meet(2));
+		stripe.beforeAnswer(slowUntilAnotherOneArrives(story));
 
 		List<HttpResponse<String>> answers = together(() -> story.withdraw(1), () -> story.pay(story.customer));
 
@@ -297,7 +283,7 @@ class PaymentConcurrencyTest {
 		TestBrowser secondTab = new TestBrowser(story.broker);
 		String path = "/api/policies/" + story.policyId + "/withdraw";
 		String[] key = Story.key();
-		stripe.beforeAnswer(meet(2));
+		stripe.beforeAnswer(slowUntilAnotherOneArrives(story));
 
 		List<HttpResponse<String>> answers = together(() -> story.broker.post(path, change(1), key),
 				() -> secondTab.post(path, change(1), key));
@@ -305,6 +291,20 @@ class PaymentConcurrencyTest {
 		assertThat(ok(answers.get(0))).isEqualTo(ok(answers.get(1)));
 		assertThat(events(story, "WITHDRAWN")).isEqualTo(1);
 		assertThat(events(story, "PAYMENT_CLOSED")).isEqualTo(1);
+	}
+
+	/** The first call takes until a second request about the policy's payment page has arrived and waits. */
+	private Consumer<String> slowUntilAnotherOneArrives(Story story) {
+		AtomicBoolean first = new AtomicBoolean(true);
+		return action -> {
+			if (first.compareAndSet(true, false)) {
+				Instant deadline = Instant.now().plusSeconds(20);
+				while (!oneAtATime.someoneIsWaiting(story.policyId)) {
+					assertThat(Instant.now()).as("a second request should be waiting").isBefore(deadline);
+					Thread.onSpinWait();
+				}
+			}
+		};
 	}
 
 	/** Each waits until all of them are inside a call. After that, calls go through. */
@@ -331,7 +331,7 @@ class PaymentConcurrencyTest {
 		List<Future<HttpResponse<String>>> started = transaction.execute(status -> {
 			jdbc.sql("select id from policies where id = ? for no key update").param(policyId).query(Long.class).single();
 			List<Future<HttpResponse<String>>> both = List.of(people.submit(one), people.submit(two));
-			waitUntilBlocked(2);
+			waitUntilBlocked(jdbc, 2);
 			return both;
 		});
 		return results(started);
@@ -343,18 +343,6 @@ class PaymentConcurrencyTest {
 			answers.add(future.get(30, TimeUnit.SECONDS));
 		}
 		return answers;
-	}
-
-	private void waitUntilBlocked(int expected) {
-		Instant deadline = Instant.now().plus(Duration.ofSeconds(20));
-		int blocked;
-		do {
-			assertThat(Instant.now()).as("%d requests should be waiting for a lock", expected).isBefore(deadline);
-			blocked = jdbc.sql("select count(distinct pid) from pg_locks where not granted")
-				.query(Integer.class)
-				.single();
-		}
-		while (blocked < expected);
 	}
 
 	private static void await(CountDownLatch latch) {

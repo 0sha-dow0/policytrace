@@ -1,5 +1,6 @@
 package com.policytrace.web;
 
+import static com.policytrace.DatabaseLocks.waitUntilBlocked;
 import static com.policytrace.Story.change;
 import static com.policytrace.Story.created;
 import static com.policytrace.Story.error;
@@ -8,8 +9,6 @@ import static com.policytrace.Story.ok;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -80,7 +79,7 @@ class IdempotencyKeysTest {
 			List<CompletableFuture<HttpResponse<String>>> started = List.of(
 					CompletableFuture.supplyAsync(() -> issue(key)),
 					CompletableFuture.supplyAsync(() -> secondTab.post("/api/policies", story.policy(today), key)));
-			waitUntilBlocked(2);
+			waitUntilBlocked(jdbc, 2);
 			return started;
 		});
 
@@ -148,18 +147,6 @@ class IdempotencyKeysTest {
 
 	private long policies() {
 		return ok(story.customer.get("/api/policies")).size();
-	}
-
-	private void waitUntilBlocked(int expected) {
-		Instant deadline = Instant.now().plus(Duration.ofSeconds(20));
-		int blocked;
-		do {
-			assertThat(Instant.now()).as("%d requests should be waiting for a lock", expected).isBefore(deadline);
-			blocked = jdbc.sql("select count(distinct pid) from pg_locks where not granted")
-				.query(Integer.class)
-				.single();
-		}
-		while (blocked < expected);
 	}
 
 }

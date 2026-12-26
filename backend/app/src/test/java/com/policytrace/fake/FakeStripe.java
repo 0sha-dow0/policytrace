@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -50,6 +51,9 @@ public class FakeStripe implements PaymentGateway {
 
 	private final Map<String, Session> sessions = new ConcurrentHashMap<>();
 
+	/** Payments whose page is being opened right now. */
+	private final Set<Long> opening = ConcurrentHashMap.newKeySet();
+
 	private final List<String> sentBack = new CopyOnWriteArrayList<>();
 
 	private final Exchange exchange;
@@ -68,13 +72,22 @@ public class FakeStripe implements PaymentGateway {
 	@Override
 	public Page open(PageRequest request) {
 		exchange.start("open");
-		String sessionId = sessionOf(request.paymentId());
-		Session before = sessions.putIfAbsent(sessionId, new Session(request));
-		if (before != null && !before.request.equals(request)) {
-			throw new IllegalStateException("Stripe refuses to repeat a request with other values");
+		// The real one refuses too, with idempotency_key_in_use.
+		if (!opening.add(request.paymentId())) {
+			throw exchange.refuse("open", null, "The same request is still running");
 		}
-		exchange.answer("open", sessionId, "Payment page opened");
-		return new Page(sessionId, url(sessionId));
+		try {
+			String sessionId = sessionOf(request.paymentId());
+			Session before = sessions.putIfAbsent(sessionId, new Session(request));
+			if (before != null && !before.request.equals(request)) {
+				throw new IllegalStateException("Stripe refuses to repeat a request with other values");
+			}
+			exchange.answer("open", sessionId, "Payment page opened");
+			return new Page(sessionId, url(sessionId));
+		}
+		finally {
+			opening.remove(request.paymentId());
+		}
 	}
 
 	@Override
@@ -132,6 +145,11 @@ public class FakeStripe implements PaymentGateway {
 					last4, "fingerprint-" + last4);
 			session.status = PageState.Status.PAID;
 		}
+	}
+
+	/** What our app asked Stripe to charge on this page. */
+	public PageRequest request(String sessionId) {
+		return session(sessionId).request;
 	}
 
 	public void pageExpires(String sessionId) {

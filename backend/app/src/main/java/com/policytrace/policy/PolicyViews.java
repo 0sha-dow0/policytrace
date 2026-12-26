@@ -35,6 +35,7 @@ import com.policytrace.signing.Signature;
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 public class PolicyViews {
 
+	/** @param amountDue everything that is not paid yet, also while a payment page is open */
 	record Row(long id, String number, PolicyStatus status, String customerName, LocalDate startDate,
 			LocalDate endDate, BigDecimal amountDue, BigDecimal credit) {
 	}
@@ -79,7 +80,7 @@ public class PolicyViews {
 			AccountSummary account = accounts.get(policy.getId());
 			return new Row(policy.getId(), policy.getNumber(), policy.statusOn(today),
 					policy.getCustomer().getBusinessName(), policy.getStartDate(), policy.getEndDate(),
-					account.amountDue(), account.credit());
+					account.unpaid(), account.credit());
 		}).toList();
 	}
 
