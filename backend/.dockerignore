@@ -1,0 +1,9 @@
+# Allow list. Anything not named here, such as .env, keys, tests or target/, never enters the build.
+*
+!.mvn
+!mvnw
+!pom.xml
+!pricing/pom.xml
+!pricing/src/main
+!app/pom.xml
+!app/src/main
