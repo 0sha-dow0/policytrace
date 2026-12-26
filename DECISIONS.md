@@ -2,6 +2,37 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Early cancellation fee counts only started cover (changes SPEC 4.6)
+
+- **Decision:** The 10% fee is taken from the credits of coverages that have started, meaning the effective date is before the cancellation date. An add-on that never started is credited in full, without a fee.
+- **Options considered:** Only started cover; all unused premium, as SPEC 4.6 says.
+- **Reason:** Owner's decision. Kinder to the customer: no fee for cover they never had. The rule "no fee when cancelled on the start date" now follows from it. Both SPEC reference cases stay the same.
+- **Example:** Base $3,650.00, add-on $1,825.00 from Jun 15 not yet paid, customer cancels on Mar 1. Fee $306.00 and refund $2,754.00, instead of $406.00 and $2,654.00.
+
+## 2026-12-26: A policy that starts on Feb 29 (SPEC 4.1)
+
+- **Decision:** It ends on Mar 1 of the next year, so the term is 366 days.
+- **Options considered:** Mar 1; Feb 28; refuse Feb 29 as a start date.
+- **Reason:** Owner's decision. The term includes Feb 29, and SPEC 4.1 gives such a term 366 days.
+
+## 2026-12-26: Sales too low to price (SPEC 3)
+
+- **Decision:** A yearly price that rounds to $0.00 is refused with "These sales are too low to price."
+- **Options considered:** Refuse; a minimum yearly price; a minimum sales amount.
+- **Reason:** No new number to invent. SPEC leaves minimum premiums out on purpose.
+
+## 2026-12-26: Times on payments and refunds (SPEC 7)
+
+- **Decision:** Add `created_at` and `completed_at` to `payments` and `refunds`.
+- **Options considered:** Two columns on each table; take the time from policy events.
+- **Reason:** The statement must show when money was started and when it arrived.
+
+## 2026-12-26: More database checks (SPEC 7)
+
+- **Decision:** The database refuses payment and refund amounts that are not above zero, an end date that is not after the start date, a cancel date without who cancelled, and unknown business types. That a reversal is the exact opposite of its entry is checked in Java only.
+- **Options considered:** Add the four checks or keep them in Java; a second trigger for reversals or Java only.
+- **Reason:** Wrong rows are stopped even if the Java code has a bug. Only one class writes to the ledger, so a second trigger is not worth explaining.
+
 ## 2026-12-26: Early cancellation fee (SPEC 4.6)
 
 - **Decision:** The 10% fee is calculated from the sum of the rounded credits, then rounded once.
