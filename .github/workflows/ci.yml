@@ -51,3 +51,81 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          # The database lives only as long as this job, so it accepts any password.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/**/pom.xml
+          # Only the backend job saves the cache. This job skips the tests, so its copy would be incomplete.
+          cache-read-only: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Make throwaway demo passwords
+        run: |
+          for name in DEMO_BROKER_PASSWORD DEMO_POLICYHOLDER_PASSWORD; do
+            value=$(openssl rand -hex 16)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - name: Build the backend
+        working-directory: backend
+        run: ./mvnw -B -Dmaven.test.skip=true package
+      - name: Start the backend
+        env:
+          PORT: '8080'
+          DATABASE_URL: jdbc:postgresql://localhost:5432/postgres
+          DATABASE_USERNAME: postgres
+          DATABASE_PASSWORD: not-checked
+          DEMO_MODE: 'true'
+          COOKIE_SECURE: 'false'
+        run: java -jar backend/app/target/app.jar > "$RUNNER_TEMP/backend.log" 2>&1 &
+
+      - name: Build the frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Serve the frontend
+        working-directory: frontend
+        run: npm run preview > "$RUNNER_TEMP/preview.log" 2>&1 &
+      - name: Wait for the backend, through the frontend
+        run: >-
+          curl --fail --silent --show-error --output /dev/null
+          --retry 60 --retry-delay 2 --retry-all-errors
+          http://localhost:5173/api/health
+
+      - name: Run the browser tests
+        working-directory: frontend
+        run: npm run e2e -- --project=chromium
+      - name: Show the server logs
+        if: failure()
+        run: tail -n +1 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/preview.log"
