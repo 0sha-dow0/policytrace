@@ -109,17 +109,15 @@ class RandomRulesTest {
 			}
 
 			long usedDays = 0;
-			long unusedDays = 0;
+			long unusedOfStarted = 0;
 			for (Coverage coverage : history.coverages) {
 				LocalDate from = coverage.effectiveDate;
-				LocalDate unusedFrom = history.cancelledOn.isAfter(from) ? history.cancelledOn : from;
-				long unused = priceInCents(coverage, unusedFrom, history.term);
-				usedDays += priceInCents(coverage, from, history.term) - unused;
-				unusedDays += unused;
+				boolean started = history.cancelledOn.isAfter(from);
+				long unused = priceInCents(coverage, started ? history.cancelledOn : from, history.term.start());
+				usedDays += priceInCents(coverage, from, history.term.start()) - unused;
+				unusedOfStarted += started ? unused : 0;
 			}
-			boolean withFee = history.cancelledBy == CancelledBy.CUSTOMER
-					&& !history.cancelledOn.equals(history.term.start());
-			long fee = withFee ? (unusedDays + 5) / 10 : 0;
+			long fee = history.cancelledBy == CancelledBy.CUSTOMER ? (unusedOfStarted + 5) / 10 : 0;
 			assertEquals(usedDays + fee, cents(history.paid) - cents(history.refunded), "cents kept in the end");
 		});
 	}
@@ -146,15 +144,20 @@ class RandomRulesTest {
 	private static void checkEveryCoverageCostsItsPrice(PolicyHistory history) {
 		for (Coverage coverage : history.coverages) {
 			List<Entry> own = history.entries.stream().filter(entry -> entry.coverage == coverage).toList();
-			assertEquals(priceInCents(coverage, coverage.effectiveDate, history.term), total(own),
+			assertEquals(priceInCents(coverage, coverage.effectiveDate, history.term.start()), total(own),
 					"cents charged for coverage " + coverage.id);
 		}
 	}
 
-	/** The second opinion: yearly price x days / days in term in whole cents, half a cent goes up. */
-	private static long priceInCents(Coverage coverage, LocalDate from, Term term) {
-		long days = term.end().toEpochDay() - from.toEpochDay();
-		long termDays = term.end().toEpochDay() - term.start().toEpochDay();
+	/**
+	 * The second opinion: yearly price x days / days in term in whole cents, half a cent goes up. A term has 366 days
+	 * when Feb 29 is one of them, otherwise 365.
+	 */
+	private static long priceInCents(Coverage coverage, LocalDate from, LocalDate termStart) {
+		boolean leap = termStart.datesUntil(termStart.plusDays(366))
+			.anyMatch(day -> day.getMonthValue() == 2 && day.getDayOfMonth() == 29);
+		long termDays = leap ? 366 : 365;
+		long days = termDays - (from.toEpochDay() - termStart.toEpochDay());
 		return (2 * cents(coverage.yearlyPrice) * days + termDays) / (2 * termDays);
 	}
 

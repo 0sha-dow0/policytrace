@@ -36,7 +36,8 @@ public record Cancellation(List<CoverageCredit> credits, Optional<Charge> fee, B
 		check(term, cancelledOn, cancelledBy, coverages);
 
 		List<CoverageCredit> credits = new ArrayList<>();
-		BigDecimal unusedPremium = Money.ZERO;
+		BigDecimal total = Money.ZERO;
+		BigDecimal startedCredits = Money.ZERO;
 		for (Covered coverage : coverages) {
 			LocalDate unusedFrom = later(cancelledOn, coverage.effectiveDate());
 			// On the end date no unused days are left.
@@ -44,22 +45,27 @@ public record Cancellation(List<CoverageCredit> credits, Optional<Charge> fee, B
 				Charge credit = Charge.credit(Proration.of(coverage.yearlyPrice(), term, unusedFrom));
 				if (credit.amount().signum() != 0) {
 					credits.add(new CoverageCredit(coverage.coverageId(), credit));
-					unusedPremium = unusedPremium.subtract(credit.amount());
+					total = total.add(credit.amount());
+					// Started: at least one day was used. On the start date of the policy nothing has started.
+					if (coverage.effectiveDate().isBefore(cancelledOn)) {
+						startedCredits = startedCredits.add(credit.calculation().result());
+					}
 				}
 			}
 		}
-		Optional<Charge> fee = fee(term, cancelledOn, cancelledBy, unusedPremium);
-		BigDecimal total = fee.map(Charge::amount).orElse(Money.ZERO).subtract(unusedPremium);
+		Optional<Charge> fee = fee(cancelledBy, startedCredits);
+		if (fee.isPresent()) {
+			total = total.add(fee.get().amount());
+		}
 		return new Cancellation(credits, fee, total);
 	}
 
-	/** 10% of the sum of the rounded credits, so anyone can check it by hand. No fee line of $0.00. */
-	private static Optional<Charge> fee(Term term, LocalDate cancelledOn, CancelledBy cancelledBy,
-			BigDecimal unusedPremium) {
-		if (cancelledBy == CancelledBy.INSURER || cancelledOn.equals(term.start())) {
+	/** 10% of the rounded credits of started coverages, so anyone can check it by hand. No fee line of $0.00. */
+	private static Optional<Charge> fee(CancelledBy cancelledBy, BigDecimal startedCredits) {
+		if (cancelledBy == CancelledBy.INSURER) {
 			return Optional.empty();
 		}
-		Charge fee = Charge.charge(Percentage.of(FEE_PERCENT, unusedPremium));
+		Charge fee = Charge.charge(Percentage.of(FEE_PERCENT, startedCredits));
 		return fee.amount().signum() == 0 ? Optional.empty() : Optional.of(fee);
 	}
 
@@ -73,9 +79,9 @@ public record Cancellation(List<CoverageCredit> credits, Optional<Charge> fee, B
 		Money.required(cancelledBy, "Who cancelled");
 		Money.required(coverages, "The list of coverages");
 		if (cancelledOn.isBefore(term.start()) || cancelledOn.isAfter(term.end())) {
-			throw new IllegalArgumentException(cancelledOn
-					+ " is outside the policy term. A policy can be cancelled from " + term.start() + " to " + term.end()
-					+ ".");
+			throw new IllegalArgumentException(
+					cancelledOn + " is outside the policy term. A policy can be cancelled from " + term.start() + " to "
+							+ term.end() + ".");
 		}
 		if (coverages.isEmpty()) {
 			throw new IllegalArgumentException("A policy needs at least one coverage.");

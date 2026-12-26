@@ -14,6 +14,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import com.policytrace.pricing.AccountSummary.Line;
+import com.policytrace.pricing.AccountSummary.LineState;
 import com.policytrace.pricing.Cancellation.Covered;
 import com.policytrace.pricing.Cancellation.CoverageCredit;
 
@@ -65,6 +67,45 @@ class CancellationTest {
 		assertEquals(List.of(money("-3610.00"), money("-1186.85")), amounts(cancellation));
 		assertEquals("10% x $4,796.85 = $479.69", cancellation.fee().orElseThrow().calculation().formula());
 		assertEquals(money("-4317.16"), cancellation.total());
+	}
+
+	@Test
+	void theFeeCountsOnlyCoverageThatHasStarted() {
+		Cancellation cancellation = cancel("2026-03-01", CUSTOMER, BASE, ADD_ON);
+
+		assertEquals(List.of(money("-3060.00"), money("-1000.00")), amounts(cancellation));
+		assertEquals("10% x $3,060.00 = $306.00", cancellation.fee().orElseThrow().calculation().formula());
+		assertEquals(money("-3754.00"), cancellation.total());
+
+		// The add-on is not paid yet, so its $1,000.00 is still open.
+		AccountSummary account = AccountSummary.of(List.of(new Line(money("3650.00"), LineState.SETTLED),
+				new Line(money("1000.00"), LineState.OPEN), new Line(cancellation.total(), LineState.OPEN)),
+				money("3650.00"), money("0.00"));
+		assertEquals(money("2754.00"), account.credit());
+	}
+
+	/** On Jun 15 not one day of the add-on is used. On Jun 16 one day is. */
+	@Test
+	void aCoverageHasStartedTheDayAfterItsEffectiveDate() {
+		Cancellation onItsFirstDay = cancel("2026-06-15", CUSTOMER, BASE, ADD_ON);
+		assertEquals(List.of(money("-2000.00"), money("-1000.00")), amounts(onItsFirstDay));
+		assertEquals("10% x $2,000.00 = $200.00", onItsFirstDay.fee().orElseThrow().calculation().formula());
+
+		Cancellation oneDayLater = cancel("2026-06-16", CUSTOMER, BASE, ADD_ON);
+		assertEquals(List.of(money("-1990.00"), money("-995.00")), amounts(oneDayLater));
+		assertEquals("10% x $2,985.00 = $298.50", oneDayLater.fee().orElseThrow().calculation().formula());
+	}
+
+	/** The main cover gives back 0.0027, so $0.00, and the add-on has not started. */
+	@Test
+	void thereIsNoFeeWhenOnlyCoverageThatHasNotStartedGivesMoneyBack() {
+		Covered tiny = new Covered(1, money("1.00"), day("2026-01-01"));
+		Covered lastDay = new Covered(2, money("1825.00"), day("2026-12-31"));
+		Cancellation cancellation = cancel("2026-12-31", CUSTOMER, tiny, lastDay);
+
+		assertEquals(List.of(money("-5.00")), amounts(cancellation));
+		assertEquals(Optional.empty(), cancellation.fee());
+		assertEquals(money("-5.00"), cancellation.total());
 	}
 
 	@Test

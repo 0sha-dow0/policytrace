@@ -26,6 +26,8 @@ class BasePremiumTest {
 			500100.00, SHOP, ONE_MILLION, 1825.37
 			# Rounded only at the end: 438.005037. Rounding before the limit factor would give 438.00
 			100001.15, SHOP, TWO_MILLION, 438.01
+			# The lowest price: 0.0050005
+			1.37, SHOP, ONE_MILLION, 0.01
 			""")
 	void pricesTheMainCover(BigDecimal sales, BusinessType type, CoverageLimit limit, BigDecimal expected) {
 		assertEquals(expected, BasePremium.of(sales, type, limit).yearlyPrice());
@@ -47,6 +49,15 @@ class BasePremiumTest {
 
 		assertEquals(BasePremium.of(money("500000.00"), BusinessType.BAKERY, CoverageLimit.TWO_MILLION), saved);
 		assertEquals("$500,000.00 / 1,000 x $7.30 x 1.2 = $4,380.00", saved.formula());
+	}
+
+	/** $1.36 of sales is 0.004964 a year. */
+	@Test
+	void refusesSalesThatAreTooLowToPrice() {
+		refused("These sales are too low to price.",
+				() -> BasePremium.of(money("1.36"), BusinessType.SHOP, CoverageLimit.ONE_MILLION));
+		refused("These sales are too low to price.", () -> new BasePremium(money("1.36"), money("3.65"), money("1.0"),
+				money("0.0049640000"), money("0.00")));
 	}
 
 	@Test

@@ -1,6 +1,7 @@
 package com.policytrace.pricing;
 
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.temporal.ChronoUnit;
 
 /** The days a policy covers. The end date itself is not covered (SPEC 4.1). */
@@ -9,21 +10,24 @@ public record Term(LocalDate start, LocalDate end) {
 	public Term {
 		Money.required(start, "The start date");
 		Money.required(end, "The end date");
-		if (!end.equals(start.plusYears(1))) {
+		if (!end.equals(oneYearAfter(start))) {
 			throw new IllegalArgumentException("A policy runs one year. From " + start + " it must end on "
-					+ start.plusYears(1) + ", not on " + end + ".");
+					+ oneYearAfter(start) + ", not on " + end + ".");
 		}
 	}
 
 	/** Every policy runs one year. */
 	public static Term oneYearFrom(LocalDate start) {
-		return new Term(start, Money.required(start, "The start date").plusYears(1));
+		return new Term(start, oneYearAfter(Money.required(start, "The start date")));
 	}
 
-	/**
-	 * Actual days in the term: 365, or 366 when it includes Feb 29. A term that starts on Feb 29 has 365, because
-	 * it ends on Feb 28.
-	 */
+	/** From Feb 29, Java's plusYears gives Feb 28. We end on Mar 1, so the term has its 366 days. */
+	private static LocalDate oneYearAfter(LocalDate start) {
+		boolean feb29 = start.getMonth() == Month.FEBRUARY && start.getDayOfMonth() == 29;
+		return feb29 ? start.plusYears(1).plusDays(1) : start.plusYears(1);
+	}
+
+	/** Actual days in the term: 365, or 366 when it includes Feb 29. */
 	public int days() {
 		return (int) ChronoUnit.DAYS.between(start, end);
 	}

@@ -24,8 +24,8 @@ class TermTest {
 			2027-02-28, 2028-02-28, 365
 			2027-03-01, 2028-03-01, 366
 			2028-02-28, 2029-02-28, 366
-			# There is no Feb 29, 2029, so the term ends on Feb 28 and has 365 days
-			2028-02-29, 2029-02-28, 365
+			# There is no Feb 29, 2029, so the term ends on Mar 1, and Feb 28 is its last covered day
+			2028-02-29, 2029-03-01, 366
 			""")
 	void oneYear(LocalDate start, LocalDate end, int days) {
 		Term term = Term.oneYearFrom(start);
@@ -58,6 +58,8 @@ class TermTest {
 				() -> new Term(day("2026-01-01"), day("2026-12-31")));
 		refused("A policy runs one year. From 2026-01-01 it must end on 2027-01-01, not on 2025-01-01.",
 				() -> new Term(day("2026-01-01"), day("2025-01-01")));
+		refused("A policy runs one year. From 2028-02-29 it must end on 2029-03-01, not on 2029-02-28.",
+				() -> new Term(day("2028-02-29"), day("2029-02-28")));
 		refused("The start date is missing.", () -> new Term(null, day("2027-01-01")));
 		refused("The end date is missing.", () -> new Term(day("2026-01-01"), null));
 		refused("The start date is missing.", () -> Term.oneYearFrom(null));
