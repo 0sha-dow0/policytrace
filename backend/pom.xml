@@ -21,6 +21,8 @@
 		<argLine>-Duser.timezone=UTC</argLine>
 		<!-- The default follows the file system, so a Mac and GitHub ran the test classes in different orders. -->
 		<surefire.runOrder>alphabetical</surefire.runOrder>
+		<!-- Only the app module can be started. It turns this back on. -->
+		<spring-boot.run.skip>true</spring-boot.run.skip>
 	</properties>
 
 	<modules>
