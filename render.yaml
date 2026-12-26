@@ -17,7 +17,8 @@ services:
       paths:
         - backend/**
     envVars:
-      # Render asks for the sync: false values once, when the Blueprint is created.
+      # Render asks for the sync: false values once, when the Blueprint is created. One that is added later must
+      # be typed in on the service's Environment page, before the deploy that needs it.
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_USERNAME
@@ -29,6 +30,22 @@ services:
       - key: DEMO_BROKER_PASSWORD
         sync: false
       - key: DEMO_POLICYHOLDER_PASSWORD
+        sync: false
+      # Where Stripe and DocuSign send people back to.
+      - key: APP_URL
+        value: https://policytrace-web.onrender.com
+      # Sandbox keys only. The app does not start with a live Stripe key.
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: DOCUSIGN_INTEGRATION_KEY
+        sync: false
+      - key: DOCUSIGN_USER_ID
+        sync: false
+      - key: DOCUSIGN_ACCOUNT_ID
+        sync: false
+      - key: DOCUSIGN_PRIVATE_KEY_BASE64
         sync: false
 
   - type: web
