@@ -14,6 +14,9 @@ public record BasePremium(BigDecimal annualSales, BigDecimal ratePerThousand, Bi
 		limitFactor = Money.decimals(Money.aboveZero(limitFactor, "The limit factor"), 1, "The limit factor");
 		Money.checkResult(annualSales.multiply(ratePerThousand).multiply(limitFactor), THOUSAND, unrounded,
 				yearlyPrice);
+		if (yearlyPrice.signum() == 0) {
+			throw new IllegalArgumentException("These sales are too low to price.");
+		}
 	}
 
 	public static BasePremium of(BigDecimal annualSales, BusinessType type, CoverageLimit limit) {
