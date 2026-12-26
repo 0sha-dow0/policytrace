@@ -1,6 +1,7 @@
 package com.policytrace.payment;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 /**
  * Everything the app asks of Stripe. No Stripe class appears outside the implementation. Tests use a fake.
@@ -30,11 +31,12 @@ public interface PaymentGateway {
 
 	/**
 	 * @param paymentId our id, given to Stripe so its messages can be matched
+	 * @param createdAt when our payment was saved. Tells apart payments with the same id from a recreated database
 	 * @param description what the customer pays for, shown on the page
 	 * @param returnUrl where the customer comes back to, after paying or going back
 	 */
-	record PageRequest(long paymentId, BigDecimal amount, String description, String customerEmail,
-			String returnUrl) {
+	record PageRequest(long paymentId, Instant createdAt, BigDecimal amount, String description,
+			String customerEmail, String returnUrl) {
 	}
 
 	record Page(String sessionId, String url) {
@@ -55,7 +57,10 @@ public interface PaymentGateway {
 			String cardFingerprint) {
 	}
 
-	/** A message from Stripe. For PAGE_PAID and PAGE_CLOSED, ask {@link #check} for the details. */
+	/**
+	 * A message from Stripe. For PAGE_PAID and PAGE_CLOSED, ask {@link #check} for the details. CARD_DECLINED has
+	 * only the payment id, not the session id. Messages about pages opened under another APP_URL are OTHER.
+	 */
 	record Message(String id, Type type, String sessionId, Long paymentId, String declineReason) {
 
 		public enum Type {
