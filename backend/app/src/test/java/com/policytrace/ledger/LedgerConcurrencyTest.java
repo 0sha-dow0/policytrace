@@ -1,15 +1,12 @@
 package com.policytrace.ledger;
 
 import static com.policytrace.ledger.LedgerTest.FROM_JUN_15;
-import static com.policytrace.ledger.LedgerTest.FROM_JUN_20;
 import static com.policytrace.ledger.LedgerTest.FROM_JUN_8;
 import static com.policytrace.ledger.LedgerTest.JUN_15;
 import static com.policytrace.ledger.LedgerTest.JUN_20;
 import static com.policytrace.ledger.LedgerTest.JUN_8;
-import static com.policytrace.ledger.LedgerTest.NEEDS_PRICING;
 import static com.policytrace.ledger.LedgerTest.TODAY;
 import static com.policytrace.ledger.LedgerTest.correction;
-import static com.policytrace.ledger.LedgerTest.plus;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
@@ -26,7 +23,6 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +31,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.policytrace.IntegrationTest;
+import com.policytrace.pricing.Charge;
 import com.policytrace.pricing.DateCorrection;
 
 /**
@@ -67,8 +64,8 @@ class LedgerConcurrencyTest {
 		addOn = policy.addOn();
 		long version = policy.version(addOn, JUN_15);
 		long event = policy.event("COVERAGE_ADDED");
-		charge = transaction.execute(
-				status -> ledger.post(policy.id, version, event, EntryType.ENDORSEMENT, plus(FROM_JUN_15), TODAY));
+		charge = transaction.execute(status -> ledger.post(policy.id, version, event, EntryType.ENDORSEMENT,
+				Charge.charge(FROM_JUN_15), TODAY));
 	}
 
 	@AfterEach
@@ -81,8 +78,8 @@ class LedgerConcurrencyTest {
 	@Test
 	void twoCorrectionsOfTheSameCoverage() throws Exception {
 		List<Throwable> failures = atTheSameMoment(
-				() -> correct(correction(FROM_JUN_15, FROM_JUN_8, "35.00"), JUN_8),
-				() -> correct(correction(FROM_JUN_15, FROM_JUN_20, "-25.00"), JUN_20));
+				() -> correct(correction(FROM_JUN_15, JUN_8), JUN_8),
+				() -> correct(correction(FROM_JUN_15, JUN_20), JUN_20));
 
 		assertThat(failures).singleElement().isInstanceOf(LedgerConflictException.class);
 		assertThat(ledger.entries(policy.id)).extracting(LedgerEntry::type)
@@ -94,7 +91,6 @@ class LedgerConcurrencyTest {
 	}
 
 	@Test
-	@Disabled(NEEDS_PRICING)
 	void twoReversalsOfTheSameEntry() throws Exception {
 		Callable<?> reverse = () -> transaction.execute(
 				status -> ledger.reverse(policy.id, charge.id(), policy.event("WITHDRAWN"), TODAY));
@@ -106,7 +102,21 @@ class LedgerConcurrencyTest {
 			.containsExactly(EntryType.ENDORSEMENT, EntryType.REVERSAL);
 	}
 
-	/** The same without the ledger code and its lock: the database alone refuses the second reversal. */
+	/** Only the lock prevents this one. The database has no rule against a second charge. */
+	@Test
+	void twoFirstChargesOfTheSameCoverage() throws Exception {
+		long uncharged = policy.addOn();
+		long version = policy.version(uncharged, JUN_8);
+		Callable<?> add = () -> transaction.execute(status -> ledger.post(policy.id, version,
+				policy.event("COVERAGE_ADDED"), EntryType.ENDORSEMENT, Charge.charge(FROM_JUN_8), TODAY));
+
+		List<Throwable> failures = atTheSameMoment(add, add);
+
+		assertThat(failures).singleElement().isInstanceOf(LedgerConflictException.class);
+		assertThat(ledger.entries(policy.id)).hasSize(2);
+	}
+
+	/** Without the ledger code and its lock, the database alone refuses a second reversal. */
 	@Test
 	void twoReversalsWrittenPastTheLedgerCode() throws Exception {
 		Future<?> second = transaction.execute(status -> {

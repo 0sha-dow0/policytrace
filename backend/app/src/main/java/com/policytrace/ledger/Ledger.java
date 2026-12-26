@@ -60,7 +60,12 @@ public class Ledger {
 		this.clock = clock;
 	}
 
-	/** @param coverageVersionId null only for the early cancellation fee, which belongs to the whole policy */
+	/**
+	 * Saves one charge or credit. A coverage has at most one valid charge, so a second PREMIUM or ENDORSEMENT is
+	 * refused until the first one is reversed.
+	 *
+	 * @param coverageVersionId null only for the early cancellation fee, which belongs to the whole policy
+	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public LedgerEntry post(long policyId, Long coverageVersionId, long eventId, EntryType type, Charge charge,
 			LocalDate recordedOn) {
@@ -70,7 +75,11 @@ public class Ledger {
 		lock(policyId);
 		requireEvent(eventId, policyId);
 		if (coverageVersionId != null) {
-			coverageOf(coverageVersionId, policyId);
+			long coverageId = coverageOf(coverageVersionId, policyId);
+			boolean firstCharge = type == EntryType.PREMIUM || type == EntryType.ENDORSEMENT;
+			if (firstCharge && latestCharge(coverageId).isPresent()) {
+				throw new LedgerConflictException("This coverage was already charged.");
+			}
 		}
 		return insert(policyId, coverageVersionId, eventId, type, charge, null, recordedOn);
 	}
@@ -87,7 +96,7 @@ public class Ledger {
 		requireEvent(eventId, policyId);
 		LedgerEntry latest = latestCharge(coverageOf(newVersionId, policyId))
 			.orElseThrow(() -> new LedgerConflictException("This coverage has no charge to correct."));
-		if (!cancelsOut(correction.reversal(), latest)) {
+		if (!correction.reversal().equals(latest.charge().reversed())) {
 			throw new LedgerConflictException("The latest charge is not the one this correction was calculated from.");
 		}
 		insert(policyId, newVersionId, eventId, EntryType.REVERSAL, correction.reversal(), latest.id(), recordedOn);
@@ -230,11 +239,6 @@ public class Ledger {
 			.param("id", entryId)
 			.query(Boolean.class)
 			.single();
-	}
-
-	private static boolean cancelsOut(Charge reversal, LedgerEntry entry) {
-		return reversal.calculation().equals(entry.calculation())
-				&& reversal.amount().add(entry.amount()).signum() == 0;
 	}
 
 	private LedgerEntry insert(long policyId, Long coverageVersionId, long eventId, EntryType type, Charge charge,
