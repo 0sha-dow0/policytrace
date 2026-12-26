@@ -302,7 +302,7 @@ class LedgerTest {
 	@Test
 	void aChargeMustMatchItsCoverageVersion() {
 		long version = policy.version(addOn, JUN_15);
-		String sentence = "The charge does not match the effective date and yearly price of its coverage.";
+		String sentence = "The charge does not match the dates and the yearly price of its coverage.";
 
 		assertWrongArgument(sentence, () -> post(version, ENDORSEMENT, Charge.charge(FROM_JUN_8)));
 		assertWrongArgument(sentence, () -> post(version, PREMIUM,
@@ -312,6 +312,40 @@ class LedgerTest {
 		addedFromJun15();
 		assertWrongArgument(sentence, () -> correct(correction(FROM_JUN_15, JUN_20), JUN_8));
 		assertThat(ledger.entries(policy.id)).hasSize(1);
+	}
+
+	/** One year from the effective date instead of the policy term: $1,825.00 for 365 / 365 days, not $1,000.00. */
+	@Test
+	void aChargeForAnotherTermIsRefused() {
+		Charge fullYear = Charge.charge(Proration.of(new BigDecimal("1825.00"), Term.oneYearFrom(JUN_15), JUN_15));
+		assertThat(fullYear.amount()).isEqualTo("1825.00");
+		long version = policy.version(addOn, JUN_15);
+		String sentence = "The charge does not match the dates and the yearly price of its coverage.";
+
+		assertWrongArgument(sentence, () -> post(version, PREMIUM, fullYear));
+		assertWrongArgument(sentence, () -> post(version, ENDORSEMENT, fullYear));
+
+		post(policy.version(addOn, JUN_8), ENDORSEMENT, Charge.charge(FROM_JUN_8));
+		DateCorrection wrong = new DateCorrection(Charge.credit(FROM_JUN_8), fullYear, new BigDecimal("790.00"));
+		assertWrongArgument(sentence, () -> correct(wrong, JUN_15));
+		assertThat(ledger.entries(policy.id)).hasSize(1);
+	}
+
+	/** Calculated for Mar 1 while the add-on started on Jun 15. Then another broker moves it to Sep 1. */
+	@Test
+	void aCreditLargerThanTheChargeIsRefused() {
+		addedFromJun15();
+		Charge outdated = Charge.credit(FROM_JUN_15);
+		LocalDate sep1 = LocalDate.of(2026, 9, 1);
+		long version = correct(correction(FROM_JUN_15, sep1), sep1);
+		LedgerEntry charge = ledger.latestCharge(addOn).orElseThrow();
+		assertThat(charge.amount()).isEqualTo("610.00");
+
+		assertThatThrownBy(() -> post(version, CANCELLATION_CREDIT, outdated))
+			.isInstanceOf(LedgerConflictException.class)
+			.hasMessage("The credit is larger than the charge it gives back.");
+
+		assertThat(post(version, CANCELLATION_CREDIT, charge.charge().reversed()).amount()).isEqualTo("-610.00");
 	}
 
 	/** Its start date is free: a credit starts on the cancellation date or later. */

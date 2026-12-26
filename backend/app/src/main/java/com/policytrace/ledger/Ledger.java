@@ -199,8 +199,11 @@ public class Ledger {
 						&& proration.yearlyPrice().equals(version.yearlyPrice())
 						&& proration.to().equals(version.policyEnd()),
 				"The credit does not match the yearly price of its coverage and the end date of the policy.");
-		if (latestCharge(version.coverageId()).isEmpty()) {
-			throw new LedgerConflictException("This coverage has no charge to give back.");
+		LedgerEntry charge = latestCharge(version.coverageId())
+			.orElseThrow(() -> new LedgerConflictException("This coverage has no charge to give back."));
+		// Happens when the date is corrected after the credit was calculated.
+		if (credit.amount().abs().compareTo(charge.amount()) > 0) {
+			throw new LedgerConflictException("The credit is larger than the charge it gives back.");
 		}
 		if (latestValid(version.coverageId(), EntryType.CANCELLATION_CREDIT).isPresent()) {
 			throw new LedgerConflictException("This coverage was already credited.");
@@ -218,14 +221,15 @@ public class Ledger {
 		}
 	}
 
-	/** The formula people see must have the date and the price of the coverage it is for. */
+	/** The formula people see must have the dates and the price of the coverage it is for. */
 	private static void checkMatches(Charge charge, Version version) {
 		Assert.isTrue(charge.amount().signum() > 0, "A charge must be above zero.");
 		Assert.isTrue(
 				charge.calculation() instanceof Proration proration
 						&& proration.from().equals(version.effectiveDate())
+						&& proration.to().equals(version.policyEnd())
 						&& proration.yearlyPrice().equals(version.yearlyPrice()),
-				"The charge does not match the effective date and yearly price of its coverage.");
+				"The charge does not match the dates and the yearly price of its coverage.");
 	}
 
 	private Optional<LedgerEntry> latestValid(long coverageId, EntryType... types) {
