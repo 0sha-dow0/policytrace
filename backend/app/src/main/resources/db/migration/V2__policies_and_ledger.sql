@@ -51,23 +51,25 @@ create table coverage_versions (
     recorded_at     timestamptz not null,
     recorded_by     bigint      not null references users (id),
     reason          text,
-    replaces_id     bigint      references coverage_versions (id)
+    -- Unique, so the history of a coverage is one straight line.
+    replaces_id     bigint      unique references coverage_versions (id)
 );
 
 create index coverage_versions_coverage_id on coverage_versions (coverage_id);
 create index coverage_versions_recorded_by on coverage_versions (recorded_by);
-create index coverage_versions_replaces_id on coverage_versions (replaces_id);
 
--- What was done to a policy, by whom and why.
+-- What was done to a policy, by whom and why. Either a person did it, or a service such as service:stripe.
 create table policy_events (
-    id           bigint generated always as identity primary key,
-    policy_id    bigint      not null references policies (id),
-    type         text        not null,
-    actor_id     bigint      not null references users (id),
-    recorded_on  date        not null,
-    recorded_at  timestamptz not null,
-    reason       text,
-    details      jsonb
+    id             bigint generated always as identity primary key,
+    policy_id      bigint      not null references policies (id),
+    type           text        not null,
+    actor_id       bigint      references users (id),
+    actor_service  text        check (actor_service ~ '^service:[a-z]+$'),
+    recorded_on    date        not null,
+    recorded_at    timestamptz not null,
+    reason         text,
+    details        jsonb,
+    constraint policy_events_author check ((actor_id is null) <> (actor_service is null))
 );
 
 create index policy_events_policy_id on policy_events (policy_id);
