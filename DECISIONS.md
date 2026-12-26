@@ -2,6 +2,30 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Smallest yearly price (SPEC 3)
+
+- **Decision:** A main yearly price under $0.50 is refused with "These sales are too low to price." This replaces the $0.00 rule.
+- **Options considered:** Refuse at the quote; explain it when paying.
+- **Reason:** Stripe refuses payments under $0.50. Nobody should get a policy they cannot pay for.
+
+## 2026-12-26: Yearly total on the policy page (SPEC 8 and 12)
+
+- **Decision:** The policy answer has one more field, the yearly total of all coverages.
+- **Options considered:** Add it; leave it to the document.
+- **Reason:** Customers see what they are about to sign for. The browser never calculates money.
+
+## 2026-12-26: Signed, but the tab was closed (SPEC 10)
+
+- **Decision:** Pressing Sign asks DocuSign first. If the document is already signed, the signature is saved and the customer goes on to paying.
+- **Options considered:** Check when Sign is pressed; an extra "check again" button; leave it to the broker.
+- **Reason:** The customer is never stuck, and there is no new button.
+
+## 2026-12-26: Test cards shown next to Pay (SPEC 12)
+
+- **Decision:** The page names a card that works and one that is declined.
+- **Options considered:** Both; only the working card.
+- **Reason:** Reviewers can try a declined payment themselves.
+
 ## 2026-12-26: Password of a new customer (SPEC 8)
 
 - **Decision:** Every policyholder logs in with the same demo password. It is labeled as a simplification.

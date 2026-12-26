@@ -52,7 +52,7 @@ Reference case: bakery, $500,000 sales, $1M limit = **$3,650.00** a year.
 | Hired and non-owned auto | $1,825.00 |
 | Liquor liability | $1,200.00 |
 
-Rates are fictional. Yearly prices are saved on the policy when it is issued. Later rate changes never affect existing policies or corrections. No taxes or fees. Sales so low that the yearly price rounds to $0.00 are refused.
+Rates are fictional. Yearly prices are saved on the policy when it is issued. Later rate changes never affect existing policies or corrections. No taxes or fees. Sales so low that the yearly price is under $0.50 are refused, because Stripe cannot take less.
 
 ---
 
@@ -296,7 +296,7 @@ All under `/api`. Errors return `{ code, message, fields }`.
 - Developer sandbox, JWT authentication. The app calls the REST API directly, without the DocuSign library.
 - Signing starts from a button in the app and returns to the app. No real inbox needed.
 - The document is one page: customer, coverage, dates, price.
-- When the customer returns, the backend asks DocuSign for the real status. A "Refresh status" button repeats the check.
+- When the customer returns, or presses Sign again, the backend asks DocuSign for the real status. A "Refresh status" button repeats the check.
 - If DocuSign fails: clear error with retry. The broker can record "Signed on paper" with a reason. It is shown in the history and marked as simulated.
 - Automatic DocuSign messages only if time remains.
 
