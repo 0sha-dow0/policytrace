@@ -212,9 +212,9 @@ public class PaymentService {
 	}
 
 	private UnderWay underWay(Policy policy, Payment payment) {
-		return new UnderWay(new PageRequest(payment.getId(), payment.getAmount(),
-				policy.title(), policy.getCustomer().getContactEmail(),
-				appUrl + "/payments/" + payment.getId()), payment.getStripeSessionId());
+		return new UnderWay(new PageRequest(payment.getId(), payment.getCreatedAt(), payment.getAmount(),
+				policy.title(), policy.getCustomer().getContactEmail(), appUrl + "/payments/" + payment.getId()),
+				payment.getStripeSessionId());
 	}
 
 	private Page open(PageRequest request) {
@@ -320,10 +320,7 @@ public class PaymentService {
 		return policies.lock(payments.findPolicyId(paymentId).orElseThrow());
 	}
 
-	/**
-	 * By the page, because every copy of the app counts its payments from 1, and they all share one Stripe
-	 * sandbox. Only a declined card can come without a page. Then our id has to do.
-	 */
+	/** By the page. Only a message about a declined card has no page, so there our own id has to do. */
 	private Optional<Payment> find(Message message) {
 		if (message.sessionId() != null) {
 			return payments.findFirstByStripeSessionIdOrderById(message.sessionId());

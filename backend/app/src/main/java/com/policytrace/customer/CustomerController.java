@@ -27,8 +27,11 @@ import com.policytrace.web.PlainText;
 @RequestMapping("/api/customers")
 class CustomerController {
 
-	/** Stripe refuses an address such as owner@maple, so that customer could never pay. */
-	private static final String EMAIL_WITH_A_DOT = ".*@([^@.\\[\\]]+\\.)+[^@.\\[\\]]+";
+	/**
+	 * Stripe refuses an address such as owner@maple, so that customer could never pay. Empty is fine here, because
+	 * it has its own message.
+	 */
+	private static final String EMAIL_WITH_A_DOT = "|.*@([^@.\\[\\]]+\\.)+[^@.\\[\\]]+";
 
 	/** Sales are text, so a value that is not an amount gets its own message. */
 	record NewCustomer(
