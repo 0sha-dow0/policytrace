@@ -7,7 +7,10 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -151,37 +154,52 @@ public class Ledger {
 			.list();
 	}
 
-	/**
-	 * What the customer owes. One query on purpose: with several, a payment that succeeds in between would be
-	 * counted in one number and not in the other, and the totals would not agree.
-	 */
+	/** What the customer owes on one policy. */
 	public AccountSummary summary(long policyId) {
-		record Row(String kind, BigDecimal amount) {
+		return summaries(List.of(policyId)).get(policyId);
+	}
+
+	/**
+	 * What the customers owe on several policies. One query on purpose. With several, a payment that succeeds in
+	 * between would be counted in one number and not in the other, and the totals would not agree. It also keeps
+	 * the policy list fast.
+	 */
+	public Map<Long, AccountSummary> summaries(Collection<Long> policyIds) {
+		if (policyIds.isEmpty()) {
+			return Map.of();
 		}
-		List<Row> rows = jdbc.sql("select " + STATE + """
-				as kind, e.amount from ledger_entries e where e.policy_id = :policyId
+		record Row(long policyId, String kind, BigDecimal amount) {
+		}
+		List<Row> rows = jdbc.sql("select e.policy_id, " + STATE + """
+				as kind, e.amount from ledger_entries e where e.policy_id in (:policyIds)
 				union all
-				select 'PAID', coalesce(sum(amount), 0.00) from payments
-				where policy_id = :policyId and status = 'SUCCEEDED'
+				select policy_id, 'PAID', sum(amount) from payments
+				where policy_id in (:policyIds) and status = 'SUCCEEDED' group by policy_id
 				union all
-				select 'REFUNDED', coalesce(sum(amount), 0.00) from refunds
-				where policy_id = :policyId and status = 'SUCCEEDED'
+				select policy_id, 'REFUNDED', sum(amount) from refunds
+				where policy_id in (:policyIds) and status = 'SUCCEEDED' group by policy_id
 				""")
-			.param("policyId", policyId)
-			.query((rs, n) -> new Row(rs.getString("kind"), rs.getBigDecimal("amount")))
+			.param("policyIds", policyIds)
+			.query((rs, n) -> new Row(rs.getLong("policy_id"), rs.getString("kind"), rs.getBigDecimal("amount")))
 			.list();
 
-		List<AccountSummary.Line> lines = new ArrayList<>();
-		BigDecimal paid = null;
-		BigDecimal refunded = null;
+		Map<Long, List<AccountSummary.Line>> lines = new HashMap<>();
+		Map<Long, BigDecimal> paid = new HashMap<>();
+		Map<Long, BigDecimal> refunded = new HashMap<>();
 		for (Row row : rows) {
 			switch (row.kind()) {
-				case "PAID" -> paid = row.amount();
-				case "REFUNDED" -> refunded = row.amount();
-				default -> lines.add(new AccountSummary.Line(row.amount(), LineState.valueOf(row.kind())));
+				case "PAID" -> paid.put(row.policyId(), row.amount());
+				case "REFUNDED" -> refunded.put(row.policyId(), row.amount());
+				default -> lines.computeIfAbsent(row.policyId(), id -> new ArrayList<>())
+					.add(new AccountSummary.Line(row.amount(), LineState.valueOf(row.kind())));
 			}
 		}
-		return AccountSummary.of(lines, paid, refunded);
+		Map<Long, AccountSummary> summaries = new HashMap<>();
+		for (Long id : policyIds) {
+			summaries.put(id, AccountSummary.of(lines.getOrDefault(id, List.of()),
+					paid.getOrDefault(id, BigDecimal.ZERO), refunded.getOrDefault(id, BigDecimal.ZERO)));
+		}
+		return summaries;
 	}
 
 	private void checkFirstCharge(Charge charge, Version version) {
