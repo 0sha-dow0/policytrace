@@ -55,19 +55,6 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          # The database lives only as long as this job, so it accepts any password.
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,7 +65,7 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/**/pom.xml
-          # Only the backend job saves the cache. This job skips the tests, so its copy would be incomplete.
+          # Only the backend job saves the cache. This job runs no tests, so its copy would be incomplete.
           cache-read-only: true
       - uses: actions/setup-node@v7
         with:
@@ -93,18 +80,26 @@ jobs:
             echo "::add-mask::$value"
             echo "$name=$value" >> "$GITHUB_ENV"
           done
-      - name: Build the backend
-        working-directory: backend
-        run: ./mvnw -B -Dmaven.test.skip=true package
+      # The version from the test folder: fake Stripe and DocuSign, and its own Postgres in Docker. It builds
+      # while the frontend builds.
       - name: Start the backend
+        working-directory: backend
         env:
           PORT: '8080'
-          DATABASE_URL: jdbc:postgresql://localhost:5432/postgres
-          DATABASE_USERNAME: postgres
-          DATABASE_PASSWORD: not-checked
+          APP_URL: http://localhost:5173
           DEMO_MODE: 'true'
           COOKIE_SECURE: 'false'
-        run: java -jar backend/app/target/app.jar > "$RUNNER_TEMP/backend.log" 2>&1 &
+          # The app checks that these are set. They are made up: real keys never come here.
+          DATABASE_URL: jdbc:postgresql://localhost:1/not-used
+          DATABASE_USERNAME: not-used
+          DATABASE_PASSWORD: not-used
+          STRIPE_SECRET_KEY: sk_test_made_up
+          STRIPE_WEBHOOK_SECRET: whsec_made_up
+          DOCUSIGN_INTEGRATION_KEY: made-up
+          DOCUSIGN_USER_ID: made-up
+          DOCUSIGN_ACCOUNT_ID: made-up
+          DOCUSIGN_PRIVATE_KEY_BASE64: bWFkZS11cA==
+        run: ./mvnw -B -pl app -am spring-boot:test-run > "$RUNNER_TEMP/backend.log" 2>&1 &
 
       - name: Build the frontend
         working-directory: frontend
@@ -120,7 +115,7 @@ jobs:
       - name: Wait for the backend, through the frontend
         run: >-
           curl --fail --silent --show-error --output /dev/null
-          --retry 60 --retry-delay 2 --retry-all-errors
+          --retry 90 --retry-delay 2 --retry-all-errors
           http://localhost:5173/api/health
 
       - name: Run the browser tests
