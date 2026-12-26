@@ -1,0 +1,80 @@
+import { vi } from 'vitest'
+import type { User } from '../api/auth'
+
+export const broker: User = {
+  id: 1,
+  email: 'broker@policytrace.example',
+  role: 'BROKER',
+  customerId: null,
+  customerName: null,
+}
+
+export const policyholder: User = {
+  id: 2,
+  email: 'owner@rosewoodbakery.example',
+  role: 'POLICYHOLDER',
+  customerId: 1,
+  customerName: 'Rosewood Bakery',
+}
+
+export type Call = { method: string; path: string; csrf: string | null; body: unknown }
+
+/** One prepared answer: a response, a network error, or a request that never ends. */
+export type Answer = (call: Call, signal: AbortSignal) => Response | Promise<Response>
+
+export const json =
+  (status: number, body: unknown): Answer =>
+  () =>
+    Response.json(body, { status })
+
+export const apiError = (status: number, code: string, message: string, fields: Record<string, string> = {}) =>
+  json(status, { code, message, fields })
+
+export const noContent: Answer = () => new Response(null, { status: 204 })
+
+export const html =
+  (status: number): Answer =>
+  () =>
+    new Response('<!doctype html><title>Starting</title>', { status, headers: { 'Content-Type': 'text/html' } })
+
+export const networkError: Answer = () => Promise.reject(new TypeError('Failed to fetch'))
+
+export const hang: Answer = (_call, signal) =>
+  new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason))
+  })
+
+export const loggedOut = apiError(401, 'UNAUTHENTICATED', 'Please log in.')
+
+/**
+ * Replaces fetch. Each route is a list of answers used in order, and the last one repeats.
+ * Like the real API, every answer sets the CSRF cookie unless `setsCookie` is off.
+ */
+export function fakeApi(routes: Record<string, Answer[]>, { setsCookie = true } = {}) {
+  const calls: Call[] = []
+
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const call: Call = {
+      method: init.method ?? 'GET',
+      path: url,
+      csrf: new Headers(init.headers).get('X-XSRF-TOKEN'),
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+    }
+    calls.push(call)
+    const answers = routes[`${call.method} ${call.path}`]
+    if (!answers?.[0]) {
+      throw new Error(`No fake answer for ${call.method} ${call.path}`)
+    }
+    const answer = answers.length > 1 ? answers.shift()! : answers[0]
+    const response = await answer(call, init.signal!)
+    if (setsCookie) {
+      document.cookie = 'XSRF-TOKEN=token-1; path=/'
+    }
+    return response
+  })
+
+  return {
+    calls,
+    count: (route: string) => calls.filter((call) => `${call.method} ${call.path}` === route).length,
+  }
+}
