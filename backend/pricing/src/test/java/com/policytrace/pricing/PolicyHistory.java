@@ -199,10 +199,9 @@ final class PolicyHistory {
 
 	void correct(Coverage coverage, LocalDate newDate) {
 		closeWhatIsWaiting();
+		tell("Coverage " + coverage.id + " corrected from " + coverage.effectiveDate + " to " + newDate);
 		Entry latest = latestValidCharge(coverage);
 		DateCorrection correction = DateCorrection.of(latest.charge, coverage.yearlyPrice, term, newDate);
-		tell("Coverage " + coverage.id + " corrected from " + coverage.effectiveDate + " to " + newDate
-				+ ", difference " + text(correction.difference()));
 		coverage.effectiveDate = newDate;
 		latest.reversed = true;
 		post("REVERSAL", coverage, correction.reversal());
@@ -214,9 +213,9 @@ final class PolicyHistory {
 		cancelledOn = randomCancellationDay();
 		cancelledBy = pick(CancelledBy.values());
 		status = Status.CANCELLED;
+		tell("Cancelled on " + cancelledOn + " by " + cancelledBy);
 		Cancellation cancellation = Cancellation.of(term, cancelledOn, cancelledBy,
 				coverages.stream().map(c -> new Covered(c.id, c.yearlyPrice, c.effectiveDate)).toList());
-		tell("Cancelled on " + cancelledOn + " by " + cancelledBy + ", total " + text(cancellation.total()));
 		for (CoverageCredit credit : cancellation.credits()) {
 			post("CANCELLATION_CREDIT", coverages.get((int) credit.coverageId() - 1), credit.charge());
 		}
