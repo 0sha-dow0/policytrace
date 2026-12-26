@@ -14,5 +14,10 @@
 
 	<!-- Keep this list free of Spring, JPA, JDBC and web libraries. Test libraries only. -->
 	<dependencies>
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 </project>

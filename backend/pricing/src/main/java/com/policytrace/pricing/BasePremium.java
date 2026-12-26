@@ -6,13 +6,30 @@ import java.math.BigDecimal;
 public record BasePremium(BigDecimal annualSales, BigDecimal ratePerThousand, BigDecimal limitFactor,
 		BigDecimal unrounded, BigDecimal yearlyPrice) {
 
+	private static final BigDecimal THOUSAND = new BigDecimal("1000");
+
+	public BasePremium {
+		annualSales = Money.cents(Money.aboveZero(annualSales, "The sales amount"), "The sales amount");
+		ratePerThousand = Money.cents(Money.aboveZero(ratePerThousand, "The rate"), "The rate");
+		limitFactor = Money.decimals(Money.aboveZero(limitFactor, "The limit factor"), 1, "The limit factor");
+		Money.checkResult(annualSales.multiply(ratePerThousand).multiply(limitFactor), THOUSAND, unrounded,
+				yearlyPrice);
+	}
+
 	public static BasePremium of(BigDecimal annualSales, BusinessType type, CoverageLimit limit) {
-		throw new UnsupportedOperationException("Milestone 2");
+		Money.aboveZero(annualSales, "The sales amount");
+		BigDecimal rate = Money.required(type, "The business type").ratePerThousand();
+		BigDecimal factor = Money.required(limit, "The coverage limit").factor();
+
+		BigDecimal product = annualSales.multiply(rate).multiply(factor);
+		return new BasePremium(annualSales, rate, factor, Money.withTenDecimals(product, THOUSAND),
+				Money.roundToCents(product, THOUSAND));
 	}
 
 	/** For people, for example: $500,000.00 / 1,000 x $7.30 x 1.0 = $3,650.00 */
 	public String formula() {
-		throw new UnsupportedOperationException("Milestone 2");
+		return Money.text(annualSales) + " / 1,000 x " + Money.text(ratePerThousand) + " x "
+				+ limitFactor.toPlainString() + " = " + Money.text(yearlyPrice);
 	}
 
 }
