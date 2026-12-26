@@ -45,16 +45,18 @@ class SecurityConfig {
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers("/error").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+				// Uptime pingers use HEAD.
 				.requestMatchers(HttpMethod.GET, "/api/health", "/api/health/**").permitAll()
+				.requestMatchers(HttpMethod.HEAD, "/api/health", "/api/health/**").permitAll()
 				.requestMatchers("/api/metrics", "/api/metrics/**").hasRole(Role.BROKER.name())
 				.requestMatchers("/api/**").authenticated()
 				.anyRequest().denyAll())
 			.exceptionHandling(handling -> handling
 				.authenticationEntryPoint((request, response, e) -> errors.write(response, 401,
-						ApiError.of("UNAUTHENTICATED", "Please log in.")))
+						ApiError.forStatus(HttpStatus.UNAUTHORIZED)))
 				.accessDeniedHandler((request, response, e) -> errors.write(response, 403, e instanceof CsrfException
 						? ApiError.of("CSRF_TOKEN_INVALID", "Your security token is missing or expired. Please reload the page.")
-						: ApiError.of("FORBIDDEN", "You do not have access to this."))))
+						: ApiError.forStatus(HttpStatus.FORBIDDEN))))
 			.logout(logout -> logout.logoutUrl("/api/auth/logout")
 				.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT))
 				.deleteCookies(SESSION_COOKIE));

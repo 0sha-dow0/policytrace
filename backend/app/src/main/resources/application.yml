@@ -44,6 +44,11 @@ spring:
           time_zone: UTC
   jackson:
     time-zone: UTC
+    factory:
+      constraints:
+        read:
+          # Characters. A huge request body could otherwise use up the server's small memory.
+          max-document-length: 1000000
 
 management:
   endpoints:
@@ -51,6 +56,9 @@ management:
       base-path: /api
       exposure:
         include: health, metrics
+      # No list of endpoints at /api.
+      discovery:
+        enabled: false
   endpoint:
     health:
       show-components: always

@@ -6,58 +6,105 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.springframework.context.MessageSourceResolvable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+/**
+ * Turns every exception into an {@link ApiError}. The parent class knows the right status for each kind of
+ * caller mistake that Spring detects, so none of them ends up as a 500.
+ */
 @RestControllerAdvice
-class GlobalExceptionHandler {
+class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-	@ExceptionHandler(ApiException.class)
-	ResponseEntity<ApiError> api(ApiException e) {
-		return ResponseEntity.status(e.status()).body(ApiError.of(e.code(), e.getMessage()));
+	@ExceptionHandler
+	ResponseEntity<Object> api(ApiException e, WebRequest request) {
+		return handleExceptionInternal(e, ApiError.of(e.code(), e.getMessage()), new HttpHeaders(), e.status(),
+				request);
 	}
 
-	@ExceptionHandler(MethodArgumentNotValidException.class)
-	ResponseEntity<ApiError> invalid(MethodArgumentNotValidException e) {
+	/** Left to Spring Security, which answers 401 or 403. */
+	@ExceptionHandler
+	void accessDenied(AccessDeniedException e) {
+		throw e;
+	}
+
+	@ExceptionHandler
+	ResponseEntity<Object> unexpected(Exception e, WebRequest request) {
+		return handleExceptionInternal(e, null, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException e,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
 		Map<String, String> fields = new LinkedHashMap<>();
 		for (FieldError error : e.getBindingResult().getFieldErrors()) {
 			fields.putIfAbsent(error.getField(), error.getDefaultMessage());
 		}
-		return ResponseEntity.badRequest()
-			.body(new ApiError("VALIDATION_FAILED", "Please fix the highlighted fields.", fields));
+		return handleExceptionInternal(e, validationFailed(fields), headers, status, request);
 	}
 
-	@ExceptionHandler(HttpMessageNotReadableException.class)
-	ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException e) {
-		return ResponseEntity.badRequest()
-			.body(ApiError.of("BAD_REQUEST", "The request body is missing or is not valid JSON."));
+	/** Spring uses this one instead when a method also has rules on a parameter or header. */
+	@Override
+	protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException e,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		if (e.isForReturnValue()) {
+			return handleExceptionInternal(e, null, headers, status, request);
+		}
+		Map<String, String> fields = new LinkedHashMap<>();
+		for (ParameterValidationResult result : e.getParameterValidationResults()) {
+			for (MessageSourceResolvable error : result.getResolvableErrors()) {
+				String name = error instanceof FieldError field ? field.getField()
+						: result.getMethodParameter().getParameterName();
+				fields.putIfAbsent(name, error.getDefaultMessage());
+			}
+		}
+		return handleExceptionInternal(e, validationFailed(fields), headers, status, request);
 	}
 
-	@ExceptionHandler(NoResourceFoundException.class)
-	ResponseEntity<ApiError> notFound(NoResourceFoundException e) {
-		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError.of("NOT_FOUND", "Not found."));
+	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException e,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		return handleExceptionInternal(e,
+				ApiError.of("BAD_REQUEST", "The request body is missing or is not the JSON we expected."), headers,
+				status, request);
 	}
 
-	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-	ResponseEntity<ApiError> method(HttpRequestMethodNotSupportedException e) {
-		return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
-			.body(ApiError.of("METHOD_NOT_ALLOWED", "This action is not supported here."));
+	@Override
+	protected ResponseEntity<Object> handleExceptionInternal(Exception e, Object body, HttpHeaders headers,
+			HttpStatusCode status, WebRequest request) {
+		if (status.is5xxServerError()) {
+			log.error("Unexpected error", e);
+		}
+		// The parent class sometimes passes its own kind of body.
+		ApiError error = body instanceof ApiError ours ? ours : ApiError.forStatus(status);
+		return super.handleExceptionInternal(e, error, headers, status, request);
 	}
 
-	@ExceptionHandler(Exception.class)
-	ResponseEntity<ApiError> unexpected(Exception e) {
-		log.error("Unexpected error", e);
-		return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-			.body(ApiError.of("INTERNAL_ERROR", "Something went wrong on our side. Please try again."));
+	/** Always JSON, even when the caller asked for something else. */
+	@Override
+	protected ResponseEntity<Object> createResponseEntity(Object body, HttpHeaders headers, HttpStatusCode status,
+			WebRequest request) {
+		return ResponseEntity.status(status).headers(headers).contentType(MediaType.APPLICATION_JSON).body(body);
+	}
+
+	private static ApiError validationFailed(Map<String, String> fields) {
+		return new ApiError("VALIDATION_FAILED", "Please fix the highlighted fields.", fields);
 	}
 
 }

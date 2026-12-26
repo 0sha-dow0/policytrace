@@ -8,9 +8,9 @@ import jakarta.validation.constraints.NotBlank;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,6 +35,12 @@ class AuthController {
 
 		LoginRequest {
 			email = email == null ? null : email.trim();
+		}
+
+		/** Spring logs request bodies at debug level. This keeps the password out. */
+		@Override
+		public String toString() {
+			return "LoginRequest[email=" + email + "]";
 		}
 	}
 
@@ -68,11 +74,13 @@ class AuthController {
 			result = authenticationManager
 				.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(email, body.password()));
 		}
-		catch (AuthenticationException e) {
+		catch (BadCredentialsException e) {
+			// Any other failure, such as the database being down, is our fault and must not blame the password.
 			throw new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "Email or password is incorrect.");
 		}
 
 		AppUser user = AppUser.from(users.findByEmail(email).orElseThrow());
+		MeResponse me = describe(user);
 
 		// A new session id on login, so a session id set before login cannot be reused.
 		if (request.getSession(false) != null) {
@@ -83,7 +91,7 @@ class AuthController {
 				UsernamePasswordAuthenticationToken.authenticated(user, null, result.getAuthorities()));
 		contextHolder.setContext(context);
 		contextRepository.saveContext(context, request, response);
-		return describe(user);
+		return me;
 	}
 
 	@GetMapping("/me")

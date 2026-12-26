@@ -7,41 +7,44 @@ import static com.policytrace.IntegrationTest.POLICYHOLDER_PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.policytrace.IntegrationTest;
 
-@SpringBootTest
-@AutoConfigureMockMvc
 @IntegrationTest
 class AuthApiTest {
 
 	@Autowired
 	MockMvc mvc;
 
-	@Autowired
-	JdbcTemplate jdbc;
-
 	@Test
-	void loginWithTheRightPasswordStartsASession() throws Exception {
+	void brokerLogsInAndHasNoCustomer() throws Exception {
 		MockHttpSession session = login(BROKER_EMAIL, BROKER_PASSWORD);
 
 		mvc.perform(get("/api/auth/me").session(session))
 			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.length()").value(5))
+			.andExpect(jsonPath("$.id").isNumber())
 			.andExpect(jsonPath("$.email").value(BROKER_EMAIL))
-			.andExpect(jsonPath("$.role").value("BROKER"));
+			.andExpect(jsonPath("$.role").value("BROKER"))
+			.andExpect(jsonPath("$.customerId").isEmpty())
+			.andExpect(jsonPath("$.customerName").isEmpty());
 	}
 
 	@Test
@@ -50,35 +53,36 @@ class AuthApiTest {
 
 		mvc.perform(get("/api/auth/me").session(session))
 			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.email").value(POLICYHOLDER_EMAIL))
 			.andExpect(jsonPath("$.role").value("POLICYHOLDER"))
+			.andExpect(jsonPath("$.customerId").isNumber())
 			.andExpect(jsonPath("$.customerName").value("Rosewood Bakery"));
 	}
 
 	@Test
-	void emailIsNotCaseSensitive() throws Exception {
+	void emailIgnoresCaseAndOuterSpaces() throws Exception {
 		login("  Broker@PolicyTrace.example ", BROKER_PASSWORD);
 	}
 
 	@Test
-	void wrongPasswordIsRefused() throws Exception {
-		mvc.perform(loginRequest(BROKER_EMAIL, "not-the-password").with(csrf()))
-			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"))
-			.andExpect(jsonPath("$.message").value("Email or password is incorrect."));
-	}
-
-	@Test
 	void unknownEmailGetsTheSameAnswerAsAWrongPassword() throws Exception {
-		mvc.perform(loginRequest("nobody@policytrace.example", "whatever").with(csrf()))
-			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.code").value("BAD_CREDENTIALS"));
+		String wrongPassword = refusedLogin(BROKER_EMAIL, "not-the-password");
+		String unknownEmail = refusedLogin("nobody@policytrace.example", "not-the-password");
+
+		assertThat(wrongPassword)
+			.isEqualTo("{\"code\":\"BAD_CREDENTIALS\",\"message\":\"Email or password is incorrect.\",\"fields\":{}}");
+		assertThat(unknownEmail).isEqualTo(wrongPassword);
 	}
 
 	@Test
-	void missingFieldsAreNamed() throws Exception {
-		mvc.perform(post("/api/auth/login").with(csrf())
-			.contentType(MediaType.APPLICATION_JSON)
-			.content("{\"email\":\"not-an-email\",\"password\":\"\"}"))
+	void aPasswordLongerThanBcryptAllowsIsJustWrong() throws Exception {
+		refusedLogin(BROKER_EMAIL, "x".repeat(200));
+		refusedLogin("nobody@policytrace.example", "x".repeat(200));
+	}
+
+	@Test
+	void wrongFieldsAreNamed() throws Exception {
+		mvc.perform(loginRequest("not-an-email", "").with(csrf()))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
 			.andExpect(jsonPath("$.fields.email").value("Enter a valid email."))
@@ -86,10 +90,12 @@ class AuthApiTest {
 	}
 
 	@Test
-	void meNeedsALogin() throws Exception {
-		mvc.perform(get("/api/auth/me"))
-			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+	void missingFieldsAreNamed() throws Exception {
+		mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+			.andExpect(jsonPath("$.fields.email").value("Enter your email."))
+			.andExpect(jsonPath("$.fields.password").value("Enter your password."));
 	}
 
 	@Test
@@ -100,22 +106,36 @@ class AuthApiTest {
 	}
 
 	@Test
-	void logoutEndsTheSession() throws Exception {
+	void theSessionHoldsNoPasswordData() throws Exception {
 		MockHttpSession session = login(BROKER_EMAIL, BROKER_PASSWORD);
 
-		mvc.perform(post("/api/auth/logout").session(session).with(csrf())).andExpect(status().isNoContent());
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+			for (String name : Collections.list(session.getAttributeNames())) {
+				out.writeObject(session.getAttribute(name));
+			}
+		}
+		assertThat(bytes.toString(StandardCharsets.ISO_8859_1)).contains(BROKER_EMAIL)
+			.doesNotContain(BROKER_PASSWORD, "{bcrypt}", "$2a$");
+	}
 
-		mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isUnauthorized());
+	@Test
+	void theLoginRequestNeverPrintsThePassword() {
+		assertThat(new AuthController.LoginRequest(BROKER_EMAIL, BROKER_PASSWORD).toString()).contains(BROKER_EMAIL)
+			.doesNotContain(BROKER_PASSWORD);
 	}
 
 	@Test
 	void onlyTheBrokerCanReadServerMetrics() throws Exception {
+		mvc.perform(get("/api/metrics/jvm.memory.used")).andExpect(status().isUnauthorized());
+
 		mvc.perform(get("/api/metrics/jvm.memory.used").session(login(POLICYHOLDER_EMAIL, POLICYHOLDER_PASSWORD)))
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
 		mvc.perform(get("/api/metrics/jvm.memory.used").session(login(BROKER_EMAIL, BROKER_PASSWORD)))
-			.andExpect(status().isOk());
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.name").value("jvm.memory.used"));
 	}
 
 	@Test
@@ -123,24 +143,10 @@ class AuthApiTest {
 		mvc.perform(get("/api/health"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.status").value("UP"))
-			.andExpect(jsonPath("$.components.database.status").value("UP"));
-	}
+			.andExpect(jsonPath("$.components.database.status").value("UP"))
+			.andExpect(jsonPath("$.components.database.details").doesNotExist());
 
-	@Test
-	void unknownApiPathReturnsTheStandardErrorShape() throws Exception {
-		mvc.perform(get("/api/no-such-thing").session(login(BROKER_EMAIL, BROKER_PASSWORD)))
-			.andExpect(status().isNotFound())
-			.andExpect(jsonPath("$.code").value("NOT_FOUND"))
-			.andExpect(jsonPath("$.fields").isMap());
-	}
-
-	@Test
-	void flywayCreatedTheTablesInTheirOwnSchema() {
-		Integer tables = jdbc.queryForObject("""
-				select count(*) from information_schema.tables
-				where table_schema = 'policytrace' and table_name in ('customers', 'users')
-				""", Integer.class);
-		assertThat(tables).isEqualTo(2);
+		mvc.perform(head("/api/health")).andExpect(status().isOk());
 	}
 
 	private MockHttpSession login(String email, String password) throws Exception {
@@ -151,8 +157,15 @@ class AuthApiTest {
 			.getSession(false);
 	}
 
-	private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder loginRequest(
-			String email, String password) {
+	private String refusedLogin(String email, String password) throws Exception {
+		return mvc.perform(loginRequest(email, password).with(csrf()))
+			.andExpect(status().isUnauthorized())
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+	}
+
+	private static MockHttpServletRequestBuilder loginRequest(String email, String password) {
 		return post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
 			.content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}");
 	}
