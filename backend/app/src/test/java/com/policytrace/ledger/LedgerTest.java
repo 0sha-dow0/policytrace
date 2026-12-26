@@ -169,7 +169,8 @@ class LedgerTest {
 	@Test
 	void aCorrectionWithAnotherCalculationSavesNothing() {
 		addedFromJun15();
-		Calculation sameAmount = proration(200, JUN_8, "1000.0000000000", "1000.00");
+		Calculation sameAmount = new Proration(new BigDecimal("3650.00"), 100, 365, LocalDate.of(2026, 9, 23),
+				LocalDate.of(2027, 1, 1), new BigDecimal("1000.0000000000"), new BigDecimal("1000.00"));
 
 		assertThatThrownBy(() -> correct(correction(sameAmount, FROM_JUN_8, "35.00"), JUN_8))
 			.isInstanceOf(LedgerConflictException.class);
