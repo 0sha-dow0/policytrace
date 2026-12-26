@@ -26,8 +26,10 @@ class BasePremiumTest {
 			500100.00, SHOP, ONE_MILLION, 1825.37
 			# Rounded only at the end: 438.005037. Rounding before the limit factor would give 438.00
 			100001.15, SHOP, TWO_MILLION, 438.01
-			# The lowest price: 0.0050005
-			1.37, SHOP, ONE_MILLION, 0.01
+			# The lowest price is $0.50, and the rounded price decides: 0.50005, 0.4964 and 0.495013
+			137.00, SHOP, ONE_MILLION, 0.50
+			136.00, SHOP, ONE_MILLION, 0.50
+			135.62, SHOP, ONE_MILLION, 0.50
 			""")
 	void pricesTheMainCover(BigDecimal sales, BusinessType type, CoverageLimit limit, BigDecimal expected) {
 		assertEquals(expected, BasePremium.of(sales, type, limit).yearlyPrice());
@@ -61,13 +63,15 @@ class BasePremiumTest {
 		assertEquals("$500,000.00 / 1,000 x $7.00 x 1.1 = $3,850.00", old.formula());
 	}
 
-	/** $1.36 of sales is 0.004964 a year. */
+	/** $135.61 of sales is 0.4949765 a year, so $0.49. Stripe cannot take that. */
 	@Test
 	void refusesSalesThatAreTooLowToPrice() {
 		refused("These sales are too low to price.",
-				() -> BasePremium.of(money("1.36"), BusinessType.SHOP, CoverageLimit.ONE_MILLION));
-		refused("These sales are too low to price.", () -> new BasePremium(money("1.36"), money("3.65"), money("1.0"),
-				money("0.0049640000"), money("0.00")));
+				() -> BasePremium.of(money("135.61"), BusinessType.SHOP, CoverageLimit.ONE_MILLION));
+		refused("These sales are too low to price.", () -> new BasePremium(money("135.61"), money("3.65"),
+				money("1.0"), money("0.4949765000"), money("0.49")));
+		refused("These sales are too low to price.",
+				() -> BasePremium.of(money("0.01"), BusinessType.SHOP, CoverageLimit.ONE_MILLION));
 	}
 
 	@Test

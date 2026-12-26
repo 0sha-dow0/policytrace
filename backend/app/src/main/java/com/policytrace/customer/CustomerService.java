@@ -66,10 +66,10 @@ class CustomerService {
 		}
 	}
 
-	/** The lower limit gives the lowest price. If that one is too low, no policy is possible. */
+	/** The higher limit gives the higher price. If even that one is too low, no policy is possible. */
 	private static void checkCanBePriced(Customer customer) {
 		try {
-			BasePremium.of(customer.getAnnualSales(), customer.getBusinessType(), CoverageLimit.ONE_MILLION);
+			BasePremium.of(customer.getAnnualSales(), customer.getBusinessType(), CoverageLimit.TWO_MILLION);
 		}
 		catch (IllegalArgumentException e) {
 			throw ApiException.invalid("annualSales", e.getMessage());

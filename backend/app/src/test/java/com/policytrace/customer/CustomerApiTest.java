@@ -23,6 +23,7 @@ import tools.jackson.databind.JsonNode;
 
 import org.springframework.boot.test.web.server.LocalServerPort;
 
+import com.policytrace.BusinessClock;
 import com.policytrace.IntegrationTest;
 import com.policytrace.Story;
 import com.policytrace.TestBrowser;
@@ -102,7 +103,7 @@ class CustomerApiTest {
 			"Maple | SHOP | -5.00 | a@b.example | annualSales | Enter an amount such as 500000.00.",
 			"Maple | SHOP | 10000000000.00 | a@b.example | annualSales | Enter an amount such as 500000.00.",
 			"Maple | SHOP | 0.00 | a@b.example | annualSales | The sales amount must be above zero.",
-			"Maple | SHOP | 1.36 | a@b.example | annualSales | These sales are too low to price.",
+			"Maple | SHOP | 113.00 | a@b.example | annualSales | These sales are too low to price.",
 			"Maple | SHOP | 1000.00 | '' | contactEmail | Enter the contact email.",
 			"Maple | SHOP | 1000.00 | nobody | contactEmail | Enter a valid email.",
 			// Stripe refuses it, so this customer could never pay.
@@ -114,6 +115,19 @@ class CustomerApiTest {
 
 		assertThat(error.get("code").stringValue()).isEqualTo("VALIDATION_FAILED");
 		assertThat(error.get("fields").toString()).isEqualTo("{\"" + field + "\":\"" + message + "\"}");
+	}
+
+	/** $0.4745 a year with the $1M limit, but $0.5694 with the $2M limit. That one can be paid. */
+	@Test
+	void lowSalesAreFineAsLongAsOneLimitCanBePriced() {
+		JsonNode customer = created(create("Maple", "SHOP", "130.00", email));
+		String request = "{\"customerId\":" + customer.get("id") + ",\"limit\":\"ONE_MILLION\",\"startDate\":\""
+				+ new BusinessClock().today() + "\"}";
+
+		assertThat(body(broker.post("/api/quotes", request), 400).get("fields").toString())
+			.isEqualTo("{\"customerId\":\"These sales are too low to price.\"}");
+		assertThat(ok(broker.post("/api/quotes", request.replace("ONE", "TWO"))).get("total").stringValue())
+			.isEqualTo("0.57");
 	}
 
 	@Test
