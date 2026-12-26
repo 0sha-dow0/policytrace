@@ -16,10 +16,12 @@ function openHome(...policies: Policy[]) {
 }
 
 describe("the policyholder's start page", () => {
-  it('puts signing first', async () => {
+  it('puts signing first, with the total the person is about to agree to', async () => {
     openHome(unsignedPolicy)
 
-    expect(await screen.findByRole('heading', { name: 'Read and sign your policy' })).toBeTruthy()
+    const nextStep = await screen.findByRole('region', { name: 'Read and sign your policy' })
+    expect(within(nextStep).getByText('Total per year')).toBeTruthy()
+    expect(within(nextStep).getByText('$9,125.00')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign in DocuSign' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Read the document' })).toBeTruthy()
     expect(screen.queryByText('Amount due')).toBeNull()
@@ -32,7 +34,9 @@ describe("the policyholder's start page", () => {
     const nextStep = screen.getByRole('region', { name: 'Pay to make your policy active' })
     expect(within(nextStep).getByText('Amount due')).toBeTruthy()
     expect(within(nextStep).getByText('$9,125.00')).toBeTruthy()
-    expect(nextStep.textContent).toContain('This is a test payment. Use card 4242 4242 4242 4242.')
+    expect(nextStep.textContent).toContain(
+      'This is a test payment. Use card 4242 4242 4242 4242. To see a declined card, use 4000 0000 0000 0002.',
+    )
   })
 
   it('offers to continue a payment that was started', async () => {

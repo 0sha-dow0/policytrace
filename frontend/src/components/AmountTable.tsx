@@ -17,7 +17,7 @@ type Props = {
   headings: [what: string, amount: string]
   lines: AmountLine[]
   /** Comes from the server. The browser never adds amounts up. */
-  total?: { label: string; amount: string }
+  total?: { label: string; details?: string; amount: string }
 }
 
 /** Reads like a statement: what it is and why on the left, the amount on the right. Fits any width. */
@@ -53,7 +53,14 @@ export function AmountTable({ labelledBy, headings, lines, total }: Props) {
           <TableRow
             sx={{ '& td': { border: 0, borderTop: `2px solid ${colors.ink}`, color: colors.ink, fontWeight: 700 } }}
           >
-            <TableCell>{total.label}</TableCell>
+            <TableCell>
+              {total.label}
+              {total.details && (
+                <Typography variant="body2" color="textSecondary">
+                  {total.details}
+                </Typography>
+              )}
+            </TableCell>
             <TableCell align="right" sx={amountCell}>
               {formatMoney(total.amount)}
             </TableCell>

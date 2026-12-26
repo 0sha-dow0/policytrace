@@ -65,6 +65,25 @@ test('someone who does not sign right away can do it later from the start page',
   await expect(page.getByRole('button', { name: 'Pay $7,300.00' })).toBeVisible()
 })
 
+test('someone who signed but never came back goes on to paying', async ({ openAs }) => {
+  const customer = newCustomer('Harbor Books')
+  await issuePolicy(await openAs(broker), customer)
+
+  const page = await openAs(customer)
+  await expect(page.getByText('Total per year').first()).toBeVisible()
+  // As if the tab was closed right after signing: the app never hears about it.
+  await page.route('**/api/documents/*/refresh-signature', (route) => route.abort())
+  await page.getByRole('button', { name: 'Sign in DocuSign' }).click()
+  await pressOnFakePage(page, 'docusign', 'Sign')
+  await expect(page.getByRole('heading', { name: 'We could not check the signature' })).toBeVisible()
+  await page.unroute('**/api/documents/*/refresh-signature')
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Sign in DocuSign' }).click()
+  await expect(page.getByText('You already signed this. Next, pay for your policy.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pay $7,300.00' })).toBeVisible()
+})
+
 test('someone who declined to sign can start again', async ({ openAs }) => {
   const customer = newCustomer('Corner Shop')
   await issuePolicy(await openAs(broker), customer)

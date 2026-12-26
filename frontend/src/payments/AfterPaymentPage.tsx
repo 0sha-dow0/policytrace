@@ -43,7 +43,7 @@ function PaymentResult({ paymentId }: { paymentId: number }) {
 
   useEffect(() => {
     if (status) {
-      refreshPolicies(client)
+      void refreshPolicies(client)
     }
   }, [client, status])
 

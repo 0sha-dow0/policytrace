@@ -9,7 +9,7 @@ import { ResultPage } from '../components/ResultPage'
 import { RetryAlert } from '../components/RetryAlert'
 import { refreshPolicies } from '../policies/policies'
 import { PolicyNextStep } from '../policies/PolicyNextStep'
-import { checkSignature, type SignatureStatus } from './documents'
+import { checkSignature, SIGNATURE_CHECK, type SignatureStatus } from './documents'
 
 const RESULTS: Record<SignatureStatus, { title: string; text: string }> = {
   SIGNED: { title: 'The document is signed', text: 'DocuSign confirmed the signature.' },
@@ -34,7 +34,7 @@ function SignatureResult({ documentId }: { documentId: number }) {
   const client = useQueryClient()
   // A POST, but asking again changes nothing, so it can run when the page opens.
   const check = useQuery({
-    queryKey: ['signature-check', documentId],
+    queryKey: [SIGNATURE_CHECK, documentId],
     queryFn: () => checkSignature(documentId),
     staleTime: 0,
     gcTime: 0,
@@ -44,7 +44,7 @@ function SignatureResult({ documentId }: { documentId: number }) {
 
   useEffect(() => {
     if (data) {
-      refreshPolicies(client)
+      void refreshPolicies(client)
     }
   }, [client, data])
 
@@ -70,7 +70,7 @@ function SignatureResult({ documentId }: { documentId: number }) {
       title={title}
       more={
         <>
-          <PolicyNextStep key={data.status} policyId={data.policyId} />
+          <PolicyNextStep policyId={data.policyId} />
           {data.status === 'PENDING' && (
             <Button variant="outlined" loading={isFetching} onClick={() => void check.refetch()}>
               I signed, check again

@@ -56,6 +56,8 @@ export type Policy = {
   termDays: number
   limitAmount: string
   basePriceFormula: string
+  /** The yearly prices of all coverages that are not withdrawn. */
+  annualTotal: string
   coverages: Coverage[]
   account: { amountDue: string; credit: string; inProgress: string }
   openLines: OpenLine[]
@@ -96,8 +98,8 @@ export function documentsQuery(policyId: number) {
 }
 
 /** After any change: every list and page that shows a policy asks the server again. */
-export function refreshPolicies(client: QueryClient): void {
-  void client.invalidateQueries({ queryKey: ALL })
+export function refreshPolicies(client: QueryClient): Promise<void> {
+  return client.invalidateQueries({ queryKey: ALL })
 }
 
 /** Shows the policy page that came back with a change at once, and refreshes everything else. */
@@ -106,7 +108,7 @@ export async function showChangedPolicy(client: QueryClient, policy: Policy): Pr
   // An older answer must not arrive late and overwrite this one.
   await client.cancelQueries({ queryKey })
   client.setQueryData(queryKey, policy)
-  refreshPolicies(client)
+  void refreshPolicies(client)
 }
 
 /**
@@ -115,6 +117,6 @@ export async function showChangedPolicy(client: QueryClient, policy: Policy): Pr
  */
 export function refreshAfterError(client: QueryClient, error: Error): void {
   if (!(error instanceof ApiError && ['POLICY_CHANGED', 'VALIDATION_FAILED'].includes(error.code))) {
-    refreshPolicies(client)
+    void refreshPolicies(client)
   }
 }

@@ -11,6 +11,7 @@ const STATUS_NOTE: Record<Coverage['status'], string | null> = {
 }
 
 export function CoverageSection({ policy }: { policy: Policy }) {
+  const someWithdrawn = policy.coverages.some((coverage) => coverage.status === 'WITHDRAWN')
   return (
     <Section
       id="coverage"
@@ -33,6 +34,11 @@ export function CoverageSection({ policy }: { policy: Policy }) {
           ),
           amount: coverage.annualPrice,
         }))}
+        total={{
+          label: 'Total per year',
+          details: someWithdrawn ? 'Without withdrawn coverage' : undefined,
+          amount: policy.annualTotal,
+        }}
       />
     </Section>
   )

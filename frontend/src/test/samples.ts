@@ -83,6 +83,7 @@ export const unsignedPolicy: Policy = {
   termDays: 365,
   limitAmount: '1000000.00',
   basePriceFormula: '$500,000.00 / 1,000 x $14.60 x 1.0 = $7,300.00',
+  annualTotal: '9125.00',
   coverages: [
     {
       id: 31,
@@ -157,6 +158,8 @@ export const withdrawnPolicy: Policy = {
   ...unsignedPolicy,
   version: 2,
   status: 'WITHDRAWN',
+  annualTotal: '0.00',
+  coverages: unsignedPolicy.coverages.map((coverage) => ({ ...coverage, status: 'WITHDRAWN' })),
   documents: [aDocument({ status: 'CLOSED' })],
 }
 

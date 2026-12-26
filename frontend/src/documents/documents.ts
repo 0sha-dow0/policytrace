@@ -20,9 +20,15 @@ export type PolicyDocument = {
 
 export type SignatureCheck = { status: SignatureStatus; policyId: number; policyStatus: PolicyStatus }
 
-export function startSigning(documentId: number): Promise<{ url: string }> {
+/** No address when DocuSign already has the signature, for example from someone who closed the tab after signing. */
+export type SigningStart = { status: 'PENDING'; url: string } | { status: 'SIGNED'; url: null }
+
+export function startSigning(documentId: number): Promise<SigningStart> {
   return apiPost(`/documents/${documentId}/sign`)
 }
+
+/** Where the page after signing keeps what DocuSign said. */
+export const SIGNATURE_CHECK = 'signature-check'
 
 /** Makes the server ask DocuSign. Asking more than once changes nothing. */
 export function checkSignature(documentId: number): Promise<SignatureCheck> {

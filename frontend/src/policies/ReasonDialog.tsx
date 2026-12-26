@@ -101,7 +101,7 @@ export function ReasonDialog(props: Props) {
           fields={['reason']}
           onTryAgain={send}
           onReload={() => {
-            refreshPolicies(client)
+            void refreshPolicies(client)
             onClose()
           }}
         />

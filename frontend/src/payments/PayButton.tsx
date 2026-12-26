@@ -34,11 +34,15 @@ export function PayButton({ policyId, label, lastFailure }: Props) {
   )
 }
 
-export function TestCardHint() {
+function TestCardHint() {
   return (
     <Typography variant="body2" color="textSecondary">
-      This is a test payment. Use card <Box component="span" sx={{ whiteSpace: 'nowrap' }}>4242 4242 4242 4242</Box>.
-      Any future date and any 3-digit code work.
+      This is a test payment. Use card <CardNumber>4242 4242 4242 4242</CardNumber>. To see a declined card, use{' '}
+      <CardNumber>4000 0000 0000 0002</CardNumber>.
     </Typography>
   )
+}
+
+function CardNumber({ children }: { children: string }) {
+  return <span style={{ whiteSpace: 'nowrap' }}>{children}</span>
 }

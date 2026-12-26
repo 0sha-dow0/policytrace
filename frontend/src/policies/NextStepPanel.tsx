@@ -2,6 +2,7 @@ import { useState, type ReactNode, type Ref } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
+import { FocusedAlert } from '../components/FocusedAlert'
 import { DocumentDialog } from '../documents/DocumentDialog'
 import { SignButton } from '../documents/SignButton'
 import { formatMoney, isZero } from '../format/money'
@@ -26,8 +27,10 @@ type Props = {
 /** The first thing on every policy: where it stands, what is due, and what to do now. */
 export function NextStepPanel({ policy, headingRef, explainFailure = true, children }: Props) {
   const { role } = useUser()
+  const [alreadySigned, setAlreadySigned] = useState(false)
   const step = nextStep(policy, role)
-  const { amountDue, inProgress } = policy.account
+  const canPay = step.action?.type === 'pay' || step.action?.type === 'continue-paying'
+  const amount = mainAmount(policy, step)
   const lastFailure = explainFailure ? latestFailure(policy.payments) : null
   const inForce = ['AWAITING_SIGNATURE', 'AWAITING_PAYMENT', 'ACTIVE'].includes(policy.status)
 
@@ -68,16 +71,34 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
             </Typography>
             <Typography sx={{ mt: 0.75, maxWidth: '58ch', overflowWrap: 'anywhere' }}>{step.text}</Typography>
           </Box>
-          {step.action && <Action action={step.action} policy={policy} lastFailure={lastFailure} />}
+          {alreadySigned && canPay && (
+            <FocusedAlert severity="success">You already signed this. Next, pay for your policy.</FocusedAlert>
+          )}
+          {step.action && (
+            <Action
+              action={step.action}
+              policy={policy}
+              lastFailure={lastFailure}
+              onAlreadySigned={() => setAlreadySigned(true)}
+            />
+          )}
           {children}
         </Box>
-        {!isZero(amountDue) && <BigAmount label="Amount due" amount={amountDue} />}
-        {isZero(amountDue) && !isZero(inProgress) && (
-          <BigAmount label={step.yourTurn ? 'Not paid yet' : 'Payment in progress'} amount={inProgress} />
-        )}
+        {amount && <BigAmount {...amount} />}
       </Box>
     </Box>
   )
+}
+
+/** The one amount that matters most right now. Before signing, that is what the customer is about to agree to. */
+function mainAmount({ status, account, annualTotal }: Policy, { yourTurn }: NextStep) {
+  if (!isZero(account.amountDue)) {
+    return { label: 'Amount due', amount: account.amountDue }
+  }
+  if (!isZero(account.inProgress)) {
+    return { label: yourTurn ? 'Not paid yet' : 'Payment in progress', amount: account.inProgress }
+  }
+  return status === 'AWAITING_SIGNATURE' ? { label: 'Total per year', amount: annualTotal } : null
 }
 
 function BigAmount({ label, amount }: { label: string; amount: string }) {
@@ -99,9 +120,14 @@ function BigAmount({ label, amount }: { label: string; amount: string }) {
   )
 }
 
-type ActionProps = { action: NonNullable<NextStep['action']>; policy: Policy; lastFailure: string | null }
+type ActionProps = {
+  action: NonNullable<NextStep['action']>
+  policy: Policy
+  lastFailure: string | null
+  onAlreadySigned: () => void
+}
 
-function Action({ action, policy, lastFailure }: ActionProps) {
+function Action({ action, policy, lastFailure, onAlreadySigned }: ActionProps) {
   const [reading, setReading] = useState(false)
 
   if (action.type !== 'sign') {
@@ -110,7 +136,7 @@ function Action({ action, policy, lastFailure }: ActionProps) {
   }
   return (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'start' }}>
-      <SignButton documentId={action.documentId} />
+      <SignButton documentId={action.documentId} onAlreadySigned={onAlreadySigned} />
       <Button variant="outlined" size="large" onClick={() => setReading(true)}>
         Read the document
       </Button>

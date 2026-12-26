@@ -55,6 +55,18 @@ describe('what a policy shows', () => {
     expect(details).toContain('$500,000.00 / 1,000 x $14.60 x 1.0 = $7,300.00')
   })
 
+  it.each([
+    ['unsigned', unsignedPolicy, 'Total per year$9,125.00'],
+    ['unpaid', unpaidPolicy, 'Total per year$9,125.00'],
+    ['active', activePolicy, 'Total per year$9,125.00'],
+    ['withdrawn', withdrawnPolicy, 'Total per yearWithout withdrawn coverage$0.00'],
+  ])('shows the total per year of a policy that is %s', async (_name, policy, total) => {
+    openAs(broker, { [POLICY]: [json(200, policy)] })
+
+    const coverage = await screen.findByRole('table', { name: 'Coverage' })
+    expect(within(coverage).getAllByRole('row').at(-1)?.textContent).toBe(total)
+  })
+
   it('lists every payment with its status, card and reason', async () => {
     openAs(broker, { [POLICY]: [json(200, { ...activePolicy, payments: [declinedCard, ...activePolicy.payments] })] })
 
@@ -288,7 +300,7 @@ describe('the policyholder', () => {
   it('goes to DocuSign to sign, and cannot press twice', async () => {
     const goTo = vi.spyOn(browser, 'goTo').mockImplementation(() => {})
     const url = 'https://demo.docusign.net/Signing/?t=1'
-    const { api } = openAs(policyholder, { [POLICY]: [json(200, unsignedPolicy)], [SIGN]: [json(200, { url })] })
+    const { api } = openAs(policyholder, { [POLICY]: [json(200, unsignedPolicy)], [SIGN]: [json(200, { status: 'PENDING', url })] })
     await nextStep('Read and sign your policy')
 
     const sign = button('Sign in DocuSign')
@@ -300,6 +312,37 @@ describe('the policyholder', () => {
     // Still busy, because the browser takes a moment to leave.
     expect(sign.disabled).toBe(true)
     expect(screen.getByText('Opening DocuSign. This can take a few seconds.')).toBeTruthy()
+  })
+
+  it('goes on to paying when DocuSign already has the signature', async () => {
+    const goTo = vi.spyOn(browser, 'goTo').mockImplementation(() => {})
+    openAs(policyholder, {
+      [POLICY]: [json(200, unsignedPolicy), json(200, unpaidPolicy)],
+      [SIGN]: [json(200, { status: 'SIGNED', url: null })],
+    })
+    await nextStep('Read and sign your policy')
+
+    press('Sign in DocuSign')
+
+    const message = await screen.findByRole('alert')
+    expect(message.textContent).toBe('You already signed this. Next, pay for your policy.')
+    expect(document.activeElement).toBe(message)
+    expect(button('Pay $9,125.00').disabled).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Sign in DocuSign' })).toBeNull()
+    expect(goTo).not.toHaveBeenCalled()
+  })
+
+  it('is not told to pay when it was all done in another tab', async () => {
+    openAs(policyholder, {
+      [POLICY]: [json(200, unsignedPolicy), json(200, activePolicy)],
+      [SIGN]: [json(200, { status: 'SIGNED', url: null })],
+    })
+    await nextStep('Read and sign your policy')
+
+    press('Sign in DocuSign')
+
+    await nextStep('You are covered')
+    expect(screen.queryByText(/Next, pay for your policy/)).toBeNull()
   })
 
   it('can press again after coming back with the Back button', async () => {
@@ -357,7 +400,7 @@ describe('the policyholder', () => {
     const url = 'https://demo.docusign.net/Signing/?t=2'
     openAs(policyholder, {
       [POLICY]: [json(200, unsignedPolicy)],
-      [SIGN]: [apiError(502, 'DOCUSIGN_UNAVAILABLE', message), json(200, { url })],
+      [SIGN]: [apiError(502, 'DOCUSIGN_UNAVAILABLE', message), json(200, { status: 'PENDING', url })],
     })
     await nextStep('Read and sign your policy')
 

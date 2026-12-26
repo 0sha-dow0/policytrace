@@ -41,6 +41,21 @@ describe('coming back from DocuSign', () => {
     expect(await screen.findByRole('button', { name: 'Pay $9,125.00' })).toBeTruthy()
   })
 
+  it('changes to the signed result when the sign button finds the signature', async () => {
+    comeBack({
+      [CHECK]: [answer('PENDING', unsignedPolicy), answer('SIGNED', unpaidPolicy)],
+      [POLICY]: [json(200, unsignedPolicy), json(200, unpaidPolicy)],
+      'POST /api/documents/11/sign': [json(200, { status: 'SIGNED', url: null })],
+    })
+    await title('The document is not signed yet')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in DocuSign' }))
+
+    await title('The document is signed')
+    expect(await screen.findByText('You already signed this. Next, pay for your policy.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Pay $9,125.00' })).toBeTruthy()
+  })
+
   it('lets someone who declined start again', async () => {
     const declined = { ...unsignedPolicy, documents: [aDocument({ status: 'DECLINED' })] }
     comeBack({ [CHECK]: [answer('DECLINED', declined)], [POLICY]: [json(200, declined)] })
