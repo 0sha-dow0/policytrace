@@ -3,6 +3,7 @@ package com.policytrace.payment.stripe;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -10,6 +11,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
 import javax.crypto.Mac;
@@ -50,7 +56,7 @@ class StripeGatewayTest {
 
 	static final String PAID = """
 			{"id":"cs_1","object":"checkout.session","status":"complete","payment_status":"paid","url":null,
-			 "payment_intent":{"id":"pi_1","object":"payment_intent","amount_received":912500,
+			 "payment_intent":{"id":"pi_1","object":"payment_intent","amount_received":912500,"currency":"usd",
 			  "latest_charge":{"id":"ch_1","object":"charge","payment_method_details":{"type":"card",
 			   "card":{"brand":"visa","last4":"4242","fingerprint":"abc123"}}}}}""";
 
@@ -64,13 +70,14 @@ class StripeGatewayTest {
 	static final String NOT_OPEN_ANY_MORE = """
 			{"error":{"type":"invalid_request_error","message":"Only open sessions can be expired."}}""";
 
+	static final Answer KEY_IN_USE = new Answer(409,
+			"{\"error\":{\"type\":\"idempotency_error\",\"code\":\"idempotency_key_in_use\",\"message\":\"x\"}}");
+
 	final LocalServer stripe = new LocalServer();
 
 	final RecordingLog log = new RecordingLog();
 
-	final StripeGateway gateway = new StripeGateway(
-			new AppProperties(APP_URL, true, null, new AppProperties.Stripe(KEY, WEBHOOK_SECRET), null), log,
-			stripe.address(), 300);
+	final StripeGateway gateway = gateway(300);
 
 	@AfterEach
 	void nothingSecretWasLogged() {
@@ -83,7 +90,7 @@ class StripeGatewayTest {
 
 	@Test
 	void opensOnePageForCardsInDollars() {
-		stripe.answer(200, OPEN);
+		stripe.answer(StripeGatewayTest::opened);
 
 		Page page = gateway.open(request(7, "9125.00"));
 
@@ -91,28 +98,31 @@ class StripeGatewayTest {
 		Request sent = stripe.only();
 		assertThat(sent.method() + " " + sent.path()).isEqualTo("POST /v1/checkout/sessions");
 		assertThat(sent.header("Authorization")).isEqualTo("Bearer " + KEY);
-		assertThat(sent.fields()).containsAllEntriesOf(Map.ofEntries(Map.entry("mode", "payment"),
+		// The whole list. So there is no shipping, tip, discount or optional item, and no old payment_method_types,
+		// which Stripe refuses for new pages.
+		assertThat(sent.fields()).containsExactlyInAnyOrderEntriesOf(Map.ofEntries(Map.entry("mode", "payment"),
 				Map.entry("allowed_payment_method_types[0]", "card"),
 				Map.entry("wallet_options[link][display]", "never"),
-				Map.entry("adaptive_pricing[enabled]", "false"),
+				Map.entry("adaptive_pricing[enabled]", "false"), Map.entry("automatic_tax[enabled]", "false"),
+				Map.entry("allow_promotion_codes", "false"),
 				Map.entry("customer_email", "owner@maplestreet.example"),
 				Map.entry("line_items[0][quantity]", "1"),
+				Map.entry("line_items[0][adjustable_quantity][enabled]", "false"),
 				Map.entry("line_items[0][price_data][currency]", "usd"),
 				Map.entry("line_items[0][price_data][unit_amount]", "912500"),
 				Map.entry("line_items[0][price_data][product_data][name]", "Policy GL-100001"),
 				Map.entry("success_url", APP_URL + "/payments/7"), Map.entry("cancel_url", APP_URL + "/payments/7"),
 				Map.entry("metadata[payment_id]", "7"), Map.entry("metadata[app_url]", APP_URL),
+				Map.entry("payment_intent_data[description]", "Policy GL-100001"),
 				Map.entry("payment_intent_data[metadata][payment_id]", "7"),
 				Map.entry("payment_intent_data[metadata][app_url]", APP_URL)));
-		// Stripe refuses this old name for new pages.
-		assertThat(sent.fields()).doesNotContainKey("payment_method_types[0]");
 		assertThat(log.last()).isEqualTo(new RecordingLog.Entry("service:stripe", "Open payment page", "cs_1", true,
 				"Opened a page for payment 7, $9,125.00."));
 	}
 
 	@Test
 	void theSamePaymentAlwaysHasTheSameKey() {
-		stripe.answer(200, OPEN);
+		stripe.answer(StripeGatewayTest::opened);
 
 		gateway.open(request(7, "9125.00"));
 		gateway.open(request(7, "9125.00"));
@@ -124,7 +134,7 @@ class StripeGatewayTest {
 
 	@Test
 	void anotherPaymentOpensAnotherPage() {
-		stripe.answer(200, OPEN);
+		stripe.answer(StripeGatewayTest::opened);
 
 		gateway.open(request(7, "9125.00"));
 		gateway.open(request(8, "9125.00"));
@@ -138,7 +148,7 @@ class StripeGatewayTest {
 	@ParameterizedTest
 	@CsvSource({ "3650.00, 365000", "35, 3500", "0.5, 50", "1035.10, 103510", "999999.99, 99999999" })
 	void sendsExactCents(String amount, String cents) {
-		stripe.answer(200, OPEN);
+		stripe.answer(StripeGatewayTest::opened);
 
 		gateway.open(request(7, amount));
 
@@ -150,6 +160,90 @@ class StripeGatewayTest {
 		assertThatThrownBy(() -> gateway.open(request(7, "10.005"))).isInstanceOf(ArithmeticException.class);
 
 		assertThat(stripe.requests()).isEmpty();
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "912501, usd", "912499, usd", "912500, eur" })
+	void aPageWithAnotherAmountIsClosedAndNeverShown(String cents, String currency) {
+		stripe.answer(request -> new Answer(200,
+				request.path().endsWith("/expire") ? EXPIRED : page(cents, currency)));
+
+		assertThatExceptionOfType(ServiceUnavailableException.class)
+			.isThrownBy(() -> gateway.open(request(7, "9125.00")));
+
+		assertThat(stripe.requests()).extracting(Request::path)
+			.containsExactly("/v1/checkout/sessions", "/v1/checkout/sessions/cs_1/expire");
+		assertThat(log.entries()).extracting(RecordingLog.Entry::ok, RecordingLog.Entry::summary)
+			.containsExactly(
+					tuple(false, "The page asks for " + cents + " cents in " + currency
+							+ " instead of $9,125.00, so we close it."),
+					tuple(true, "Closed the page. It was not paid."));
+	}
+
+	@Test
+	void aPageThatDoesNotSayItsAmountIsNeverShown() {
+		stripe.answer(request -> new Answer(200, request.path().endsWith("/expire") ? EXPIRED : OPEN));
+
+		assertThatExceptionOfType(ServiceUnavailableException.class)
+			.isThrownBy(() -> gateway.open(request(7, "9125.00")));
+	}
+
+	/** Stripe refuses the second click as long as it still works on the first one. */
+	@ParameterizedTest
+	@ValueSource(longs = { 1500, 3000 })
+	void twoClicksAtTheSameMomentGetTheSamePage(long stripeTakes) throws Exception {
+		AtomicInteger pages = new AtomicInteger();
+		AtomicReference<String> ready = new AtomicReference<>();
+		stripe.answer(request -> {
+			if (ready.get() == null && pages.incrementAndGet() > 1) {
+				return KEY_IN_USE;
+			}
+			if (ready.get() == null) {
+				sleep(stripeTakes);
+				ready.set(opened(request).body());
+			}
+			return new Answer(200, ready.get());
+		});
+		StripeGateway patient = gateway(5000);
+
+		try (ExecutorService clicks = Executors.newFixedThreadPool(2)) {
+			Future<Page> first = clicks.submit(() -> patient.open(request(7, "9125.00")));
+			sleep(100);
+			Future<Page> second = clicks.submit(() -> patient.open(request(7, "9125.00")));
+
+			assertThat(second.get()).isEqualTo(first.get())
+				.isEqualTo(new Page("cs_1", "https://checkout.stripe.example/cs_1"));
+		}
+		assertThat(stripe.requests()).as("the second click was refused at first").hasSizeGreaterThan(3);
+		assertThat(log.entries()).allMatch(RecordingLog.Entry::ok);
+	}
+
+	@Test
+	void theSecondClickDoesNotWaitForever() {
+		stripe.answer(request -> KEY_IN_USE);
+		Instant start = Instant.now();
+
+		assertUnavailable(() -> gateway.open(request(7, "9125.00")));
+
+		assertThat(Duration.between(start, Instant.now())).isBetween(Duration.ofSeconds(8), Duration.ofSeconds(10));
+	}
+
+	@Test
+	void anyOtherConflictFailsWithoutWaiting() {
+		stripe.answer(409, "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"lock_timeout\"}}");
+
+		assertUnavailable(() -> gateway.open(request(7, "9125.00")));
+
+		assertThat(stripe.requests()).hasSize(2);
+	}
+
+	@Test
+	void aPaymentInAnotherCurrencyIsNeverAReceipt() {
+		stripe.answer(200, PAID.replace("\"usd\"", "\"eur\""));
+
+		assertUnavailable(() -> gateway.check("cs_1"));
+
+		assertThat(log.last().summary()).isEqualTo("The payment is in eur and not in US dollars.");
 	}
 
 	@Test
@@ -248,7 +342,7 @@ class StripeGatewayTest {
 	@Test
 	void repeatsOnceWithTheSameKeyWhenStripeHasAProblem() {
 		stripe.answer(request -> stripe.requests().size() == 1 ? new Answer(500, "{\"error\":{\"message\":\"x\"}}")
-				: new Answer(200, OPEN));
+				: opened(request));
 
 		assertThat(gateway.open(request(7, "9125.00")).sessionId()).isEqualTo("cs_1");
 
@@ -375,6 +469,31 @@ class StripeGatewayTest {
 	void refusesAMissingOrBrokenSignature(String signature) {
 		assertRefused(event("checkout.session.completed", "cs_1", ""), signature);
 		assertRefused("not even json", signature);
+	}
+
+	private StripeGateway gateway(int readTimeoutMs) {
+		return new StripeGateway(
+				new AppProperties(APP_URL, true, null, new AppProperties.Stripe(KEY, WEBHOOK_SECRET), null), log,
+				stripe.address(), readTimeoutMs);
+	}
+
+	/** Like Stripe: a new page asks for what the request said. */
+	private static Answer opened(Request request) {
+		return new Answer(200, page(request.fields().get("line_items[0][price_data][unit_amount]"),
+				request.fields().get("line_items[0][price_data][currency]")));
+	}
+
+	private static String page(String cents, String currency) {
+		return OPEN.replace("}", ",\"amount_total\":" + cents + ",\"currency\":\"" + currency + "\"}");
+	}
+
+	private static void sleep(long millis) {
+		try {
+			Thread.sleep(millis);
+		}
+		catch (InterruptedException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	private Message read(String body) {
