@@ -2,6 +2,18 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Who is behind an automatic event (SPEC 7)
+
+- **Decision:** An event done by a service carries a service tag, such as `service:stripe`, in a new column `actor_service` on `policy_events`. `service:policytrace` marks what the app does by itself, such as a policy that expires. Every event has either a person or a service, never both and never neither.
+- **Options considered:** A service tag; leave the person empty and show "System"; record the policyholder; a special system user.
+- **Reason:** Owner's decision. The history shows exactly which service acted, and never claims that a person did something they did not do.
+
+## 2026-12-26: One replacement for each coverage version (SPEC 7)
+
+- **Decision:** The database refuses two versions that replace the same version.
+- **Options considered:** Refuse in the database; trust the Java lock.
+- **Reason:** The date history of a coverage is always one straight line.
+
 ## 2026-12-26: Early cancellation fee counts only started cover (changes SPEC 4.6)
 
 - **Decision:** The 10% fee is taken from the credits of coverages that have started, meaning the effective date is before the cancellation date. An add-on that never started is credited in full, without a fee.
