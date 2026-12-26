@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -21,6 +22,15 @@ class BusinessClockTest {
 
 		assertThat(clock.today()).isEqualTo(today);
 		assertThat(clock.now()).isEqualTo(instant);
+	}
+
+	/** Linux gives nanoseconds, and the database would round them away. */
+	@Test
+	void timesHaveThePrecisionOfTheDatabase() {
+		BusinessClock clock = new BusinessClock(
+				Clock.fixed(Instant.parse("2026-01-02T08:00:00.123456789Z"), ZoneOffset.UTC));
+
+		assertThat(clock.now()).isEqualTo(Instant.parse("2026-01-02T08:00:00.123456Z"));
 	}
 
 }

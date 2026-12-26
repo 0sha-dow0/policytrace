@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 
 import org.springframework.stereotype.Component;
 
@@ -24,8 +25,9 @@ public class BusinessClock {
 		this.clock = clock;
 	}
 
+	/** In microseconds, like the database. So a time is the same before saving and after reading it back. */
 	public Instant now() {
-		return clock.instant();
+		return clock.instant().truncatedTo(ChronoUnit.MICROS);
 	}
 
 	public LocalDate today() {

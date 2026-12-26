@@ -8,13 +8,16 @@ public record BasePremium(BigDecimal annualSales, BigDecimal ratePerThousand, Bi
 
 	private static final BigDecimal THOUSAND = new BigDecimal("1000");
 
+	/** Stripe takes no payment below this, so nobody could pay for such a policy. */
+	private static final BigDecimal LOWEST_PRICE = new BigDecimal("0.50");
+
 	public BasePremium {
 		annualSales = Money.cents(Money.aboveZero(annualSales, "The sales amount"), "The sales amount");
 		ratePerThousand = Money.cents(Money.aboveZero(ratePerThousand, "The rate"), "The rate");
 		limitFactor = Money.decimals(Money.aboveZero(limitFactor, "The limit factor"), 1, "The limit factor");
 		Money.checkResult(annualSales.multiply(ratePerThousand).multiply(limitFactor), THOUSAND, unrounded,
 				yearlyPrice);
-		if (yearlyPrice.signum() == 0) {
+		if (yearlyPrice.compareTo(LOWEST_PRICE) < 0) {
 			throw new IllegalArgumentException("These sales are too low to price.");
 		}
 	}

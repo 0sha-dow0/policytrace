@@ -1,0 +1,60 @@
+package com.policytrace.payment;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.policytrace.integrationlog.ServiceUnavailableException;
+import com.policytrace.payment.PaymentGateway.InvalidSignatureException;
+import com.policytrace.web.ApiException;
+
+/** Messages from Stripe. Open to anyone, so nothing is believed before its signature is checked. */
+@RestController
+class StripeWebhookController {
+
+	/** Far more than Stripe sends. Without a limit, anyone could fill the server's small memory. */
+	private static final int MAX_BYTES = 1_000_000;
+
+	private final PaymentGateway gateway;
+
+	private final PaymentService payments;
+
+	StripeWebhookController(PaymentGateway gateway, PaymentService payments) {
+		this.gateway = gateway;
+		this.payments = payments;
+	}
+
+	/** The signature covers the exact text, so the body is read as it is and not as JSON. */
+	@PostMapping("/api/webhooks/stripe")
+	void receive(InputStream body, @RequestHeader(name = "Stripe-Signature", required = false) String signature)
+			throws IOException {
+		byte[] bytes = body.readNBytes(MAX_BYTES + 1);
+		if (signature == null || bytes.length > MAX_BYTES) {
+			throw refused();
+		}
+		PaymentGateway.Message message;
+		try {
+			message = gateway.read(new String(bytes, StandardCharsets.UTF_8), signature);
+		}
+		catch (InvalidSignatureException e) {
+			throw refused();
+		}
+		try {
+			payments.receive(message);
+		}
+		catch (ServiceUnavailableException e) {
+			// A 500 makes Stripe send the message again later.
+			throw new IllegalStateException("Stripe did not answer while its own message was handled", e);
+		}
+	}
+
+	private static ApiException refused() {
+		return new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "This is not a message signed by Stripe.");
+	}
+
+}
