@@ -69,7 +69,10 @@ public class FakeStripe implements PaymentGateway {
 	public Page open(PageRequest request) {
 		exchange.start("open");
 		String sessionId = sessionOf(request.paymentId());
-		sessions.putIfAbsent(sessionId, new Session(request));
+		Session before = sessions.putIfAbsent(sessionId, new Session(request));
+		if (before != null && !before.request.equals(request)) {
+			throw new IllegalStateException("Stripe refuses to repeat a request with other values");
+		}
 		exchange.answer("open", sessionId, "Payment page opened");
 		return new Page(sessionId, url(sessionId));
 	}

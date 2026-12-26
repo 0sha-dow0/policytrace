@@ -1,0 +1,217 @@
+package com.policytrace.policy;
+
+import static com.policytrace.Story.change;
+import static com.policytrace.Story.created;
+import static com.policytrace.Story.error;
+import static com.policytrace.Story.key;
+import static com.policytrace.Story.ok;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import com.policytrace.IntegrationTest;
+import com.policytrace.Story;
+import com.policytrace.TestBrowser;
+import com.policytrace.fake.FakeDocusign;
+import com.policytrace.fake.FakeStripe;
+import com.policytrace.payment.PaymentGateway.PageState;
+import com.policytrace.signing.SigningGateway.State;
+
+@IntegrationTest
+class WithdrawTest {
+
+	static final String NOTHING = "{\"amountDue\":\"0.00\",\"credit\":\"0.00\",\"inProgress\":\"0.00\"}";
+
+	@LocalServerPort
+	int port;
+
+	@Autowired
+	FakeDocusign docusign;
+
+	@Autowired
+	FakeStripe stripe;
+
+	@Autowired
+	JdbcClient jdbc;
+
+	@AfterEach
+	void bothServicesWorkAgain() {
+		docusign.reset();
+		stripe.reset();
+	}
+
+	@Test
+	void beforeSigningItClosesTheSignatureAndTheEnvelope() {
+		Story story = new Story(port).issued("HIRED_AUTO");
+		String envelope = story.envelope();
+
+		JsonNode page = ok(story.withdraw(0));
+
+		assertThat(page).isEqualTo(story.page());
+		assertThat(page.get("status").stringValue()).isEqualTo("WITHDRAWN");
+		assertThat(page.get("version").longValue()).isEqualTo(1);
+		assertThat(page.get("coverages")).extracting(coverage -> coverage.get("status").stringValue())
+			.containsExactly("WITHDRAWN", "WITHDRAWN");
+		assertThat(signatureStatus(page)).isEqualTo("CLOSED");
+		assertThat(page.get("openLines")).isEmpty();
+		assertThat(docusign.envelope(envelope).state().status()).isEqualTo(State.Status.CANCELLED);
+		assertThat(jdbc.sql("""
+				select u.email || ': ' || e.reason from policy_events e join users u on u.id = e.actor_id
+				where e.policy_id = ? and e.type = 'WITHDRAWN'
+				""").param(story.policyId).query(String.class).list())
+			.containsExactly(IntegrationTest.BROKER_EMAIL + ": Test reason");
+		error(story.customer.post("/api/documents/" + story.documentId + "/sign", null), 409, "NOT_POSSIBLE_NOW");
+		error(story.signOnPaper(story.broker, 1), 409, "NOT_POSSIBLE_NOW");
+	}
+
+	@Test
+	void afterSigningEveryChargeIsReversedWithTheOppositeAmount() {
+		Story story = new Story(port).issued("HIRED_AUTO").signed(docusign);
+
+		JsonNode page = ok(story.withdraw(1));
+
+		assertThat(page.get("openLines")).extracting(line -> line.get("type").stringValue() + " "
+				+ line.get("coverageName").stringValue() + " " + line.get("amount").stringValue())
+			.containsExactly("PREMIUM General liability 7300.00", "PREMIUM Hired and non-owned auto 1825.00",
+					"REVERSAL General liability -7300.00", "REVERSAL Hired and non-owned auto -1825.00");
+		assertThat(page.get("account").toString()).isEqualTo(NOTHING);
+		assertThat(signatureStatus(page)).isEqualTo("CLOSED");
+		assertThat(error(story.pay(story.customer), 409, "NOT_POSSIBLE_NOW")).isEqualTo("There is nothing to pay.");
+		assertThat(jdbc.sql("select details ->> 'signedAt' from policy_events where policy_id = ? and type = 'SIGNED'")
+			.param(story.policyId)
+			.query(String.class)
+			.single()).as("the history still knows when it was signed").isNotBlank();
+	}
+
+	@Test
+	void anOpenPaymentPageIsClosedFirst() {
+		Story story = new Story(port).issued().signed(docusign);
+		long payment = story.pressPay();
+		assertThat(story.page().get("account").get("inProgress").stringValue()).isEqualTo("7300.00");
+
+		JsonNode page = ok(story.withdraw(1));
+
+		assertThat(stripe.state(FakeStripe.sessionOf(payment)).status()).isEqualTo(PageState.Status.CLOSED);
+		assertThat(page.get("payments").get(0).get("status").stringValue()).isEqualTo("CLOSED");
+		assertThat(page.get("payments").get(0).get("reason").stringValue())
+			.isEqualTo("This payment page was closed because the policy was being withdrawn.");
+		assertThat(page.get("account").toString()).isEqualTo(NOTHING);
+		assertThat(story.payment(payment).get("url").isNull()).isTrue();
+	}
+
+	/** SPEC 9, rule 3. */
+	@Test
+	void aCustomerWhoPaidAMomentAgoKeepsThePolicy() {
+		Story story = new Story(port).issued().signed(docusign);
+		stripe.customerPays(FakeStripe.sessionOf(story.pressPay()), FakeStripe.VISA);
+
+		assertThat(error(story.withdraw(1), 409, "POLICY_ALREADY_PAID"))
+			.isEqualTo("The customer has just paid. The policy is active and can no longer be withdrawn.");
+
+		JsonNode page = story.page();
+		assertThat(page.get("status").stringValue()).isEqualTo("ACTIVE");
+		assertThat(page.get("payments").get(0).get("status").stringValue()).isEqualTo("SUCCEEDED");
+		assertThat(page.get("coverages").get(0).get("status").stringValue()).isEqualTo("CONFIRMED");
+		error(story.withdraw(page.get("version").longValue()), 409, "NOT_POSSIBLE_NOW");
+	}
+
+	/** SPEC 9, rule 4. */
+	@Test
+	void whenStripeDoesNotAnswerNothingChanges() {
+		Story story = new Story(port).issued().signed(docusign);
+		long payment = story.pressPay();
+		JsonNode before = story.page();
+		stripe.setDown(true);
+
+		assertThat(error(story.withdraw(1), 502, "STRIPE_UNAVAILABLE"))
+			.isEqualTo("Stripe did not answer. Nothing was changed. Please try again.");
+
+		assertThat(story.page()).isEqualTo(before);
+		assertThat(stripe.state(FakeStripe.sessionOf(payment)).status()).isEqualTo(PageState.Status.OPEN);
+	}
+
+	@Test
+	void whenOnlyDocusignFailsTheWithdrawalStillCounts() {
+		Story story = new Story(port).issued();
+		String envelope = story.envelope();
+		docusign.setDown(true);
+
+		assertThat(ok(story.withdraw(0)).get("status").stringValue()).isEqualTo("WITHDRAWN");
+
+		docusign.set(envelope, State.Status.SIGNED);
+		docusign.reset();
+		assertThat(ok(story.refreshSignature(story.customer)).toString()).as("a signature that comes too late")
+			.isEqualTo("{\"status\":\"CLOSED\",\"policyId\":" + story.policyId + ",\"policyStatus\":\"WITHDRAWN\"}");
+	}
+
+	/** The customer opens a new page after we closed the old one, and before the withdrawal is saved. */
+	@Test
+	void aNewPageOpenedInBetweenStopsTheWithdrawal() {
+		Story story = new Story(port).issued().signed(docusign);
+		story.pressPay();
+		TestBrowser customer = new TestBrowser(story.customer);
+		stripe.beforeAnswer(action -> {
+			if (action.equals("close")) {
+				created(story.pay(customer));
+			}
+		});
+
+		assertThat(error(story.withdraw(1), 409, "NOT_POSSIBLE_NOW"))
+			.isEqualTo("The customer opened the payment page a moment ago. Please try again.");
+		stripe.reset();
+
+		assertThat(story.status()).isEqualTo("AWAITING_PAYMENT");
+		assertThat(story.page().get("account").get("inProgress").stringValue()).isEqualTo("7300.00");
+		ok(story.withdraw(1));
+	}
+
+	/** We stopped after Stripe closed the page and before we saved it. Doing it again works. */
+	@Test
+	void aStopAfterStripeClosedThePageCanBeRepeated() {
+		Story story = new Story(port).issued().signed(docusign);
+		story.pressPay();
+		stripe.beforeAnswer(action -> {
+			throw new IllegalStateException("The server stopped");
+		});
+		error(story.withdraw(1), 500, "INTERNAL_ERROR");
+		stripe.reset();
+		assertThat(story.status()).isEqualTo("AWAITING_PAYMENT");
+
+		assertThat(ok(story.withdraw(1)).get("account").toString()).isEqualTo(NOTHING);
+	}
+
+	/** Refused before Stripe is asked, so the customer's page stays open. */
+	@Test
+	void anOldVersionOrAMissingReasonChangesNothing() {
+		Story story = new Story(port).issued().signed(docusign);
+		long payment = story.pressPay();
+
+		error(story.withdraw(0), 409, "POLICY_CHANGED");
+		error(story.broker.post("/api/policies/" + story.policyId + "/withdraw", "{\"version\":1}", key()), 400,
+				"VALIDATION_FAILED");
+		error(story.broker.post("/api/policies/" + story.policyId + "/withdraw", change(1)), 400,
+				"IDEMPOTENCY_KEY_MISSING");
+
+		assertThat(stripe.state(FakeStripe.sessionOf(payment)).status()).isEqualTo(PageState.Status.OPEN);
+		assertThat(story.status()).isEqualTo("AWAITING_PAYMENT");
+	}
+
+	@Test
+	void twiceIsRefused() {
+		Story story = new Story(port).issued();
+		ok(story.withdraw(0));
+
+		assertThat(error(story.withdraw(1), 409, "NOT_POSSIBLE_NOW")).isEqualTo("This policy is already withdrawn.");
+	}
+
+	private static String signatureStatus(JsonNode page) {
+		return page.get("documents").get(0).get("signature").get("status").stringValue();
+	}
+
+}
