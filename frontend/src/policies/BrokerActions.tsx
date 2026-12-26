@@ -98,10 +98,11 @@ export function BrokerActions({ policy, focusAfterChange }: Props) {
   )
 }
 
-const DOCUSIGN_SAYS: Record<SignatureStatus, string> = {
-  PENDING: 'DocuSign says the document is not signed yet.',
-  SIGNED: 'DocuSign confirms the signature.',
-  DECLINED: 'DocuSign says the customer declined to sign.',
+/** Not "DocuSign says": when nothing was sent there yet, the server has no reason to ask. */
+const SIGNATURE_NOW: Record<SignatureStatus, string> = {
+  PENDING: 'The document is not signed yet.',
+  SIGNED: 'The document is signed.',
+  DECLINED: 'The customer declined to sign.',
   CLOSED: 'This document no longer needs a signature.',
 }
 
@@ -110,7 +111,7 @@ function useSignatureRefresh(policy: Policy) {
   const client = useQueryClient()
   const refresh = useAction({
     mutationFn: checkSignature,
-    // Busy until the page shows what DocuSign said.
+    // Busy until the page shows the result.
     onSuccess: () => client.invalidateQueries(policyQuery(policy.id)),
     onError: (error) => refreshAfterError(client, error),
   })
@@ -128,7 +129,7 @@ function useSignatureRefresh(policy: Policy) {
 
 function SignatureAnswer({ ask, error, answer }: ReturnType<typeof useSignatureRefresh>) {
   if (answer) {
-    return <FocusedAlert severity={answer === 'SIGNED' ? 'success' : 'info'}>{DOCUSIGN_SAYS[answer]}</FocusedAlert>
+    return <FocusedAlert severity={answer === 'SIGNED' ? 'success' : 'info'}>{SIGNATURE_NOW[answer]}</FocusedAlert>
   }
   return <ActionAlert error={error} onTryAgain={ask} />
 }

@@ -12,6 +12,7 @@ import {
   summaryOf,
   unpaidPolicy,
   unsignedPolicy,
+  withdrawnAfterSigning,
   withdrawnPolicy,
 } from '../test/samples'
 
@@ -65,6 +66,51 @@ describe('what a policy shows', () => {
 
     const coverage = await screen.findByRole('table', { name: 'Coverage' })
     expect(within(coverage).getAllByRole('row').at(-1)?.textContent).toBe(total)
+  })
+
+  it('never shows a reversal like a charge, and explains lines that add up to zero', async () => {
+    openAs(broker, { [POLICY]: [json(200, withdrawnAfterSigning)] })
+
+    const due = await screen.findByRole('table', { name: 'Amount due' })
+    expect(within(due).getAllByRole('row').map((row) => row.textContent)).toEqual([
+      'ChargeAmount',
+      'General liability$7,300.00 x 365 / 365 days = $7,300.00Charged on Dec 26, 2026$7,300.00',
+      'Hired and non-owned auto$1,825.00 x 365 / 365 days = $1,825.00Charged on Dec 26, 2026$1,825.00',
+      'Reversal: General liabilityTakes back: $7,300.00 x 365 / 365 days = $7,300.00Reversed on Dec 26, 2026-$7,300.00',
+      'Reversal: Hired and non-owned autoTakes back: $1,825.00 x 365 / 365 days = $1,825.00' +
+        'Reversed on Dec 26, 2026-$1,825.00',
+      'Total due$0.00',
+    ])
+    expect(screen.getByRole('region', { name: 'Amount due' }).textContent).toContain(
+      'Nothing is due. A charge is never deleted. It is taken back with a second line, and together they are zero.',
+    )
+    // What was signed stays signed.
+    expect(screen.getByRole('region', { name: 'Documents' }).textContent).toContain('Signed in DocuSign, Dec 26, 2026')
+  })
+
+  it('names a corrected charge', async () => {
+    const [charge] = unpaidPolicy.openLines
+    const rebill = { ...charge!, id: 60, type: 'REBILL' }
+    openAs(broker, { [POLICY]: [json(200, { ...unpaidPolicy, openLines: [rebill] })] })
+
+    const due = await screen.findByRole('table', { name: 'Amount due' })
+    expect(within(due).getAllByRole('row')[1]?.textContent).toBe(
+      'Corrected charge: General liability$7,300.00 x 365 / 365 days = $7,300.00Charged on Dec 26, 2026$7,300.00',
+    )
+    expect(screen.queryByText(/Nothing is due/)).toBeNull()
+  })
+
+  it.each([
+    ['broker', broker],
+    ['policyholder', policyholder],
+  ])('still shows the amount as due to the %s while a payment is under way', async (_name, user) => {
+    openAs(user, { [POLICY]: [json(200, payingPolicy)] })
+    await screen.findByRole('heading', { name: 'Payments' })
+
+    expect(screen.getAllByText('Amount due')).toHaveLength(2)
+    expect(screen.getByRole('region', { name: 'Amount due' }).textContent).toBe(
+      'Amount due$9,125.00 is still unpaid. A payment was started and is not complete yet.',
+    )
   })
 
   it('lists every payment with its status, card and reason', async () => {
@@ -196,7 +242,7 @@ describe('the broker', () => {
     expect(api.count(POLICY)).toBe(1)
     press('Reload')
 
-    expect(await screen.findByText('Payment in progress')).toBeTruthy()
+    expect(await screen.findByText(/has started a payment of \$9,125.00 and has not finished it/)).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
@@ -259,14 +305,14 @@ describe('the broker', () => {
   })
 
   it.each([
-    ['PENDING', unsignedPolicy, 'DocuSign says the document is not signed yet.'],
-    ['SIGNED', unpaidPolicy, 'DocuSign confirms the signature.'],
+    ['PENDING', unsignedPolicy, 'The document is not signed yet.'],
+    ['SIGNED', unpaidPolicy, 'The document is signed.'],
     [
       'DECLINED',
       { ...unsignedPolicy, documents: [aDocument({ status: 'DECLINED' })] },
-      'DocuSign says the customer declined to sign.',
+      'The customer declined to sign.',
     ],
-  ])('refreshes the signature and says what DocuSign answered: %s', async (status, after, message) => {
+  ])('refreshes the signature and says how it stands: %s', async (status, after, message) => {
     openAs(broker, {
       [POLICY]: [json(200, unsignedPolicy), json(200, after)],
       [REFRESH]: [json(200, { status, policyId: 1, policyStatus: after.status })],

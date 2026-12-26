@@ -9,15 +9,13 @@ import { ResultPage } from '../components/ResultPage'
 import { RetryAlert } from '../components/RetryAlert'
 import { refreshPolicies } from '../policies/policies'
 import { PolicyNextStep } from '../policies/PolicyNextStep'
+import { useUser } from '../session/UserContext'
 import { checkSignature, SIGNATURE_CHECK, type SignatureStatus } from './documents'
 
 const RESULTS: Record<SignatureStatus, { title: string; text: string }> = {
-  SIGNED: { title: 'The document is signed', text: 'DocuSign confirmed the signature.' },
-  PENDING: {
-    title: 'The document is not signed yet',
-    text: 'DocuSign has no signature so far. You can sign now, or later from your start page.',
-  },
-  DECLINED: { title: 'Signing was declined', text: 'DocuSign says the document was declined. Nothing is charged.' },
+  SIGNED: { title: 'The document is signed', text: 'The signature is saved with the policy.' },
+  PENDING: { title: 'The document is not signed yet', text: 'Nothing is charged before it is signed.' },
+  DECLINED: { title: 'Signing was declined', text: 'The document was declined in DocuSign. Nothing is charged.' },
   CLOSED: {
     title: 'This document needs no signature any more',
     text: 'The policy was withdrawn or changed in the meantime. Nothing was signed.',
@@ -32,6 +30,7 @@ export function AfterSigningPage() {
 
 function SignatureResult({ documentId }: { documentId: number }) {
   const client = useQueryClient()
+  const isBroker = useUser().role === 'BROKER'
   // A POST, but asking again changes nothing, so it can run when the page opens.
   const check = useQuery({
     queryKey: [SIGNATURE_CHECK, documentId],
@@ -57,7 +56,7 @@ function SignatureResult({ documentId }: { documentId: number }) {
         title="We could not check the signature"
         more={<RetryAlert error={error} onTryAgain={() => void check.refetch()} />}
       >
-        If you signed, nothing is lost.
+        If the document was signed, nothing is lost.
       </ResultPage>
     )
   }
@@ -73,7 +72,7 @@ function SignatureResult({ documentId }: { documentId: number }) {
           <PolicyNextStep policyId={data.policyId} />
           {data.status === 'PENDING' && (
             <Button variant="outlined" loading={isFetching} onClick={() => void check.refetch()}>
-              I signed, check again
+              {isBroker ? 'Check again' : 'I signed, check again'}
             </Button>
           )}
         </>

@@ -34,9 +34,10 @@ export type Coverage = {
   effectiveDate: string
 }
 
-/** A charge that is not paid yet. */
+/** A line that is not settled yet. A reversal has the opposite amount and the formula of the charge it takes back. */
 export type OpenLine = {
   id: number
+  /** PREMIUM, REVERSAL, REBILL or another kind of ledger entry. */
   type: string
   coverageName: string
   amount: string

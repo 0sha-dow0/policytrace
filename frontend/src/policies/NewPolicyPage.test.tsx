@@ -302,6 +302,26 @@ describe('creating a customer on the way', () => {
     expect(api.count(CREATE)).toBe(0)
   })
 
+  it('explains an email that is too long instead of cutting it off', async () => {
+    const { api } = await openPage({ [CREATE]: [json(201, diner)] })
+    fireEvent.click(await screen.findByRole('button', { name: 'Create a new customer' }))
+    const longest = `${'a'.repeat(100 - '@maple.example'.length)}@maple.example`
+
+    fillIn({ email: `a${longest}` })
+    press('Create customer')
+
+    expect(await screen.findByText('Use at most 100 characters.')).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByLabelText('Contact email'))
+    expect(api.count(CREATE)).toBe(0)
+
+    change('Contact email', ` ${longest} `)
+    press('Create customer')
+    await waitFor(() => expect(api.count(CREATE)).toBe(1))
+    expect(api.calls.find((call) => call.path === '/api/customers' && call.method === 'POST')?.body).toMatchObject({
+      contactEmail: longest,
+    })
+  })
+
   it('tidies up the sales when leaving the input', async () => {
     await openPage({})
     fireEvent.click(await screen.findByRole('button', { name: 'Create a new customer' }))
