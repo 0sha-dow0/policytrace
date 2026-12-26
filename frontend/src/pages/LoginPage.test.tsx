@@ -99,7 +99,7 @@ describe('logging in', () => {
     fireEvent.submit(screen.getByRole('form', { name: 'Log in' }))
     answer(Response.json(broker))
 
-    await screen.findByRole('heading', { name: 'Broker workspace' })
+    await screen.findByRole('heading', { name: 'Policies' })
     expect(api.count(LOGIN)).toBe(1)
   })
 
@@ -143,7 +143,7 @@ describe('when the server is asleep', () => {
 
     await pass(6_100)
 
-    expect(screen.getByRole('heading', { name: 'Broker workspace' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Policies' })).toBeTruthy()
     expect(api.count(ME)).toBe(3)
   })
 
@@ -190,7 +190,7 @@ describe('when the server is asleep', () => {
     fireEvent.submit(screen.getByRole('form', { name: 'Log in' }))
     await pass(100)
     expect(api.count(LOGIN)).toBe(2)
-    expect(screen.getByRole('heading', { name: 'Broker workspace' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Policies' })).toBeTruthy()
   })
 
   it('offers to try again when the server does not wake up after a login', async () => {

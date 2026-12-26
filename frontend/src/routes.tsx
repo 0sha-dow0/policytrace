@@ -1,20 +1,38 @@
 import type { RouteObject } from 'react-router'
 import { CrashPage } from './pages/CrashPage'
 import { HomePage } from './pages/HomePage'
+import { LoadingPage } from './pages/LoadingPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { AfterPaymentPage } from './payments/AfterPaymentPage'
+import { AfterSigningPage } from './documents/AfterSigningPage'
+import { PolicyPage } from './policies/PolicyPage'
+import { BrokerOnly } from './session/BrokerOnly'
 import { RequireLogin } from './session/RequireLogin'
 import { SessionGate } from './session/SessionGate'
+
+// Only brokers need this page, and it brings the largest inputs with it.
+const newPolicyPage = async () => ({ Component: (await import('./policies/NewPolicyPage')).NewPolicyPage })
 
 export const routes: RouteObject[] = [
   {
     errorElement: <CrashPage />,
+    hydrateFallbackElement: <LoadingPage />,
     children: [
       {
         element: <SessionGate />,
         children: [
           { path: '/login', element: <LoginPage /> },
-          { element: <RequireLogin />, children: [{ path: '/', element: <HomePage /> }] },
+          {
+            element: <RequireLogin />,
+            children: [
+              { path: '/', element: <HomePage /> },
+              { element: <BrokerOnly />, children: [{ path: '/policies/new', lazy: newPolicyPage }] },
+              { path: '/policies/:id', element: <PolicyPage /> },
+              { path: '/documents/:id/signed', element: <AfterSigningPage /> },
+              { path: '/payments/:id', element: <AfterPaymentPage /> },
+            ],
+          },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

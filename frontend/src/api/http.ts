@@ -33,23 +33,23 @@ export function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   return send<T>(path, { method: 'GET' }, GET_TIME_LIMIT_MS, signal)
 }
 
-export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+export async function apiPost<T>(path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
   if (!readCookie(CSRF_COOKIE)) {
     await renewCsrfCookie()
   }
   try {
-    return await postOnce<T>(path, body)
+    return await postOnce<T>(path, body, extraHeaders)
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 'CSRF_TOKEN_INVALID')) {
       throw error
     }
   }
   await renewCsrfCookie()
-  return postOnce<T>(path, body)
+  return postOnce<T>(path, body, extraHeaders)
 }
 
-function postOnce<T>(path: string, body: unknown): Promise<T> {
-  const headers: Record<string, string> = { [CSRF_HEADER]: readCookie(CSRF_COOKIE) ?? '' }
+function postOnce<T>(path: string, body: unknown, extraHeaders?: Record<string, string>): Promise<T> {
+  const headers: Record<string, string> = { ...extraHeaders, [CSRF_HEADER]: readCookie(CSRF_COOKIE) ?? '' }
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
