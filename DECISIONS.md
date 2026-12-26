@@ -2,6 +2,24 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Going live on free hosting
+
+- **Decision:** Create the private GitHub repository `policytrace`, and the free Render services `policytrace-api` and `policytrace-web`. After the first deploy, later pushes deploy by themselves when the GitHub tests pass. A start of a few minutes is acceptable. Memory is read once after the deploy and not tuned further for now.
+- **Options considered:** Push now or after the review; automatic or manual later deploys; stop before Render.
+- **Reason:** Owner's decision. The free plan is good enough for a demo.
+
+## 2026-12-26: Render health check
+
+- **Decision:** Render checks `/api/health`, which includes the database. A database outage of about a minute restarts the backend and logs everyone out.
+- **Options considered:** Keep `/api/health`; add a second address without the database check.
+- **Reason:** Simplest, and the app cannot do anything without its database.
+
+## 2026-12-26: Login while the server wakes up
+
+- **Decision:** A login waits up to 90 seconds. After that, the page waits for the server and asks the person to log in again.
+- **Options considered:** 30 seconds; 90 seconds; 3 minutes.
+- **Reason:** Waking takes about a minute, so the login can still go through.
+
 ## 2026-12-26: Way of working
 
 - **Decision:** For every milestone, an orchestrator fixes a shared contract, three building subagents work in parallel in separate git worktrees, and a separate reviewer checks the merged result, with at most 3 feedback loops. All on Opus 5.6. Details in `CLAUDE.md`.
