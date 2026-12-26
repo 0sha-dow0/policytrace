@@ -41,7 +41,9 @@ class RequiredSettingsTest {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "postgresql://user:" + SECRET + "@localhost:1/none",
-			"jdbc:postgresql://user:" + SECRET + "@localhost:1/none" })
+			"jdbc:postgresql://user:" + SECRET + "@localhost:1/none",
+			"jdbc:postgresql://localhost:1/none?user=someone&password=" + SECRET,
+			"jdbc:postgresql://localhost:1/none?PassWord=" + SECRET + "&sslmode=require" })
 	void aPasswordInsideTheAddressIsRefusedAndNotPrinted(String url, CapturedOutput output) {
 		assertStartFails("--DATABASE_URL=" + url, "--DATABASE_USERNAME=someone", "--DATABASE_PASSWORD=" + SECRET,
 				"--DEMO_MODE=false");

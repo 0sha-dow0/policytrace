@@ -2,6 +2,7 @@ package com.policytrace;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -37,15 +38,20 @@ class RequiredSettings implements BeanFactoryPostProcessor, EnvironmentAware {
 			require("DEMO_POLICYHOLDER_PASSWORD", "is missing. It is required when DEMO_MODE is true.", problems);
 		}
 
-		// The driver repeats an address it cannot read in its error, including a password inside it.
+		// Libraries log the address, or repeat it in their errors, including a password inside it.
 		String url = environment.getProperty("DATABASE_URL", "");
-		if (StringUtils.hasText(url) && (!url.startsWith("jdbc:postgresql://") || url.contains("@"))) {
+		if (StringUtils.hasText(url) && (!url.startsWith("jdbc:postgresql://") || holdsPassword(url))) {
 			problems.add("DATABASE_URL must start with jdbc:postgresql:// and must not contain the user name or password.");
 		}
 
 		if (!problems.isEmpty()) {
 			throw new InvalidSettingsException(problems);
 		}
+	}
+
+	/** Either user:password@host, or a parameter such as password= or sslpassword=. */
+	private static boolean holdsPassword(String url) {
+		return url.contains("@") || url.toLowerCase(Locale.ROOT).contains("password=");
 	}
 
 	private void require(String name, String problem, List<String> problems) {
