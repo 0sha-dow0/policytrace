@@ -1,0 +1,67 @@
+server:
+  port: ${PORT:8080}
+  # Render ends TLS at its proxy and forwards X-Forwarded-* headers.
+  forward-headers-strategy: native
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: 20
+      min-spare: 2
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        name: PT_SESSION
+        http-only: true
+        secure: ${COOKIE_SECURE:true}
+        same-site: lax
+
+spring:
+  application:
+    name: policytrace
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      pool-name: policytrace
+      maximum-pool-size: 5
+      minimum-idle: 1
+      # All tables live in their own schema, outside Supabase's public Data API schema.
+      schema: policytrace
+  flyway:
+    schemas: policytrace
+    create-schemas: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Flyway owns the schema. Hibernate only checks that entities match it.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: policytrace
+        jdbc:
+          time_zone: UTC
+  jackson:
+    time-zone: UTC
+
+management:
+  endpoints:
+    web:
+      base-path: /api
+      exposure:
+        include: health, metrics
+  endpoint:
+    health:
+      show-components: always
+      show-details: never
+  health:
+    db:
+      enabled: false
+
+app:
+  cookie-secure: ${COOKIE_SECURE:true}
+  demo:
+    enabled: ${DEMO_MODE:false}
+    broker-password: ${DEMO_BROKER_PASSWORD:}
+    policyholder-password: ${DEMO_POLICYHOLDER_PASSWORD:}
