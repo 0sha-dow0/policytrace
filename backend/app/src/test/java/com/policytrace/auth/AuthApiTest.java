@@ -4,8 +4,9 @@ import static com.policytrace.IntegrationTest.BROKER_EMAIL;
 import static com.policytrace.IntegrationTest.BROKER_PASSWORD;
 import static com.policytrace.IntegrationTest.POLICYHOLDER_EMAIL;
 import static com.policytrace.IntegrationTest.POLICYHOLDER_PASSWORD;
+import static com.policytrace.RealLogin.csrfCookie;
+import static com.policytrace.RealLogin.loginRequest;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -23,9 +24,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.policytrace.IntegrationTest;
+import com.policytrace.RealLogin;
 
 @IntegrationTest
 class AuthApiTest {
@@ -82,7 +83,7 @@ class AuthApiTest {
 
 	@Test
 	void wrongFieldsAreNamed() throws Exception {
-		mvc.perform(loginRequest("not-an-email", "").with(csrf()))
+		mvc.perform(loginRequest("not-an-email", "").with(csrfCookie()))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
 			.andExpect(jsonPath("$.fields.email").value("Enter a valid email."))
@@ -91,7 +92,7 @@ class AuthApiTest {
 
 	@Test
 	void missingFieldsAreNamed() throws Exception {
-		mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
+		mvc.perform(post("/api/auth/login").with(csrfCookie()).contentType(MediaType.APPLICATION_JSON).content("{}"))
 			.andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
 			.andExpect(jsonPath("$.fields.email").value("Enter your email."))
@@ -150,24 +151,15 @@ class AuthApiTest {
 	}
 
 	private MockHttpSession login(String email, String password) throws Exception {
-		return (MockHttpSession) mvc.perform(loginRequest(email, password).with(csrf()))
-			.andExpect(status().isOk())
-			.andReturn()
-			.getRequest()
-			.getSession(false);
+		return RealLogin.login(mvc, email, password);
 	}
 
 	private String refusedLogin(String email, String password) throws Exception {
-		return mvc.perform(loginRequest(email, password).with(csrf()))
+		return mvc.perform(loginRequest(email, password).with(csrfCookie()))
 			.andExpect(status().isUnauthorized())
 			.andReturn()
 			.getResponse()
 			.getContentAsString();
-	}
-
-	private static MockHttpServletRequestBuilder loginRequest(String email, String password) {
-		return post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-			.content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}");
 	}
 
 }
