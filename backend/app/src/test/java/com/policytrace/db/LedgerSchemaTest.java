@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.policytrace.IntegrationTest;
 import com.policytrace.ledger.TestPolicy;
@@ -30,6 +31,9 @@ class LedgerSchemaTest {
 
 	@Autowired
 	JdbcClient jdbc;
+
+	@Autowired
+	TransactionTemplate transaction;
 
 	TestPolicy policy;
 
@@ -63,6 +67,25 @@ class LedgerSchemaTest {
 			.isInstanceOf(DataIntegrityViolationException.class)
 			.hasMessageContaining("Ledger entries are never changed or removed")
 			.hasMessageContaining("Add a new entry instead.");
+
+		assertThat(entryAsText()).isEqualTo(before);
+	}
+
+	/**
+	 * A command on a parent table also reaches ledger_entries, but fires only its row triggers. The failed
+	 * transaction takes the parent table away again.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "update p set amount = 1.00", "delete from p", "truncate p cascade" })
+	void entriesCannotBeChangedThroughAParentTable(String sql) {
+		String before = entryAsText();
+
+		assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+			run("create table p (like ledger_entries)");
+			run("alter table ledger_entries inherit p");
+			run(sql);
+		})).isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("Ledger entries are never changed or removed");
 
 		assertThat(entryAsText()).isEqualTo(before);
 	}
@@ -208,6 +231,35 @@ class LedgerSchemaTest {
 	}
 
 	@Test
+	void anEventHasExactlyOneAuthor() {
+		String person = "(select min(id) from users)";
+
+		assertThat(insertEvent(person, "null")).isEqualTo(1);
+		assertThat(insertEvent("null", "'service:stripe'")).isEqualTo(1);
+		assertRefused("policy_events_author", () -> insertEvent("null", "null"));
+		assertRefused("policy_events_author", () -> insertEvent(person, "'service:stripe'"));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "stripe", "service:", "service:Stripe", "SERVICE:stripe", "robot:stripe",
+			" service:stripe", "service:stripe ", "service:stripe docusign", "service:stripe\n", "" })
+	void aWrongServiceTagIsRefused(String tag) {
+		assertRefused("policy_events_actor_service_check", () -> insertEvent("null", "'" + tag + "'"));
+	}
+
+	@Test
+	void aCoverageVersionIsReplacedOnce() {
+		String replace = """
+				insert into coverage_versions (coverage_id, effective_date, recorded_on, recorded_at, recorded_by,
+					replaces_id)
+				values (%d, '2026-06-08', '2026-07-06', now(), (select min(id) from users), %d)
+				""".formatted(coverageId, versionId);
+		run(replace);
+
+		assertRefused("coverage_versions_replaces_id_key", () -> run(replace));
+	}
+
+	@Test
 	void aLineIsLinkedToTheSamePaymentOnce() {
 		policy.payment("PENDING", "1000.00");
 		String link = "insert into payment_lines select id, %d from payments where policy_id = %d".formatted(entryId,
@@ -220,6 +272,13 @@ class LedgerSchemaTest {
 	private void assertRefused(String rule, Runnable statement) {
 		assertThatThrownBy(statement::run).isInstanceOf(DataIntegrityViolationException.class)
 			.hasMessageContaining(rule);
+	}
+
+	private int insertEvent(String actorId, String actorService) {
+		return run("""
+				insert into policy_events (policy_id, type, actor_id, actor_service, recorded_on, recorded_at)
+				values (%d, 'TEST', %s, %s, '2026-07-06', now())
+				""".formatted(policy.id, actorId, actorService));
 	}
 
 	private int insertTransfer(String table, String amount, String status, String createdAt, String completedAt) {
