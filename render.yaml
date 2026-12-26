@@ -10,8 +10,9 @@ services:
     dockerContext: ./backend
     healthCheckPath: /api/health
     autoDeployTrigger: checksPass
-    # Tests are not ignored on purpose. If a commit fails and the next one only fixes its test, that next
-    # commit must still deploy the code of both.
+    # Each service deploys only when its own folder changes. If a commit changes both folders and a check
+    # fails, a next commit that fixes only the frontend leaves the backend on the old code. So code goes to
+    # main only after its branch is green, or both services are deployed by hand.
     buildFilter:
       paths:
         - backend/**
