@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { focusManager } from '@tanstack/react-query'
 import type { RouteObject } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { LoginPage } from '../pages/LoginPage'
-import { apiError, broker, fakeApi, html, json, loggedOut, noContent, policyholder } from '../test/fakeApi'
+import { apiError, broker, fakeApi, hang, html, json, loggedOut, noContent, policyholder } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
+import { returnToTab } from '../test/returnToTab'
 import { RequireLogin } from './RequireLogin'
 import { SessionGate } from './SessionGate'
 
@@ -135,15 +135,8 @@ describe('logging out', () => {
 })
 
 describe('when the session changes behind the page', () => {
-  /** Leaves the tab and comes back a minute later, which makes the app ask again who is signed in. */
-  async function returnToTab() {
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 })
-    await act(async () => {
-      focusManager.setFocused(false)
-      focusManager.setFocused(true)
-    })
-    focusManager.setFocused(undefined)
-  }
+  /** Long enough for the page to redraw if it is going to. */
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)))
 
   it('explains an ended session on the login page', async () => {
     fakeApi({ [ME]: [json(200, broker), loggedOut] })
@@ -156,8 +149,8 @@ describe('when the session changes behind the page', () => {
     expect(screen.getByRole('alert').textContent).toBe('Your session ended. Please log in again.')
   })
 
-  it('drops cached data when another person logged in from a second tab', async () => {
-    fakeApi({ [ME]: [json(200, broker), json(200, policyholder)] })
+  it('shows the new person and drops cached data after a login in a second tab, however short the absence', async () => {
+    const api = fakeApi({ [ME]: [json(200, broker), json(200, policyholder)] })
     const { queryClient } = renderApp('/')
     await screen.findByRole('heading', { name: 'Broker workspace' })
     queryClient.setQueryData(['policies'], ['Harbor Books'])
@@ -165,6 +158,33 @@ describe('when the session changes behind the page', () => {
     await returnToTab()
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Rosewood Bakery' })).toBeTruthy())
+    expect(screen.queryByText(`Signed in as ${broker.email}`)).toBeNull()
     expect(queryClient.getQueryData(['policies'])).toBeUndefined()
+    expect(api.count(ME)).toBe(2)
+  })
+
+  it('keeps showing the page while it checks', async () => {
+    fakeApi({ [ME]: [json(200, broker), hang] })
+    renderApp('/')
+    const heading = await screen.findByRole('heading', { name: 'Broker workspace' })
+
+    await returnToTab()
+    await settle()
+
+    expect(screen.getByRole('heading', { name: 'Broker workspace' })).toBe(heading)
+  })
+
+  it('keeps the notice after a failed log out while it checks', async () => {
+    fakeApi({ [ME]: [json(200, broker), json(200, broker), hang], [LOGOUT]: [html(502)] })
+    renderApp('/')
+    await screen.findByRole('heading', { name: 'Broker workspace' })
+    clickLogOut()
+    await screen.findByText('You are still logged in. Please log out again.')
+
+    await returnToTab()
+    await settle()
+
+    expect(screen.getByText('You are still logged in. Please log out again.')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('')
   })
 })
