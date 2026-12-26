@@ -182,7 +182,7 @@ describe('when the server is asleep', () => {
 
     await pass(6_000)
     expect(screen.queryByText(WAKING)).toBeNull()
-    expect(screen.getByRole('alert').textContent).toBe('The server is ready. Please log in again.')
+    expect(screen.getByRole('alert').textContent).toBe('Your login did not go through. Please log in again.')
     expect(emailInput().value).toBe('broker@policytrace.example')
     await pass(60_000)
     expect(api.count(LOGIN)).toBe(1)
@@ -285,5 +285,20 @@ describe('returning to the tab with the login page open', () => {
     await pass(200)
 
     expect(whatIsShown()).toMatchObject({ email: 'broker@policytrace.example', status: WAKING, locked: false })
+  })
+
+  it('shows two notices that are both true if the server fell asleep again after a failed login', async () => {
+    fakeApi({ [ME]: [loggedOut, loggedOut, networkError], [LOGIN]: [html(502)] })
+    renderApp('/login')
+    await pass(100)
+    submitLogin('broker@policytrace.example', 'made-up')
+    await pass(100)
+    const notice = 'Your login did not go through. Please log in again.'
+    expect(whatIsShown()).toMatchObject({ notice, status: '', locked: false })
+
+    await returnToTab()
+    await pass(3_100)
+
+    expect(whatIsShown()).toMatchObject({ notice, status: WAKING, locked: false })
   })
 })

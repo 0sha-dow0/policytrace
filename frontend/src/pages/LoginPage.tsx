@@ -131,7 +131,7 @@ function LoginForm() {
   )
 }
 
-/** One notice at a time: what the server said, whether it woke up, or how the last session ended. */
+/** One notice at a time: what the server said, that the login did not go through, or how the last session ended. */
 function LoginNotice({ error }: { error: Error | null }) {
   const session = useSessionQuery()
   const serverSlept = error instanceof ServerAsleepError
@@ -143,7 +143,7 @@ function LoginNotice({ error }: { error: Error | null }) {
     return <RetryAlert error={session.error} onTryAgain={() => void session.refetch()} />
   }
   if (serverSlept) {
-    return <Alert severity="info">The server is ready. Please log in again.</Alert>
+    return <Alert severity="info">Your login did not go through. Please log in again.</Alert>
   }
   if (session.data?.user === null && session.data.ended === 'expired') {
     return <Alert severity="info">Your session ended. Please log in again.</Alert>
