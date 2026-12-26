@@ -115,10 +115,14 @@ begin
 end
 $$;
 
--- For each statement, because a TRUNCATE has no rows to fire on. It also fires when the statement arrives
--- through another table, as with TRUNCATE policies CASCADE.
-create trigger ledger_entries_append_only
-    before update or delete or truncate on ledger_entries
+-- Two triggers, because each sees what the other misses: a TRUNCATE has no rows, and an UPDATE or DELETE that
+-- arrives through a parent table fires only for each row. Someone who may alter this table can still remove them.
+create trigger ledger_entries_no_change
+    before update or delete on ledger_entries
+    for each row execute function refuse_ledger_change();
+
+create trigger ledger_entries_no_truncate
+    before truncate on ledger_entries
     for each statement execute function refuse_ledger_change();
 
 -- Money received through Stripe. The card columns are only for showing it to people. No card number is stored.

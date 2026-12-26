@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.policytrace.IntegrationTest;
 import com.policytrace.ledger.TestPolicy;
@@ -30,6 +31,9 @@ class LedgerSchemaTest {
 
 	@Autowired
 	JdbcClient jdbc;
+
+	@Autowired
+	TransactionTemplate transaction;
 
 	TestPolicy policy;
 
@@ -63,6 +67,25 @@ class LedgerSchemaTest {
 			.isInstanceOf(DataIntegrityViolationException.class)
 			.hasMessageContaining("Ledger entries are never changed or removed")
 			.hasMessageContaining("Add a new entry instead.");
+
+		assertThat(entryAsText()).isEqualTo(before);
+	}
+
+	/**
+	 * A command on a parent table also reaches ledger_entries, but fires only its row triggers. The failed
+	 * transaction takes the parent table away again.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "update p set amount = 1.00", "delete from p", "truncate p cascade" })
+	void entriesCannotBeChangedThroughAParentTable(String sql) {
+		String before = entryAsText();
+
+		assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+			run("create table p (like ledger_entries)");
+			run("alter table ledger_entries inherit p");
+			run(sql);
+		})).isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("Ledger entries are never changed or removed");
 
 		assertThat(entryAsText()).isEqualTo(before);
 	}
