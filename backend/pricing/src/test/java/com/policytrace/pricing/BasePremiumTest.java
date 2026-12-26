@@ -41,14 +41,24 @@ class BasePremiumTest {
 		assertEquals(money("3650.0000000000"), premium.unrounded());
 	}
 
+	/** A policy stores the sales, the rate, the factor and the price, not the value before rounding. */
 	@Test
-	void canBeRebuiltFromItsSavedFields() {
-		// A database column can return 1.200 for 1.2.
-		BasePremium saved = new BasePremium(money("500000.00"), money("7.300"), money("1.200"),
-				money("4380.0000000000"), money("4380.00"));
+	void canBeRebuiltFromWhatThePolicyStores() {
+		BasePremium rebuilt = BasePremium.of(money("500000.00"), money("7.30"), money("1.0"));
 
-		assertEquals(BasePremium.of(money("500000.00"), BusinessType.BAKERY, CoverageLimit.TWO_MILLION), saved);
-		assertEquals("$500,000.00 / 1,000 x $7.30 x 1.2 = $4,380.00", saved.formula());
+		assertEquals(money("3650.00"), rebuilt.yearlyPrice());
+		assertEquals("$500,000.00 / 1,000 x $7.30 x 1.0 = $3,650.00", rebuilt.formula());
+		assertEquals(BasePremium.of(money("500000.00"), BusinessType.BAKERY, CoverageLimit.ONE_MILLION), rebuilt);
+		assertEquals(rebuilt, BasePremium.of(money("500000"), money("7.3"), money("1")));
+	}
+
+	/** Sold when the bakery rate was $7.00 and the $2M factor was 1.1. */
+	@Test
+	void keepsTheOldPriceAfterARateChange() {
+		BasePremium old = BasePremium.of(money("500000.00"), money("7.00"), money("1.1"));
+
+		assertEquals(money("3850.00"), old.yearlyPrice());
+		assertEquals("$500,000.00 / 1,000 x $7.00 x 1.1 = $3,850.00", old.formula());
 	}
 
 	/** $1.36 of sales is 0.004964 a year. */
@@ -74,6 +84,12 @@ class BasePremiumTest {
 				() -> BasePremium.of(money("500000.00"), null, CoverageLimit.ONE_MILLION));
 		refused("The coverage limit is missing.",
 				() -> BasePremium.of(money("500000.00"), BusinessType.SHOP, null));
+		refused("The rate is missing.", () -> BasePremium.of(money("500000.00"), null, money("1.0")));
+		refused("The rate must be above zero.",
+				() -> BasePremium.of(money("500000.00"), money("-7.30"), money("1.0")));
+		refused("The limit factor is missing.", () -> BasePremium.of(money("500000.00"), money("7.30"), null));
+		refused("The limit factor must be above zero.",
+				() -> BasePremium.of(money("500000.00"), money("7.30"), money("0")));
 		refused("The result does not match the calculation.", () -> new BasePremium(money("500000.00"),
 				money("7.30"), money("1.0"), money("3650.0000000000"), money("3651.00")));
 	}

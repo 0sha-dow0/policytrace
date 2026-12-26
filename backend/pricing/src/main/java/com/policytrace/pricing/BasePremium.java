@@ -19,13 +19,18 @@ public record BasePremium(BigDecimal annualSales, BigDecimal ratePerThousand, Bi
 		}
 	}
 
+	/** For a new policy, at today's rates. */
 	public static BasePremium of(BigDecimal annualSales, BusinessType type, CoverageLimit limit) {
-		Money.aboveZero(annualSales, "The sales amount");
-		BigDecimal rate = Money.required(type, "The business type").ratePerThousand();
-		BigDecimal factor = Money.required(limit, "The coverage limit").factor();
+		return of(annualSales, Money.required(type, "The business type").ratePerThousand(),
+				Money.required(limit, "The coverage limit").factor());
+	}
 
-		BigDecimal product = annualSales.multiply(rate).multiply(factor);
-		return new BasePremium(annualSales, rate, factor, Money.withTenDecimals(product, THOUSAND),
+	/** For an existing policy, at the rate and factor saved on it. Later rate changes never affect it. */
+	public static BasePremium of(BigDecimal annualSales, BigDecimal ratePerThousand, BigDecimal limitFactor) {
+		BigDecimal product = Money.required(annualSales, "The sales amount")
+			.multiply(Money.required(ratePerThousand, "The rate"))
+			.multiply(Money.required(limitFactor, "The limit factor"));
+		return new BasePremium(annualSales, ratePerThousand, limitFactor, Money.withTenDecimals(product, THOUSAND),
 				Money.roundToCents(product, THOUSAND));
 	}
 
