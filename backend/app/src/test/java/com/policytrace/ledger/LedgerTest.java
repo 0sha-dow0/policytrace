@@ -14,10 +14,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -35,11 +35,10 @@ import com.policytrace.pricing.Charge;
 import com.policytrace.pricing.DateCorrection;
 import com.policytrace.pricing.Percentage;
 import com.policytrace.pricing.Proration;
+import com.policytrace.pricing.Term;
 
 @IntegrationTest
 class LedgerTest {
-
-	static final String NEEDS_PRICING = "needs the merged pricing module";
 
 	static final LocalDate JUN_8 = LocalDate.of(2026, 6, 8);
 
@@ -49,7 +48,9 @@ class LedgerTest {
 
 	static final LocalDate TODAY = LocalDate.of(2026, 7, 6);
 
-	/** The $1,825.00 add-on, with the amounts of SPEC 15. */
+	static final Term YEAR_2026 = Term.oneYearFrom(LocalDate.of(2026, 1, 1));
+
+	/** The $1,825.00 add-on, with the amounts of SPEC 15 written out. */
 	static final Calculation FROM_JUN_8 = proration(207, JUN_8, "1035.0000000000", "1035.00");
 
 	static final Calculation FROM_JUN_15 = proration(200, JUN_15, "1000.0000000000", "1000.00");
@@ -82,7 +83,7 @@ class LedgerTest {
 		Instant before = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
 		LedgerEntry entry = inTransaction(
-				() -> ledger.post(policy.id, version, event, ENDORSEMENT, plus(FROM_JUN_15), TODAY));
+				() -> ledger.post(policy.id, version, event, ENDORSEMENT, Charge.charge(FROM_JUN_15), TODAY));
 
 		assertThat(entry.policyId()).isEqualTo(policy.id);
 		assertThat(entry.coverageVersionId()).isEqualTo(version);
@@ -113,8 +114,8 @@ class LedgerTest {
 		Calculation unused = proration(92, LocalDate.of(2026, 10, 1), "460.0000000000", "460.00");
 
 		inTransaction(() -> {
-			ledger.post(policy.id, version, event, CANCELLATION_CREDIT, minus(unused), TODAY);
-			return ledger.post(policy.id, null, event, EARLY_CANCELLATION_FEE, plus(fee()), TODAY);
+			ledger.post(policy.id, version, event, CANCELLATION_CREDIT, Charge.credit(unused), TODAY);
+			return ledger.post(policy.id, null, event, EARLY_CANCELLATION_FEE, Charge.charge(fee()), TODAY);
 		});
 
 		assertThat(ledger.entries(policy.id))
@@ -131,7 +132,7 @@ class LedgerTest {
 		policy.payment("SUCCEEDED", "1000.00", first);
 		assertThat(ledger.openLines(policy.id)).isEmpty();
 
-		long secondVersion = correct(correction(FROM_JUN_15, FROM_JUN_8, "35.00"), JUN_8);
+		long secondVersion = correct(correction(FROM_JUN_15, JUN_8), JUN_8);
 
 		LedgerEntry second = ledger.latestCharge(addOn).orElseThrow();
 		assertThat(ledger.openLines(policy.id))
@@ -140,7 +141,7 @@ class LedgerTest {
 					tuple(REBILL, new BigDecimal("1035.00"), null, secondVersion));
 		assertThat(openTotal()).isEqualTo("35.00");
 
-		long thirdVersion = correct(correction(FROM_JUN_8, FROM_JUN_20, "-60.00"), JUN_20);
+		long thirdVersion = correct(correction(FROM_JUN_8, JUN_20), JUN_20);
 
 		assertThat(ledger.entries(policy.id))
 			.extracting(LedgerEntry::type, LedgerEntry::amount, LedgerEntry::reversesId, LedgerEntry::calculation)
@@ -156,9 +157,9 @@ class LedgerTest {
 	@Test
 	void aCorrectionOfAnOlderChargeSavesNothing() {
 		addedFromJun15();
-		correct(correction(FROM_JUN_15, FROM_JUN_8, "35.00"), JUN_8);
+		correct(correction(FROM_JUN_15, JUN_8), JUN_8);
 
-		assertThatThrownBy(() -> correct(correction(FROM_JUN_15, FROM_JUN_20, "-25.00"), JUN_20))
+		assertThatThrownBy(() -> correct(correction(FROM_JUN_15, JUN_20), JUN_20))
 			.isInstanceOf(LedgerConflictException.class)
 			.hasMessage("The latest charge is not the one this correction was calculated from.");
 
@@ -171,8 +172,10 @@ class LedgerTest {
 		addedFromJun15();
 		Calculation sameAmount = new Proration(new BigDecimal("3650.00"), 100, 365, LocalDate.of(2026, 9, 23),
 				LocalDate.of(2027, 1, 1), new BigDecimal("1000.0000000000"), new BigDecimal("1000.00"));
+		DateCorrection wrong = new DateCorrection(Charge.credit(sameAmount), Charge.charge(FROM_JUN_8),
+				new BigDecimal("35.00"));
 
-		assertThatThrownBy(() -> correct(correction(sameAmount, FROM_JUN_8, "35.00"), JUN_8))
+		assertThatThrownBy(() -> correct(wrong, JUN_8))
 			.isInstanceOf(LedgerConflictException.class);
 
 		assertThat(ledger.entries(policy.id)).hasSize(1);
@@ -186,15 +189,35 @@ class LedgerTest {
 		long event = policy.event("DATE_CORRECTED");
 
 		assertThatThrownBy(() -> inTransaction(() -> {
-			ledger.correctDate(policy.id, version, event, correction(FROM_JUN_15, FROM_JUN_8, "35.00"), TODAY);
+			ledger.correctDate(policy.id, version, event, correction(FROM_JUN_15, JUN_8), TODAY);
 			return null;
 		})).isInstanceOf(LedgerConflictException.class).hasMessage("This coverage has no charge to correct.");
 	}
 
 	@Test
+	void aCoverageIsChargedOnlyOnceUntilThatChargeIsReversed() {
+		LedgerEntry first = addedFromJun15();
+		long version = policy.version(addOn, JUN_8);
+		long event = policy.event("COVERAGE_ADDED");
+		for (EntryType type : List.of(PREMIUM, ENDORSEMENT)) {
+			assertThatThrownBy(() -> inTransaction(
+					() -> ledger.post(policy.id, version, event, type, Charge.charge(FROM_JUN_8), TODAY)))
+				.isInstanceOf(LedgerConflictException.class)
+				.hasMessage("This coverage was already charged.");
+		}
+		assertThat(ledger.entries(policy.id)).containsExactly(first);
+
+		reverse(policy, first);
+		LedgerEntry again = inTransaction(
+				() -> ledger.post(policy.id, version, event, ENDORSEMENT, Charge.charge(FROM_JUN_8), TODAY));
+
+		assertThat(ledger.latestCharge(addOn)).contains(again);
+	}
+
+	@Test
 	void aReversalCannotBeReversed() {
 		addedFromJun15();
-		correct(correction(FROM_JUN_15, FROM_JUN_8, "35.00"), JUN_8);
+		correct(correction(FROM_JUN_15, JUN_8), JUN_8);
 		LedgerEntry reversal = ledger.entries(policy.id).get(1);
 
 		assertThatThrownBy(() -> reverse(policy, reversal)).isInstanceOf(IllegalArgumentException.class)
@@ -204,7 +227,7 @@ class LedgerTest {
 	@Test
 	void anEntryReversedByACorrectionCannotBeReversedAgain() {
 		LedgerEntry first = addedFromJun15();
-		correct(correction(FROM_JUN_15, FROM_JUN_8, "35.00"), JUN_8);
+		correct(correction(FROM_JUN_15, JUN_8), JUN_8);
 
 		assertThatThrownBy(() -> reverse(policy, first)).isInstanceOf(LedgerConflictException.class)
 			.hasMessage("This entry was already reversed.");
@@ -220,11 +243,11 @@ class LedgerTest {
 		assertThatThrownBy(() -> reverse(other, entry)).isInstanceOf(IllegalArgumentException.class)
 			.hasMessageContaining("has no ledger entry");
 		assertThatThrownBy(() -> inTransaction(
-				() -> ledger.post(other.id, version, event, ENDORSEMENT, plus(FROM_JUN_15), TODAY)))
+				() -> ledger.post(other.id, version, event, ENDORSEMENT, Charge.charge(FROM_JUN_15), TODAY)))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessageContaining("has no coverage version");
 		assertThatThrownBy(() -> inTransaction(
-				() -> ledger.post(policy.id, version, event, ENDORSEMENT, plus(FROM_JUN_15), TODAY)))
+				() -> ledger.post(policy.id, version, event, ENDORSEMENT, Charge.charge(FROM_JUN_15), TODAY)))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessageContaining("has no event");
 		assertThat(ledger.entries(other.id)).isEmpty();
@@ -237,8 +260,8 @@ class LedgerTest {
 		long version = policy.version(addOn, JUN_15);
 		long event = policy.event("COVERAGE_ADDED");
 
-		assertThatThrownBy(
-				() -> inTransaction(() -> ledger.post(policy.id, version, event, type, plus(FROM_JUN_15), TODAY)))
+		assertThatThrownBy(() -> inTransaction(
+				() -> ledger.post(policy.id, version, event, type, Charge.charge(FROM_JUN_15), TODAY)))
 			.isInstanceOf(IllegalArgumentException.class);
 	}
 
@@ -247,10 +270,10 @@ class LedgerTest {
 		long version = policy.version(addOn, JUN_15);
 		long event = policy.event("COVERAGE_ADDED");
 
-		assertThatThrownBy(() -> ledger.post(policy.id, version, event, ENDORSEMENT, plus(FROM_JUN_15), TODAY))
+		assertThatThrownBy(() -> ledger.post(policy.id, version, event, ENDORSEMENT, Charge.charge(FROM_JUN_15), TODAY))
 			.isInstanceOf(IllegalTransactionStateException.class);
 		assertThatThrownBy(() -> ledger.correctDate(policy.id, version, event,
-				correction(FROM_JUN_15, FROM_JUN_8, "35.00"), TODAY))
+				correction(FROM_JUN_15, JUN_8), TODAY))
 			.isInstanceOf(IllegalTransactionStateException.class);
 		assertThatThrownBy(() -> ledger.reverse(policy.id, 1, event, TODAY))
 			.isInstanceOf(IllegalTransactionStateException.class);
@@ -288,7 +311,7 @@ class LedgerTest {
 		long version = policy.version(addOn, JUN_15);
 		long event = policy.event("CANCELLED");
 		LedgerEntry credit = inTransaction(
-				() -> ledger.post(policy.id, version, event, CANCELLATION_CREDIT, minus(FROM_JUN_15), TODAY));
+				() -> ledger.post(policy.id, version, event, CANCELLATION_CREDIT, Charge.credit(FROM_JUN_15), TODAY));
 		policy.refund(status, "1000.00", credit);
 
 		Ledger.Account account = ledger.account(policy.id);
@@ -321,7 +344,6 @@ class LedgerTest {
 	}
 
 	@Test
-	@Disabled(NEEDS_PRICING)
 	void anEntryIsReversedOnceWithTheExactOpposite() {
 		LedgerEntry first = addedFromJun15();
 
@@ -337,11 +359,10 @@ class LedgerTest {
 	}
 
 	@Test
-	@Disabled(NEEDS_PRICING)
 	void theReversalOfAFeeBelongsToTheWholePolicyToo() {
 		long event = policy.event("CANCELLED");
 		LedgerEntry fee = inTransaction(
-				() -> ledger.post(policy.id, null, event, EARLY_CANCELLATION_FEE, plus(fee()), TODAY));
+				() -> ledger.post(policy.id, null, event, EARLY_CANCELLATION_FEE, Charge.charge(fee()), TODAY));
 
 		LedgerEntry reversal = reverse(policy, fee);
 
@@ -351,15 +372,14 @@ class LedgerTest {
 
 	/** $1,000.00 paid and settled, $35.00 being paid, and a premium of $1,825.00 still open. */
 	@Test
-	@Disabled(NEEDS_PRICING)
 	void theSummaryAddsUp() {
 		policy.payment("SUCCEEDED", "1000.00", addedFromJun15());
-		correct(correction(FROM_JUN_15, FROM_JUN_8, "35.00"), JUN_8);
+		correct(correction(FROM_JUN_15, JUN_8), JUN_8);
 		policy.payment("PENDING", "35.00", ledger.openLines(policy.id).toArray(LedgerEntry[]::new));
 		long version = policy.version(policy.addOn(), LocalDate.of(2026, 1, 1));
 		long event = policy.event("ISSUED");
 		Calculation fullYear = proration(365, LocalDate.of(2026, 1, 1), "1825.0000000000", "1825.00");
-		inTransaction(() -> ledger.post(policy.id, version, event, PREMIUM, plus(fullYear), TODAY));
+		inTransaction(() -> ledger.post(policy.id, version, event, PREMIUM, Charge.charge(fullYear), TODAY));
 
 		AccountSummary summary = ledger.summary(policy.id);
 
@@ -372,7 +392,8 @@ class LedgerTest {
 	private LedgerEntry addedFromJun15() {
 		long version = policy.version(addOn, JUN_15);
 		long event = policy.event("COVERAGE_ADDED");
-		return inTransaction(() -> ledger.post(policy.id, version, event, ENDORSEMENT, plus(FROM_JUN_15), TODAY));
+		return inTransaction(
+				() -> ledger.post(policy.id, version, event, ENDORSEMENT, Charge.charge(FROM_JUN_15), TODAY));
 	}
 
 	/** Saves the new version, the event and both entries together, and returns the version. */
@@ -401,16 +422,9 @@ class LedgerTest {
 		return ledger.account(policy.id).lines().getFirst().state();
 	}
 
-	static DateCorrection correction(Calculation from, Calculation to, String difference) {
-		return new DateCorrection(minus(from), plus(to), new BigDecimal(difference));
-	}
-
-	static Charge plus(Calculation calculation) {
-		return new Charge(calculation.result(), calculation);
-	}
-
-	static Charge minus(Calculation calculation) {
-		return new Charge(calculation.result().negate(), calculation);
+	/** From the charge that the broker saw to the new date. */
+	static DateCorrection correction(Calculation seen, LocalDate newDate) {
+		return DateCorrection.of(Charge.charge(seen), new BigDecimal("1825.00"), YEAR_2026, newDate);
 	}
 
 	private static Calculation fee() {

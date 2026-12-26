@@ -145,14 +145,10 @@ class LedgerSchemaTest {
 	/** Each column accepts exactly the values of the contract. */
 	@ParameterizedTest
 	@CsvSource({ "policies, status, AWAITING_SIGNATURE AWAITING_PAYMENT ACTIVE CANCELLED EXPIRED WITHDRAWN",
-			"policies, cancelled_by, INSURER CUSTOMER",
+			"policies, business_type, SHOP BAKERY RESTAURANT",
 			"coverages, code, GENERAL_LIABILITY HIRED_AUTO LIQUOR_LIABILITY",
-			"coverages, status, AWAITING_SIGNATURE CONFIRMED WITHDRAWN",
-			"payments, status, PENDING SUCCEEDED FAILED CLOSED",
-			"refunds, status, WAITING_FOR_CARD PROCESSING SUCCEEDED FAILED CLOSED" })
+			"coverages, status, AWAITING_SIGNATURE CONFIRMED WITHDRAWN" })
 	void onlyTheKnownWordsAreAccepted(String table, String column, String allowed) {
-		policy.payment("PENDING", "1000.00");
-		policy.refund("PROCESSING", "1000.00");
 		String update = "update " + table + " set " + column + " = '%s' where "
 				+ (table.equals("policies") ? "id = " : "policy_id = ") + policy.id;
 
@@ -160,6 +156,46 @@ class LedgerSchemaTest {
 			assertThat(run(update.formatted(word))).as(word).isEqualTo(1);
 		}
 		assertRefused(table + "_" + column + "_check", () -> run(update.formatted("UNKNOWN")));
+	}
+
+	@Test
+	void theCancelDateAndWhoCancelledComeTogether() {
+		String update = "update policies set cancelled_on = %s, cancelled_by = %s where id = " + policy.id;
+
+		assertRefused("policies_cancelled", () -> run(update.formatted("'2026-10-01'", "null")));
+		assertRefused("policies_cancelled", () -> run(update.formatted("null", "'INSURER'")));
+		assertRefused("policies_cancelled_by_check", () -> run(update.formatted("'2026-10-01'", "'BROKER'")));
+		assertThat(run(update.formatted("'2026-10-01'", "'INSURER'"))).isEqualTo(1);
+		assertThat(run(update.formatted("'2026-10-01'", "'CUSTOMER'"))).isEqualTo(1);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "start_date", "start_date - 1" })
+	void aPolicyEndsAfterItStarts(String endDate) {
+		assertRefused("policies_dates",
+				() -> run("update policies set end_date = " + endDate + " where id = " + policy.id));
+	}
+
+	/** Also lists every status that the contract allows. */
+	@ParameterizedTest
+	@CsvSource({ "payments, PENDING, true", "payments, SUCCEEDED, false", "payments, FAILED, false",
+			"payments, CLOSED, false", "refunds, WAITING_FOR_CARD, true", "refunds, PROCESSING, true",
+			"refunds, SUCCEEDED, false", "refunds, FAILED, false", "refunds, CLOSED, false" })
+	void aPaymentOrRefundHasAnEndTimeOnceItIsOver(String table, String status, boolean underWay) {
+		String right = underWay ? "null" : "now()";
+		String wrong = underWay ? "now()" : "null";
+
+		assertThat(insertTransfer(table, "1.00", status, "now()", right)).isEqualTo(1);
+		assertRefused(table + "_completed", () -> insertTransfer(table, "1.00", status, "now()", wrong));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "payments", "refunds" })
+	void wrongPaymentsAndRefundsAreRefused(String table) {
+		assertRefused(table + "_status_check", () -> insertTransfer(table, "1.00", "UNKNOWN", "now()", "now()"));
+		assertRefused(table + "_amount_check", () -> insertTransfer(table, "0.00", "FAILED", "now()", "now()"));
+		assertRefused(table + "_amount_check", () -> insertTransfer(table, "-1.00", "FAILED", "now()", "now()"));
+		assertRefused("created_at", () -> insertTransfer(table, "1.00", "FAILED", "null", "now()"));
 	}
 
 	@Test
@@ -184,6 +220,11 @@ class LedgerSchemaTest {
 	private void assertRefused(String rule, Runnable statement) {
 		assertThatThrownBy(statement::run).isInstanceOf(DataIntegrityViolationException.class)
 			.hasMessageContaining(rule);
+	}
+
+	private int insertTransfer(String table, String amount, String status, String createdAt, String completedAt) {
+		return run("insert into %s (policy_id, amount, status, created_at, completed_at) values (%d, %s, '%s', %s, %s)"
+			.formatted(table, policy.id, amount, status, createdAt, completedAt));
 	}
 
 	private int run(String sql) {

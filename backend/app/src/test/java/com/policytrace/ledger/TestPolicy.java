@@ -2,6 +2,7 @@ package com.policytrace.ledger;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -29,10 +30,14 @@ public class TestPolicy {
 
 	/** The $1,825.00 add-on. */
 	public long addOn() {
+		return coverage("HIRED_AUTO", new BigDecimal("1825.00"));
+	}
+
+	public long coverage(String code, BigDecimal yearlyPrice) {
 		return insert("""
 				insert into coverages (policy_id, code, name, annual_price, status)
-				values (?, 'HIRED_AUTO', 'Hired and non-owned auto', 1825.00, 'CONFIRMED')
-				""", id);
+				values (?, ?, 'Test', ?, 'CONFIRMED')
+				""", id, code, yearlyPrice);
 	}
 
 	public long version(long coverageId, LocalDate effectiveDate) {
@@ -49,20 +54,30 @@ public class TestPolicy {
 				""", id, type);
 	}
 
-	public void payment(String status, String amount, LedgerEntry... entries) {
-		long payment = insert("insert into payments (policy_id, amount, status) values (?, ?, ?)", id,
-				new BigDecimal(amount), status);
-		for (LedgerEntry entry : entries) {
-			jdbc.sql("insert into payment_lines values (?, ?)").params(payment, entry.id()).update();
-		}
+	public long payment(String status, String amount, LedgerEntry... entries) {
+		return transfer("payments", "payment_lines", status, amount, entries);
 	}
 
-	public void refund(String status, String amount, LedgerEntry... entries) {
-		long refund = insert("insert into refunds (policy_id, amount, status) values (?, ?, ?)", id,
-				new BigDecimal(amount), status);
+	public long refund(String status, String amount, LedgerEntry... entries) {
+		return transfer("refunds", "refund_lines", status, amount, entries);
+	}
+
+	/** Gives a payment or refund that is under way its final status. */
+	public void finish(String table, long transferId, String status) {
+		jdbc.sql("update " + table + " set status = ?, completed_at = now() where id = ?")
+			.params(status, transferId)
+			.update();
+	}
+
+	private long transfer(String table, String lines, String status, String amount, LedgerEntry... entries) {
+		boolean underWay = List.of("PENDING", "WAITING_FOR_CARD", "PROCESSING").contains(status);
+		long transfer = insert("insert into " + table + " (policy_id, amount, status, created_at, completed_at)"
+				+ " values (?, ?, ?, now(), " + (underWay ? "null" : "now()") + ")", id, new BigDecimal(amount),
+				status);
 		for (LedgerEntry entry : entries) {
-			jdbc.sql("insert into refund_lines values (?, ?)").params(refund, entry.id()).update();
+			jdbc.sql("insert into " + lines + " values (?, ?)").params(transfer, entry.id()).update();
 		}
+		return transfer;
 	}
 
 	private long insert(String sql, Object... params) {

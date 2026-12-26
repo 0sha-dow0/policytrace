@@ -11,7 +11,7 @@ create table policies (
     end_date           date          not null,
     limit_amount       numeric(12,2) not null,
     base_annual_price  numeric(12,2) not null,
-    business_type      text          not null,
+    business_type      text          not null check (business_type in ('SHOP', 'BAKERY', 'RESTAURANT')),
     annual_sales       numeric(12,2) not null,
     rate_per_thousand  numeric(12,2) not null,
     -- Not money. Kept exactly as written, for example 1.0.
@@ -20,7 +20,9 @@ create table policies (
     cancelled_by       text          check (cancelled_by in ('INSURER', 'CUSTOMER')),
     renewed_from_id    bigint        references policies (id),
     -- Goes up with every change. A save that is based on an older version is refused.
-    version            bigint        not null default 0
+    version            bigint        not null default 0,
+    constraint policies_dates check (end_date > start_date),
+    constraint policies_cancelled check ((cancelled_on is null) = (cancelled_by is null))
 );
 
 create index policies_customer_id on policies (customer_id);
@@ -123,14 +125,18 @@ create trigger ledger_entries_append_only
 create table payments (
     id                        bigint generated always as identity primary key,
     policy_id                 bigint        not null references policies (id),
-    amount                    numeric(12,2) not null,
+    amount                    numeric(12,2) not null check (amount > 0),
     status                    text          not null check (status in ('PENDING', 'SUCCEEDED', 'FAILED', 'CLOSED')),
     stripe_session_id         text,
     stripe_payment_intent_id  text,
     card_brand                text,
     card_last4                text,
     card_fingerprint          text,
-    failure_reason            text
+    failure_reason            text,
+    created_at                timestamptz   not null,
+    -- Empty while the payment is under way.
+    completed_at              timestamptz,
+    constraint payments_completed check ((status = 'PENDING') = (completed_at is null))
 );
 
 create index payments_policy_id on payments (policy_id);
@@ -144,13 +150,18 @@ create table payment_lines (
 
 create index payment_lines_ledger_entry_id on payment_lines (ledger_entry_id);
 
--- Money given back. CLOSED is a request that was replaced, because a new entry arrived before a card was chosen.
+-- Money given back. The amount is above zero, like a payment. CLOSED is a request that was replaced, because a
+-- new entry arrived before a card was chosen.
 create table refunds (
-    id         bigint generated always as identity primary key,
-    policy_id  bigint        not null references policies (id),
-    amount     numeric(12,2) not null,
-    status     text          not null check (status in ('WAITING_FOR_CARD', 'PROCESSING', 'SUCCEEDED', 'FAILED',
-                                                        'CLOSED'))
+    id            bigint generated always as identity primary key,
+    policy_id     bigint        not null references policies (id),
+    amount        numeric(12,2) not null check (amount > 0),
+    status        text          not null check (status in ('WAITING_FOR_CARD', 'PROCESSING', 'SUCCEEDED', 'FAILED',
+                                                           'CLOSED')),
+    created_at    timestamptz   not null,
+    -- Empty while the refund is under way.
+    completed_at  timestamptz,
+    constraint refunds_completed check ((status in ('WAITING_FOR_CARD', 'PROCESSING')) = (completed_at is null))
 );
 
 create index refunds_policy_id on refunds (policy_id);
