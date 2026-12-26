@@ -8,12 +8,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import com.stripe.Stripe;
 import com.stripe.StripeClient;
+import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
+import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.EventListParams;
+import com.stripe.param.checkout.SessionCreateParams;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -70,6 +82,53 @@ class StripeSandboxCheck {
 		assertThat(gateway.close(page.sessionId()).status()).as("closing twice").isEqualTo(PageState.Status.CLOSED);
 	}
 
+	@Test
+	void clicksAtTheSameMomentGetOnePage() throws Exception {
+		List<Page> pages = atTheSameMoment(3, () -> gateway.open(request("3650.00")));
+
+		assertThat(pages).containsOnly(pages.getFirst());
+		assertThat(gateway.close(pages.getFirst().sessionId()).status()).isEqualTo(PageState.Status.CLOSED);
+	}
+
+	/** Without our waiting. Shows the refusal that the gateway waits for. */
+	@Test
+	void stripeRefusesAKeyThatIsInUse() throws Exception {
+		StripeClient stripe = StripeClient.builder().setApiKey(key).setMaxNetworkRetries(0).build();
+		SessionCreateParams page = SessionCreateParams.builder()
+			.setMode(SessionCreateParams.Mode.PAYMENT)
+			.addAllowedPaymentMethodType(SessionCreateParams.AllowedPaymentMethodType.CARD)
+			.setSuccessUrl(APP_URL)
+			.addLineItem(SessionCreateParams.LineItem.builder()
+				.setQuantity(1L)
+				.setPriceData(SessionCreateParams.LineItem.PriceData.builder()
+					.setCurrency("usd")
+					.setUnitAmount(5000L)
+					.setProductData(SessionCreateParams.LineItem.PriceData.ProductData.builder()
+						.setName("Same key (test)")
+						.build())
+					.build())
+				.build())
+			.build();
+		RequestOptions sameKey = RequestOptions.builder().setIdempotencyKey("same key " + paymentId).build();
+
+		List<String> answers = atTheSameMoment(3, () -> {
+			try {
+				return stripe.v1().checkout().sessions().create(page, sameKey).getId();
+			}
+			catch (StripeException e) {
+				return e.getClass().getSimpleName() + " " + e.getStatusCode() + " " + e.getCode();
+			}
+		});
+		System.out.println(answers);
+		for (String id : Set.copyOf(answers)) {
+			if (id.startsWith("cs_")) {
+				stripe.v1().checkout().sessions().expire(id);
+			}
+		}
+		assertThat(answers).anyMatch(answer -> answer.startsWith("cs_"))
+			.anyMatch(answer -> answer.endsWith(" 409 idempotency_key_in_use"));
+	}
+
 	/** Stripe's own limit. If this ever fails, Stripe changed it. */
 	@Test
 	void stripeTakesNothingBelowFiftyCents() {
@@ -104,6 +163,21 @@ class StripeSandboxCheck {
 
 		gateway.sendBack(state.receipt().paymentIntentId());
 		gateway.sendBack(state.receipt().paymentIntentId());
+	}
+
+	private static <T> List<T> atTheSameMoment(int people, Callable<T> action) throws Exception {
+		CyclicBarrier start = new CyclicBarrier(people);
+		Callable<T> together = () -> {
+			start.await();
+			return action.call();
+		};
+		List<T> answers = new ArrayList<>();
+		try (ExecutorService threads = Executors.newFixedThreadPool(people)) {
+			for (Future<T> answer : threads.invokeAll(Collections.nCopies(people, together))) {
+				answers.add(answer.get());
+			}
+		}
+		return answers;
 	}
 
 	/** The latest real message of this kind about our payment, read the way the app reads it. */
