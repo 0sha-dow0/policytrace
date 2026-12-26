@@ -27,6 +27,8 @@ import java.util.function.Consumer;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -238,9 +240,13 @@ class PaymentConcurrencyTest {
 		assertChargedOnce(story);
 	}
 
-	@Test
-	void twoSignClicksUseOneEnvelope() throws Exception {
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void twoSignClicksUseOneEnvelope(boolean anOldOneWasCancelled) throws Exception {
 		Story story = new Story(port).issued();
+		if (anOldOneWasCancelled) {
+			docusign.set(story.envelope(), State.Status.CANCELLED);
+		}
 		TestBrowser secondTab = new TestBrowser(story.customer);
 		String path = "/api/documents/" + story.documentId + "/sign";
 		CyclicBarrier both = new CyclicBarrier(2);

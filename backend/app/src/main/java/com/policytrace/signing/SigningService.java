@@ -41,6 +41,10 @@ import com.policytrace.web.RequestKey;
 @Service
 public class SigningService {
 
+	/** @param url where to sign, or null when there is nothing left to sign */
+	record Link(SignatureStatus status, String url) {
+	}
+
 	record Result(SignatureStatus status, long policyId, PolicyStatus policyStatus) {
 	}
 
@@ -93,28 +97,31 @@ public class SigningService {
 		this.appUrl = props.url();
 	}
 
-	/** Gives the customer a link to sign at DocuSign. */
-	String start(AppUser user, long documentId) {
+	/** Gives the customer a link to sign at DocuSign, unless they have already signed. */
+	Link start(AppUser user, long documentId) {
 		Request request = read(user, documentId);
-		if (request.status() == SignatureStatus.SIGNED || request.status() == SignatureStatus.CLOSED) {
-			throw ApiException.notPossibleNow(whyNot(request.status()));
-		}
-		String envelope = request.status() == SignatureStatus.PENDING ? request.envelopeId() : null;
-		if (envelope != null) {
-			// Maybe the customer finished at DocuSign last time but never came back to us.
-			State state = gateway.check(envelope);
-			save(request.policyId(), documentId, envelope, state);
-			if (state.status() == State.Status.SIGNED) {
-				throw ApiException.notPossibleNow(whyNot(SignatureStatus.SIGNED));
+		SignatureStatus status = request.status();
+		if (status == SignatureStatus.PENDING && request.envelopeId() != null) {
+			// Maybe the customer signed last time and closed the tab before coming back to us.
+			State state = gateway.check(request.envelopeId());
+			if (state.status() == State.Status.WAITING) {
+				return link(request, documentId, request.envelopeId());
 			}
-			if (state.status() != State.Status.WAITING) {
-				envelope = null;
-			}
+			save(request.policyId(), documentId, request.envelopeId(), state);
+			status = read(user, documentId).status();
 		}
-		if (envelope == null) {
-			envelope = send(request, documentId);
+		if (status == SignatureStatus.SIGNED) {
+			return new Link(status, null);
 		}
-		return gateway.signingUrl(envelope, request.signer(), appUrl + "/documents/" + documentId + "/signed");
+		if (status == SignatureStatus.CLOSED) {
+			throw ApiException.notPossibleNow(whyNot(status));
+		}
+		return link(request, documentId, send(request, documentId));
+	}
+
+	private Link link(Request request, long documentId, String envelope) {
+		return new Link(SignatureStatus.PENDING,
+				gateway.signingUrl(envelope, request.signer(), appUrl + "/documents/" + documentId + "/signed"));
 	}
 
 	/** Sends a new envelope. When two clicks do this at the same moment, both use the one that was saved first. */

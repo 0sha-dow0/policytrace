@@ -58,6 +58,7 @@ class WithdrawTest {
 		assertThat(page.get("version").longValue()).isEqualTo(1);
 		assertThat(page.get("coverages")).extracting(coverage -> coverage.get("status").stringValue())
 			.containsExactly("WITHDRAWN", "WITHDRAWN");
+		assertThat(page.get("annualTotal").stringValue()).isEqualTo("0.00");
 		assertThat(signatureStatus(page)).isEqualTo("CLOSED");
 		assertThat(page.get("openLines")).isEmpty();
 		assertThat(docusign.envelope(envelope).state().status()).isEqualTo(State.Status.CANCELLED);

@@ -1,12 +1,12 @@
 package com.policytrace.fake;
 
-import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import com.policytrace.AppProperties;
+import com.policytrace.BusinessClock;
 import com.policytrace.integrationlog.IntegrationLog;
 import com.policytrace.signing.SigningGateway;
 
@@ -17,7 +17,7 @@ public class FakeDocusign implements SigningGateway {
 
 		Envelope with(State.Status status) {
 			return new Envelope(title, html, signer,
-					new State(status, status == State.Status.SIGNED ? Instant.now() : null), returnUrl);
+					new State(status, status == State.Status.SIGNED ? new BusinessClock().now() : null), returnUrl);
 		}
 
 		Envelope returningTo(String url) {
@@ -59,7 +59,8 @@ public class FakeDocusign implements SigningGateway {
 	@Override
 	public State check(String envelopeId) {
 		exchange.start("check");
-		State state = envelope(envelopeId).state();
+		Envelope envelope = envelopes.get(envelopeId);
+		State state = envelope == null ? new State(State.Status.CANCELLED, null) : envelope.state();
 		exchange.answer("check", envelopeId, "The envelope is " + state.status());
 		return state;
 	}

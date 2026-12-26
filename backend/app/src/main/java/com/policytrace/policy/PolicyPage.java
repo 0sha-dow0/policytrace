@@ -11,11 +11,15 @@ import com.policytrace.signing.DocumentType;
 import com.policytrace.signing.SignatureStatus;
 import com.policytrace.signing.SigningMethod;
 
-/** Everything on the page of one policy. The names are the contract with the frontend. */
+/**
+ * Everything on the page of one policy. The names are the contract with the frontend.
+ *
+ * @param annualTotal the yearly prices of all coverages that are not withdrawn
+ */
 public record PolicyPage(long id, String number, long version, PolicyStatus status, CustomerPart customer,
 		LocalDate startDate, LocalDate endDate, int termDays, BigDecimal limitAmount, String basePriceFormula,
-		List<CoveragePart> coverages, AccountPart account, List<LinePart> openLines, List<DocumentPart> documents,
-		List<PaymentPart> payments) {
+		BigDecimal annualTotal, List<CoveragePart> coverages, AccountPart account, List<LinePart> openLines,
+		List<DocumentPart> documents, List<PaymentPart> payments) {
 
 	public record CustomerPart(long id, String businessName, String contactEmail) {
 	}

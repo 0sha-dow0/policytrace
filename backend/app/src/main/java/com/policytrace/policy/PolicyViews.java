@@ -2,6 +2,7 @@ package com.policytrace.policy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,6 +21,7 @@ import com.policytrace.payment.Payment;
 import com.policytrace.payment.PaymentRepository;
 import com.policytrace.policy.CoverageRepository.WithVersion;
 import com.policytrace.pricing.AccountSummary;
+import com.policytrace.pricing.Total;
 import com.policytrace.signing.Document;
 import com.policytrace.signing.DocumentRepository;
 import com.policytrace.signing.DocumentType;
@@ -100,7 +102,7 @@ public class PolicyViews {
 		return new PolicyPage(id, policy.getNumber(), policy.getVersion(), policy.statusOn(clock.today()),
 				new PolicyPage.CustomerPart(customer.getId(), customer.getBusinessName(), customer.getContactEmail()),
 				policy.getStartDate(), policy.getEndDate(), policy.term().days(), policy.getLimitAmount(),
-				policy.basePremium().formula(), current.values().stream().map(PolicyViews::coverage).toList(),
+				policy.basePremium().formula(), annualTotal(current.values()), current.values().stream().map(PolicyViews::coverage).toList(),
 				new PolicyPage.AccountPart(account.amountDue(), account.credit(), account.inProgress()),
 				ledger.openLines(id).stream().map(line -> line(line, coverageNames)).toList(),
 				documents.ofPolicy(id).stream().map(PolicyViews::document).toList(),
@@ -114,6 +116,14 @@ public class PolicyViews {
 			.map(each -> new DocumentWithContent(each.document().getId(), each.document().getType(),
 					each.document().getTitle(), signature(each.signature()), each.document().getContent()))
 			.toList();
+	}
+
+	private static BigDecimal annualTotal(Collection<WithVersion> current) {
+		return Total.of(current.stream()
+			.map(WithVersion::coverage)
+			.filter(coverage -> coverage.getStatus() != CoverageStatus.WITHDRAWN)
+			.map(Coverage::getAnnualPrice)
+			.toList());
 	}
 
 	private static PolicyPage.CoveragePart coverage(WithVersion each) {

@@ -6,14 +6,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.policytrace.customer.Customer;
-import com.policytrace.pricing.AccountSummary;
-import com.policytrace.pricing.AccountSummary.LineState;
 import com.policytrace.pricing.AddOn;
 import com.policytrace.pricing.BasePremium;
 import com.policytrace.pricing.Charge;
 import com.policytrace.pricing.CoverageLimit;
 import com.policytrace.pricing.Proration;
 import com.policytrace.pricing.Term;
+import com.policytrace.pricing.Total;
 
 /** The price of a new policy, with everything behind it. All money comes from the pricing module. */
 record Quote(Customer customer, Term term, CoverageLimit limit, BasePremium base, List<PricedCoverage> coverages) {
@@ -42,12 +41,7 @@ record Quote(Customer customer, Term term, CoverageLimit limit, BasePremium base
 	}
 
 	BigDecimal total() {
-		return AccountSummary.of(
-				coverages.stream()
-					.map(coverage -> new AccountSummary.Line(coverage.charge().amount(), LineState.OPEN))
-					.toList(),
-				BigDecimal.ZERO, BigDecimal.ZERO)
-			.amountDue();
+		return Total.of(coverages.stream().map(coverage -> coverage.charge().amount()).toList());
 	}
 
 }

@@ -74,10 +74,11 @@ class PolicyApiTest {
 		JsonNode page = story.page();
 
 		assertThat(page.propertyNames()).containsExactly("id", "number", "version", "status", "customer",
-				"startDate", "endDate", "termDays", "limitAmount", "basePriceFormula", "coverages", "account",
+				"startDate", "endDate", "termDays", "limitAmount", "basePriceFormula", "annualTotal", "coverages", "account",
 				"openLines", "documents", "payments");
 		assertThat(page.get("number").stringValue()).matches("GL-1\\d{5}");
 		assertThat(page.get("status").stringValue()).isEqualTo("AWAITING_SIGNATURE");
+		assertThat(page.get("annualTotal").stringValue()).isEqualTo("10325.00");
 		assertThat(page.get("customer").toString()).isEqualTo("{\"id\":" + story.customerId
 				+ ",\"businessName\":\"Maple Street Diner\",\"contactEmail\":\"" + story.email + "\"}");
 		assertThat(page.get("coverages")).extracting(coverage -> coverage.get("code").stringValue())

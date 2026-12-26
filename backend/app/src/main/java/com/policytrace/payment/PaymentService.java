@@ -31,8 +31,7 @@ import com.policytrace.policy.Policies;
 import com.policytrace.policy.Policy;
 import com.policytrace.policy.PolicyEvents;
 import com.policytrace.policy.PolicyStatus;
-import com.policytrace.pricing.AccountSummary;
-import com.policytrace.pricing.AccountSummary.LineState;
+import com.policytrace.pricing.Total;
 import com.policytrace.web.ApiException;
 import com.policytrace.web.IdempotencyKeys;
 import com.policytrace.web.RequestKey;
@@ -202,11 +201,8 @@ public class PaymentService {
 
 	private Payment reserveOpenLines(Policy policy) {
 		List<LedgerEntry> lines = ledger.openLines(policy.getId());
-		BigDecimal amount = AccountSummary.of(
-				lines.stream().map(line -> new AccountSummary.Line(line.amount(), LineState.OPEN)).toList(),
-				BigDecimal.ZERO, BigDecimal.ZERO)
-			.amountDue();
-		if (amount.signum() == 0) {
+		BigDecimal amount = Total.of(lines.stream().map(LedgerEntry::amount).toList());
+		if (amount.signum() <= 0) {
 			throw ApiException.notPossibleNow(policy.getStatus() == PolicyStatus.AWAITING_SIGNATURE
 					? "Please sign the policy first. There is nothing to pay yet." : "There is nothing to pay.");
 		}

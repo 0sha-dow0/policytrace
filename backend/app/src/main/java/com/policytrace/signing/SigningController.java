@@ -19,9 +19,6 @@ import com.policytrace.web.RequestKey;
 @RequestMapping("/api/documents/{id}")
 class SigningController {
 
-	record Link(String url) {
-	}
-
 	private final SigningService signing;
 
 	SigningController(SigningService signing) {
@@ -29,8 +26,8 @@ class SigningController {
 	}
 
 	@PostMapping("/sign")
-	Link sign(@AuthenticationPrincipal AppUser user, @PathVariable long id) {
-		return new Link(signing.start(user, id));
+	SigningService.Link sign(@AuthenticationPrincipal AppUser user, @PathVariable long id) {
+		return signing.start(user, id);
 	}
 
 	@PostMapping("/refresh-signature")

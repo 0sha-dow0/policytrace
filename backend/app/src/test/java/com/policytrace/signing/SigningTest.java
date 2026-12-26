@@ -6,6 +6,7 @@ import static com.policytrace.Story.key;
 import static com.policytrace.Story.ok;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -66,8 +67,8 @@ class SigningTest {
 		assertThat(page.get("account").toString())
 			.isEqualTo("{\"amountDue\":\"9125.00\",\"credit\":\"0.00\",\"inProgress\":\"0.00\"}");
 		assertThat(signature(page).get("method").stringValue()).isEqualTo("DOCUSIGN");
-		assertThat(signature(page).get("signedAt").stringValue())
-			.startsWith(docusign.envelope(envelope).state().signedAt().toString().substring(0, 22));
+		assertThat(Instant.parse(signature(page).get("signedAt").stringValue()))
+			.isEqualTo(docusign.envelope(envelope).state().signedAt());
 	}
 
 	/** Also when the broker presses refresh, the customer is the one who signed. */
@@ -114,15 +115,45 @@ class SigningTest {
 		assertThat(story.envelope()).isEqualTo(story.envelope());
 	}
 
-	/** The customer signed, but closed the browser before coming back. */
+	/** The customer signed, but closed the tab before coming back. */
 	@Test
-	void pressingSignAfterSigningFindsOutThatItIsSigned() {
-		Story story = new Story(port).issued();
+	void pressingSignAfterSigningSavesTheSignatureAndGoesOn() {
+		Story story = new Story(port).issued("HIRED_AUTO");
 		docusign.set(story.envelope(), State.Status.SIGNED);
+		String path = "/api/documents/" + story.documentId + "/sign";
 
-		assertThat(error(story.customer.post("/api/documents/" + story.documentId + "/sign", null), 409,
-				"NOT_POSSIBLE_NOW"))
-			.isEqualTo("This document is already signed.");
+		assertThat(ok(story.customer.post(path, null)).toString()).isEqualTo("{\"status\":\"SIGNED\",\"url\":null}");
+
+		JsonNode page = story.page();
+		assertThat(page.get("status").stringValue()).isEqualTo("AWAITING_PAYMENT");
+		assertThat(page.get("openLines")).hasSize(2);
+		assertThat(ok(story.customer.post(path, null)).get("status").stringValue()).as("and again")
+			.isEqualTo("SIGNED");
+		assertThat(story.page()).isEqualTo(page);
+	}
+
+	@Test
+	void signAnswersWithTheStatusAndTheAddress() {
+		Story story = new Story(port).issued();
+
+		JsonNode link = ok(story.customer.post("/api/documents/" + story.documentId + "/sign", null));
+
+		assertThat(link.propertyNames()).containsExactly("status", "url");
+		assertThat(link.get("status").stringValue()).isEqualTo("PENDING");
+		assertThat(link.get("url").stringValue()).startsWith("http://localhost:5173/api/fake/docusign/envelope-");
+	}
+
+	/** For example after DocuSign cleaned up its sandbox. */
+	@Test
+	void anEnvelopeThatDocusignDoesNotKnowIsReplaced() {
+		Story story = new Story(port).issued();
+		story.envelope();
+		jdbc.sql("update signatures set envelope_id = 'lost-' || id where document_id = ?")
+			.param(story.documentId)
+			.update();
+
+		story.signed(docusign);
+
 		assertThat(story.status()).isEqualTo("AWAITING_PAYMENT");
 	}
 
