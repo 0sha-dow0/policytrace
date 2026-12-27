@@ -83,8 +83,11 @@ export function newCustomer(name: string): Person {
   return { ...policyholder, heading: name, email: `owner-${unique}@maplestreet.example` }
 }
 
+type Terms = { addOns?: string[]; businessType?: string; annualSales?: string; startDate?: string }
+
 /** The broker creates the customer and a policy in one go. Ends on the policy page and returns the number. */
-export async function issuePolicy(page: Page, customer: Person, addOns: string[] = []): Promise<string> {
+export async function issuePolicy(page: Page, customer: Person, terms: Terms = {}): Promise<string> {
+  const { addOns = [], businessType = 'Restaurant', annualSales = '500000', startDate } = terms
   await page.getByRole('link', { name: 'New policy' }).click()
   await expect(page.getByRole('heading', { name: 'New policy' })).toBeVisible()
 
@@ -96,12 +99,15 @@ export async function issuePolicy(page: Page, customer: Person, addOns: string[]
     await createNew.click()
   }
   await businessName.fill(customer.heading)
-  await page.getByLabel('Restaurant').check()
-  await page.getByLabel('Yearly sales').fill('500000')
+  await page.getByLabel(businessType).check()
+  await page.getByLabel('Yearly sales').fill(annualSales)
   await page.getByLabel('Contact email').fill(customer.email)
   await page.getByRole('button', { name: 'Create customer' }).click()
   await expect(page.getByRole('combobox', { name: 'Customer' })).toHaveValue(customer.heading)
 
+  if (startDate) {
+    await page.getByLabel('Start date').fill(startDate)
+  }
   for (const addOn of addOns) {
     await page.getByRole('checkbox', { name: addOn }).check()
   }

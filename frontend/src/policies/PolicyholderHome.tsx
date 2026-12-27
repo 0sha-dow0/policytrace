@@ -47,11 +47,12 @@ export function PolicyholderHome() {
   )
 }
 
-/** Something to sign or pay first, then a policy in force, then the newest one. */
+/** Something to sign or pay first, then money that goes back, then a policy in force, then the newest one. */
 function mostUrgent(policies: PolicySummary[]): PolicySummary | undefined {
   return (
     policies.find((policy) => policy.status === 'AWAITING_SIGNATURE' || policy.status === 'AWAITING_PAYMENT') ??
     policies.find((policy) => !isZero(policy.amountDue)) ??
+    policies.find((policy) => !isZero(policy.credit)) ??
     policies.find((policy) => policy.status === 'ACTIVE') ??
     policies[0]
   )

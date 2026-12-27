@@ -4,8 +4,10 @@ import type { PolicyDocument, Signature } from '../documents/documents'
 import type { Payment, PaymentCheck } from '../payments/payments'
 import type { Policy, PolicySummary } from '../policies/policies'
 import type { Quote } from '../policies/quotes'
+import type { Refund } from '../refunds/refunds'
+import type { EntryLine, Statement } from '../statement/statement'
 
-/** Answers as docs/contracts/m3.md describes them. All made up. */
+/** Answers as docs/contracts/m3.md and m4-5.md describe them. All made up. */
 
 export const diner: Customer = {
   id: 2,
@@ -38,6 +40,7 @@ export function aDocument(changes: Partial<Signature> = {}): PolicyDocument {
     id: 11,
     type: 'POLICY',
     title: 'General liability policy GL-100001',
+    coverageName: null,
     signature: { status: 'PENDING', method: 'DOCUSIGN', signedAt: null, ...changes },
   }
 }
@@ -84,6 +87,7 @@ export const unsignedPolicy: Policy = {
   termDays: 365,
   limitAmount: '1000000.00',
   basePriceFormula: '$500,000.00 / 1,000 x $14.60 x 1.0 = $7,300.00',
+  pricedWith: { annualSales: '500000.00', businessType: 'RESTAURANT', limit: 'ONE_MILLION' },
   annualTotal: '9125.00',
   coverages: [
     {
@@ -93,6 +97,8 @@ export const unsignedPolicy: Policy = {
       annualPrice: '7300.00',
       status: 'AWAITING_SIGNATURE',
       effectiveDate: '2026-12-26',
+      canCorrectDate: false,
+      documentId: null,
     },
     {
       id: 32,
@@ -101,20 +107,29 @@ export const unsignedPolicy: Policy = {
       annualPrice: '1825.00',
       status: 'AWAITING_SIGNATURE',
       effectiveDate: '2026-12-26',
+      canCorrectDate: false,
+      documentId: null,
     },
   ],
-  account: { amountDue: '0.00', credit: '0.00', inProgress: '0.00' },
+  account: { amountDue: '0.00', credit: '0.00', inProgress: '0.00', tooSmallToPay: false },
   openLines: [],
   documents: [aDocument()],
   payments: [],
+  refunds: [],
+  cancellation: null,
+  corrections: [],
 }
 
 export const unpaidPolicy: Policy = {
   ...unsignedPolicy,
   version: 2,
   status: 'AWAITING_PAYMENT',
-  coverages: unsignedPolicy.coverages.map((coverage) => ({ ...coverage, status: 'CONFIRMED' })),
-  account: { amountDue: '9125.00', credit: '0.00', inProgress: '0.00' },
+  coverages: unsignedPolicy.coverages.map((coverage) => ({
+    ...coverage,
+    status: 'CONFIRMED',
+    canCorrectDate: coverage.code !== 'GENERAL_LIABILITY',
+  })),
+  account: { amountDue: '9125.00', credit: '0.00', inProgress: '0.00', tooSmallToPay: false },
   openLines: [
     {
       id: 41,
@@ -139,7 +154,7 @@ export const unpaidPolicy: Policy = {
 /** The customer opened Stripe's page and has not finished there. */
 export const payingPolicy: Policy = {
   ...unpaidPolicy,
-  account: { amountDue: '0.00', credit: '0.00', inProgress: '9125.00' },
+  account: { amountDue: '0.00', credit: '0.00', inProgress: '9125.00', tooSmallToPay: false },
   openLines: [],
   payments: [aPayment()],
 }
@@ -148,7 +163,7 @@ export const activePolicy: Policy = {
   ...unpaidPolicy,
   version: 3,
   status: 'ACTIVE',
-  account: { amountDue: '0.00', credit: '0.00', inProgress: '0.00' },
+  account: { amountDue: '0.00', credit: '0.00', inProgress: '0.00', tooSmallToPay: false },
   openLines: [],
   payments: [
     aPayment({ status: 'SUCCEEDED', completedAt: '2026-12-26T18:03:00Z', cardBrand: 'visa', cardLast4: '4242' }),
@@ -178,6 +193,176 @@ export const withdrawnAfterSigning: Policy = {
       amount: `-${line.amount}`,
     })),
   ],
+}
+
+const HIRED_AUTO = 'Hired and non-owned auto'
+
+/** The same lines as in `openLines`, as the statement shows them. The balances are given, never added up. */
+export function statementOf(policy: Policy, balances: string[]): Statement {
+  return {
+    lines: policy.openLines.map((line, index) => ({
+      kind: 'ENTRY',
+      id: line.id,
+      date: line.recordedOn,
+      type: line.type as EntryLine['type'],
+      title: line.coverageName,
+      effectiveDate: policy.startDate,
+      amount: line.amount,
+      formula: line.formula,
+      reversesId: line.type === 'REVERSAL' ? line.id - 10 : null,
+      settledBy: null,
+      reason: null,
+      balance: balances[index]!,
+    })),
+    balance: balances.at(-1)!,
+  }
+}
+
+export const correctionSentence =
+  `Your ${HIRED_AUTO} coverage started Jun 8, 2026, not Jun 15, 2026. That is 7 more days: $35.00 more.`
+
+/** The debrief: added coverage from Jun 15, 2026, paid, then corrected to one week earlier. */
+export const correctedPolicy: Policy = {
+  ...activePolicy,
+  version: 6,
+  startDate: '2026-01-01',
+  endDate: '2027-01-01',
+  annualTotal: '5475.00',
+  basePriceFormula: '$1,000,000.00 / 1,000 x $3.65 x 1.0 = $3,650.00',
+  pricedWith: { annualSales: '1000000.00', businessType: 'SHOP', limit: 'ONE_MILLION' },
+  coverages: activePolicy.coverages.map((coverage) =>
+    coverage.code === 'HIRED_AUTO'
+      ? { ...coverage, effectiveDate: '2026-06-08' }
+      : { ...coverage, annualPrice: '3650.00', effectiveDate: '2026-01-01' },
+  ),
+  account: { amountDue: '35.00', credit: '0.00', inProgress: '0.00', tooSmallToPay: false },
+  openLines: [
+    {
+      id: 3,
+      type: 'REVERSAL',
+      coverageName: HIRED_AUTO,
+      amount: '-1000.00',
+      formula: '$1,825.00 x 200 / 365 days = $1,000.00',
+      recordedOn: '2026-07-06',
+    },
+    {
+      id: 4,
+      type: 'REBILL',
+      coverageName: HIRED_AUTO,
+      amount: '1035.00',
+      formula: '$1,825.00 x 207 / 365 days = $1,035.00',
+      recordedOn: '2026-07-06',
+    },
+  ],
+  corrections: [{ recordedOn: '2026-07-06', sentence: correctionSentence }],
+}
+
+const payment = { kind: 'PAYMENT', type: null, effectiveDate: null, formula: null, reversesId: null } as const
+
+export const correctedStatement: Statement = {
+  lines: [
+    {
+      kind: 'ENTRY',
+      id: 1,
+      date: '2026-01-01',
+      type: 'PREMIUM',
+      title: 'General liability',
+      effectiveDate: '2026-01-01',
+      amount: '3650.00',
+      formula: '$3,650.00 x 365 / 365 days = $3,650.00',
+      reversesId: null,
+      settledBy: { kind: 'PAYMENT', id: 1 },
+      reason: null,
+      balance: '3650.00',
+    },
+    {
+      ...payment,
+      id: 1,
+      date: '2026-01-01',
+      title: 'Payment, Visa ending in 4242',
+      amount: '-3650.00',
+      settledBy: null,
+      reason: null,
+      balance: '0.00',
+    },
+    {
+      kind: 'ENTRY',
+      id: 2,
+      date: '2026-06-15',
+      type: 'ENDORSEMENT',
+      title: HIRED_AUTO,
+      effectiveDate: '2026-06-15',
+      amount: '1000.00',
+      formula: '$1,825.00 x 200 / 365 days = $1,000.00',
+      reversesId: null,
+      settledBy: { kind: 'PAYMENT', id: 2 },
+      reason: null,
+      balance: '1000.00',
+    },
+    {
+      ...payment,
+      id: 2,
+      date: '2026-06-15',
+      title: 'Payment, Mastercard ending in 4444',
+      amount: '-1000.00',
+      settledBy: null,
+      reason: null,
+      balance: '0.00',
+    },
+    {
+      kind: 'ENTRY',
+      id: 3,
+      date: '2026-07-06',
+      type: 'REVERSAL',
+      title: HIRED_AUTO,
+      effectiveDate: '2026-06-15',
+      amount: '-1000.00',
+      formula: '$1,825.00 x 200 / 365 days = $1,000.00',
+      reversesId: 2,
+      settledBy: null,
+      reason: null,
+      balance: '-1000.00',
+    },
+    {
+      kind: 'ENTRY',
+      id: 4,
+      date: '2026-07-06',
+      type: 'REBILL',
+      title: HIRED_AUTO,
+      effectiveDate: '2026-06-08',
+      amount: '1035.00',
+      formula: '$1,825.00 x 207 / 365 days = $1,035.00',
+      reversesId: null,
+      settledBy: null,
+      reason: 'The car was rented a week earlier.',
+      balance: '35.00',
+    },
+  ],
+  balance: '35.00',
+}
+
+export function aRefund(changes: Partial<Refund> = {}): Refund {
+  return {
+    id: 1,
+    policyId: 1,
+    amount: '1242.00',
+    status: 'WAITING_FOR_CARD',
+    createdAt: '2026-12-26T18:05:00Z',
+    completedAt: null,
+    parts: [],
+    ...changes,
+  }
+}
+
+/** The customer asked to cancel, and the refund waits for a card. */
+export const cancelledPolicy: Policy = {
+  ...activePolicy,
+  version: 4,
+  status: 'CANCELLED',
+  startDate: '2026-01-01',
+  endDate: '2027-01-01',
+  cancellation: { cancelledOn: '2026-10-01', cancelledBy: 'CUSTOMER', reason: 'Business closed.' },
+  refunds: [aRefund()],
 }
 
 /** As in the list, where a payment under way still counts as unpaid. */

@@ -30,7 +30,7 @@ export function TextInput({ label, name, hint, error, prefix, multiline, inputRe
         name={name}
         inputRef={inputRef}
         multiline={multiline}
-        minRows={multiline ? 3 : undefined}
+        minRows={multiline ? 2 : undefined}
         startAdornment={prefix && <span aria-hidden="true" style={{ marginRight: 4 }}>{prefix}</span>}
         sx={multiline ? { paddingBlock: 0 } : undefined}
         slotProps={{
