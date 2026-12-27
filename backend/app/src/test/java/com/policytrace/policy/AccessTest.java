@@ -129,6 +129,17 @@ class AccessTest {
 		}
 	}
 
+	/** The website never sends these, but a mistake by the caller is never our error. */
+	@Test
+	void aNegativeNumberIsNotFoundEither() {
+		for (String path : new String[] { "GET /api/policies/-1", "GET /api/policies/-1/documents",
+				"POST /api/policies/-1/payments", "GET /api/payments/-1", "POST /api/documents/-1/sign",
+				"POST /api/documents/-1/refresh-signature" }) {
+			error(call(mine.customer, path), 404, "NOT_FOUND");
+		}
+		error(call(mine.broker, "POST /api/policies/-1/withdraw"), 404, "NOT_FOUND");
+	}
+
 	/** Only the webhook works without a CSRF token. */
 	@ParameterizedTest
 	@MethodSource("changes")

@@ -58,7 +58,7 @@ class OneAtATime {
 	}
 
 	private ReentrantLock lockOf(long policyId) {
-		return locks[(int) (policyId % locks.length)];
+		return locks[Math.floorMod(policyId, locks.length)];
 	}
 
 	private boolean acquire(ReentrantLock lock) {

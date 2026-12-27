@@ -95,7 +95,7 @@ Positive means the customer owes. Negative means the customer has a credit.
 2. On confirm, in one transaction: save a new coverage version, add a REVERSAL of the latest valid charge, add a REBILL at the new amount, create a document.
 3. Corrections can repeat. Always reverse the **latest** charge, never the first.
 4. The new date must be inside the policy term. The same date is refused as "no change".
-5. The broker can also correct the yearly sales, the business type and the coverage limit. The main price is calculated again with the rates saved on the policy's issue day, the latest valid charge is reversed, and the right amount is charged.
+5. The broker can also correct the yearly sales, the business type and the coverage limit. The main price is calculated again: the rate and the limit factor saved on the policy stay, unless the business type or the limit itself is corrected, and then they come from the price list in section 3. The latest valid charge is reversed, and the right amount is charged.
 6. The customer's name and email can be corrected too. This changes no money, and signed documents keep the old name.
 7. A correction puts everything that depends on the charge right, in the same step. Nothing is left for the broker to fix by hand:
 
