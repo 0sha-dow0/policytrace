@@ -36,15 +36,27 @@ export function ExplainArea({ policy, children }: { policy: Policy; children: Re
         // Done below, because Safari does not give a button the focus when it is clicked.
         disableRestoreFocus
         slotProps={{
-          paper: { 'aria-labelledby': titleId, sx: { width: { xs: '100%', sm: 460 } } },
+          paper: { 'aria-labelledby': titleId, sx: { width: { xs: '100%', sm: 480 } } },
           transition: { onExited: () => openedBy.current?.focus() },
         }}
       >
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', px: { xs: 1, sm: 2 }, pt: 1.5 }}>
+        {/* Stays in reach while a long list scrolls. */}
+        <Box
+          sx={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 1,
+            bgcolor: 'background.paper',
+            display: 'flex',
+            justifyContent: 'space-between',
+            px: { xs: 0, sm: 1.5 },
+            py: 1,
+          }}
+        >
           {trail.length > 1 ? <Button onClick={() => setTrail(trail.slice(0, -1))}>Back</Button> : <span />}
           <Button onClick={() => setOpen(false)}>Close</Button>
         </Box>
-        <Box sx={{ px: { xs: 2.5, sm: 4 }, pt: 1, pb: 5 }}>
+        <Box sx={{ px: { xs: 2.5, sm: 4 }, pb: 5 }}>
           {topic && <TopicContent key={trail.length} topic={topic} policy={policy} titleId={titleId} />}
         </Box>
       </Drawer>

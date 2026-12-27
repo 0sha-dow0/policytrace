@@ -50,7 +50,7 @@ export function signatureText({ status, method, signedAt }: Signature): string {
     case 'CLOSED':
       return 'No longer needs a signature'
     case 'SIGNED': {
-      const how = { DOCUSIGN: 'Signed in DocuSign', PAPER: 'Signed on paper (simulated)', DEMO: 'Signed (simulated)' }
+      const how = { DOCUSIGN: 'Signed in DocuSign', PAPER: 'Signed on paper (simulated)', DEMO: 'Signed (demo)' }
       return signedAt ? `${how[method]}, ${formatTime(signedAt)}` : how[method]
     }
   }
