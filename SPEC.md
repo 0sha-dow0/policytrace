@@ -365,10 +365,14 @@ Loaded at first start and by "Reset demo data". Dates are counted back from toda
 | Rosewood Bakery | Active. $3,650 base paid by Visa. $1,825 add-on recorded 3 weeks ago with exactly 200 days left, $1,000 paid by Mastercard | **Debrief scenario.** Correcting one week earlier gives $35.00 due |
 | Harbor Books | Active, nearly at its end date | Renewal |
 | Maple Street Diner | Awaiting signature | Live signing and payment |
+| Juniper Cafe | Active. Liquor liability corrected one week earlier, $23.02 difference paid | A finished correction |
+| Corner Flowers | Active. Added coverage corrected to a later date | A $25.00 credit, ready to refund |
+| Sunny Side Bakery | Cancelled by the customer, $1,242.00 refunded | A finished cancellation |
 
 - For Rosewood: end date = today + 179 days, start date = one year earlier, add-on effective date = today - 21 days.
-- Payments are **real Stripe sandbox payments** created during loading, so refunds work. Stripe will show today's date for them. State this openly.
+- Payments are **real Stripe sandbox payments** created during loading, so refunds work. Stripe shows the day of loading, our statement the date of the story, marked as a demo payment. State this openly.
 - Pre-loaded signatures use method `DEMO` and are labeled as simulated.
+- The reset deletes everything, also what people added, after a warning. The broker's login stays.
 - If Stripe is unavailable, the reset stops and changes nothing.
 - One broker login and one login per customer.
 

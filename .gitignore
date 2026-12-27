@@ -24,3 +24,6 @@ supabase/.temp/
 # Test output
 test-results/
 playwright-report/
+
+# Private notes for the debrief and the video
+notes/
