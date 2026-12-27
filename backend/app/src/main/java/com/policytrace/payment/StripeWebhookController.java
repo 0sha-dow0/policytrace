@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.policytrace.integrationlog.ServiceUnavailableException;
 import com.policytrace.payment.PaymentGateway.InvalidSignatureException;
+import com.policytrace.refund.RefundService;
 import com.policytrace.web.ApiException;
 
 /** Messages from Stripe. Open to anyone, so nothing is believed before its signature is checked. */
@@ -24,9 +25,12 @@ class StripeWebhookController {
 
 	private final PaymentService payments;
 
-	StripeWebhookController(PaymentGateway gateway, PaymentService payments) {
+	private final RefundService refunds;
+
+	StripeWebhookController(PaymentGateway gateway, PaymentService payments, RefundService refunds) {
 		this.gateway = gateway;
 		this.payments = payments;
+		this.refunds = refunds;
 	}
 
 	/** The signature covers the exact text, so the body is read as it is and not as JSON. */
@@ -45,7 +49,12 @@ class StripeWebhookController {
 			throw refused();
 		}
 		try {
-			payments.receive(message);
+			if (message.type() == PaymentGateway.Message.Type.REFUND_CHANGED) {
+				refunds.receive(message);
+			}
+			else {
+				payments.receive(message);
+			}
 		}
 		catch (ServiceUnavailableException e) {
 			// A 500 makes Stripe send the message again later.

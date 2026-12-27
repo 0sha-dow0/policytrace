@@ -40,13 +40,17 @@ public class Story {
 	}
 
 	public Story(int port, String businessName) {
+		this(port, businessName, "500000.00");
+	}
+
+	public Story(int port, String businessName, String annualSales) {
 		broker = new TestBrowser(port);
 		ok(broker.login(IntegrationTest.BROKER_EMAIL, IntegrationTest.BROKER_PASSWORD));
 		email = "owner-" + UUID.randomUUID() + "@maplestreet.example";
 		String body = JSON.writeValueAsString(JSON.createObjectNode()
 			.put("businessName", businessName)
 			.put("businessType", "RESTAURANT")
-			.put("annualSales", "500000.00")
+			.put("annualSales", annualSales)
 			.put("contactEmail", email));
 		customerId = created(broker.post("/api/customers", body)).get("id").longValue();
 		customer = new TestBrowser(port);

@@ -151,6 +151,16 @@ public class Payment {
 		return stripeSessionId;
 	}
 
+	/** The money at Stripe, for a refund. */
+	public String getStripePaymentIntentId() {
+		return stripePaymentIntentId;
+	}
+
+	/** The same for every payment with one card. Never shown to anyone. */
+	public String getCardFingerprint() {
+		return cardFingerprint;
+	}
+
 	public String getCardBrand() {
 		return cardBrand;
 	}

@@ -51,7 +51,7 @@ public class Coverage {
 		status = CoverageStatus.CONFIRMED;
 	}
 
-	void withdraw() {
+	public void withdraw() {
 		status = CoverageStatus.WITHDRAWN;
 	}
 
