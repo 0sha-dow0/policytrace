@@ -75,7 +75,7 @@ class PolicyApiTest {
 
 		assertThat(page.propertyNames()).containsExactly("id", "number", "version", "status", "customer",
 				"startDate", "endDate", "termDays", "limitAmount", "basePriceFormula", "annualTotal", "coverages", "account",
-				"openLines", "documents", "payments");
+				"openLines", "documents", "payments", "refunds", "cancellation", "corrections");
 		assertThat(page.get("number").stringValue()).matches("GL-1\\d{5}");
 		assertThat(page.get("status").stringValue()).isEqualTo("AWAITING_SIGNATURE");
 		assertThat(page.get("annualTotal").stringValue()).isEqualTo("10325.00");
@@ -88,14 +88,14 @@ class PolicyApiTest {
 			assertThat(coverage.get("effectiveDate").stringValue()).isEqualTo(today.toString());
 		});
 		assertThat(page.get("account").toString())
-			.isEqualTo("{\"amountDue\":\"0.00\",\"credit\":\"0.00\",\"inProgress\":\"0.00\"}");
+			.isEqualTo("{\"amountDue\":\"0.00\",\"credit\":\"0.00\",\"inProgress\":\"0.00\",\"tooSmallToPay\":false}");
 		assertThat(page.get("openLines")).isEmpty();
 		assertThat(page.get("payments")).isEmpty();
 		assertThat(page.get("documents")).singleElement()
 			.satisfies(document -> assertThat(document.toString()).isEqualTo("{\"id\":" + story.documentId
 					+ ",\"type\":\"POLICY\",\"title\":\"General liability policy "
 					+ page.get("number").stringValue()
-					+ "\",\"signature\":{\"status\":\"PENDING\",\"method\":\"DOCUSIGN\",\"signedAt\":null}}"));
+					+ "\",\"signature\":{\"status\":\"PENDING\",\"method\":\"DOCUSIGN\",\"signedAt\":null},\"coverageName\":null}"));
 		assertThat(jdbc.sql("""
 				select e.type || ' ' || u.email from policy_events e join users u on u.id = e.actor_id
 				where e.policy_id = ?
@@ -145,7 +145,7 @@ class PolicyApiTest {
 		String html = document.get("content").stringValue();
 		assertThat(html).doesNotContain("<script")
 			.contains("&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt; &amp; &quot;Söhne&quot;");
-		assertThat(document.propertyNames()).containsExactly("id", "type", "title", "signature", "content");
+		assertThat(document.propertyNames()).containsExactly("id", "type", "title", "signature", "coverageName", "content");
 		assertThat(docusign.envelope(story.envelope()).html()).as("DocuSign gets the same page").isEqualTo(html);
 	}
 

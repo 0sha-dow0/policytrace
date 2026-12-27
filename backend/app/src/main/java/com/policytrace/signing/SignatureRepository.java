@@ -13,4 +13,7 @@ public interface SignatureRepository extends JpaRepository<Signature, Long> {
 	@Query("select s from Signature s join Document d on d.id = s.documentId where d.policyId = :policyId")
 	List<Signature> ofPolicy(long policyId);
 
+	@Query("select s from Signature s join Document d on d.id = s.documentId where d.coverageId = :coverageId")
+	List<Signature> ofCoverage(long coverageId);
+
 }

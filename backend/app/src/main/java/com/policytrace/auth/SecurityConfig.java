@@ -56,7 +56,9 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.HEAD, "/api/health", "/api/health/**").permitAll()
 				.requestMatchers(HttpMethod.POST, STRIPE_WEBHOOK).permitAll()
 				.requestMatchers("/api/metrics", "/api/metrics/**").hasRole(broker)
-				.requestMatchers("/api/customers", "/api/quotes").hasRole(broker)
+				.requestMatchers("/api/customers/**", "/api/quotes").hasRole(broker)
+				.requestMatchers("/api/coverages/**", "/api/policies/*/coverages/**",
+						"/api/policies/*/price-corrections/**").hasRole(broker)
 				.requestMatchers(HttpMethod.POST, "/api/policies", "/api/policies/*/withdraw",
 						"/api/documents/*/paper-signature").hasRole(broker)
 				// Nobody signs or pays for a customer.

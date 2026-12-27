@@ -52,11 +52,15 @@ class PolicyController {
 
 	private final PolicyViews views;
 
-	PolicyController(Quotes quotes, PolicyIssuer issuer, PolicyWithdrawal withdrawal, PolicyViews views) {
+	private final Statements statements;
+
+	PolicyController(Quotes quotes, PolicyIssuer issuer, PolicyWithdrawal withdrawal, PolicyViews views,
+			Statements statements) {
 		this.quotes = quotes;
 		this.issuer = issuer;
 		this.withdrawal = withdrawal;
 		this.views = views;
+		this.statements = statements;
 	}
 
 	@PostMapping("/quotes")
@@ -85,6 +89,11 @@ class PolicyController {
 	@GetMapping("/policies/{id}/documents")
 	List<PolicyViews.DocumentWithContent> documents(@AuthenticationPrincipal AppUser user, @PathVariable long id) {
 		return views.documents(user, id);
+	}
+
+	@GetMapping("/policies/{id}/statement")
+	Statements.Statement statement(@AuthenticationPrincipal AppUser user, @PathVariable long id) {
+		return statements.of(user, id);
 	}
 
 	@PostMapping("/policies/{id}/withdraw")

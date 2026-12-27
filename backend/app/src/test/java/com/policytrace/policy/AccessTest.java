@@ -55,6 +55,7 @@ class AccessTest {
 
 	static Stream<String> forEveryone() {
 		return Stream.of("GET /api/policies/{policy}", "GET /api/policies/{policy}/documents",
+				"GET /api/policies/{policy}/statement",
 				"POST /api/documents/{document}/refresh-signature", "GET /api/payments/{payment}");
 	}
 
@@ -64,7 +65,11 @@ class AccessTest {
 
 	static Stream<String> brokerOnly() {
 		return Stream.of("GET /api/customers", "POST /api/customers", "POST /api/quotes", "POST /api/policies",
-				"POST /api/policies/{policy}/withdraw", "POST /api/documents/{document}/paper-signature");
+				"POST /api/policies/{policy}/withdraw", "POST /api/documents/{document}/paper-signature",
+				"POST /api/policies/{policy}/coverages", "POST /api/policies/{policy}/coverages/preview",
+				"POST /api/coverages/{coverage}/withdraw", "POST /api/coverages/{coverage}/corrections",
+				"POST /api/coverages/{coverage}/corrections/preview", "POST /api/policies/{policy}/price-corrections",
+				"POST /api/policies/{policy}/price-corrections/preview", "POST /api/customers/{customer}/corrections");
 	}
 
 	static Stream<String> forPolicyholders() {
@@ -129,6 +134,21 @@ class AccessTest {
 		}
 	}
 
+	/** Here the values must be right, because they are checked first. */
+	@Test
+	void aChangeToARecordThatDoesNotExistIsNotFound() {
+		String body = """
+				{ "version": 1, "reason": "x", "code": "HIRED_AUTO", "effectiveDate": "2026-06-15", "limit": "TWO_MILLION",
+				  "businessName": "Maple", "contactEmail": "new@maple.example" }
+				""";
+		for (String path : new String[] { "/api/policies/999999/coverages", "/api/policies/999999/coverages/preview",
+				"/api/coverages/999999/withdraw", "/api/coverages/999999/corrections",
+				"/api/coverages/999999/corrections/preview", "/api/policies/999999/price-corrections",
+				"/api/policies/999999/price-corrections/preview", "/api/customers/999999/corrections" }) {
+			error(mine.broker.post(path, body, key()), 404, "NOT_FOUND");
+		}
+	}
+
 	/** The website never sends these, but a mistake by the caller is never our error. */
 	@Test
 	void aNegativeNumberIsNotFoundEither() {
@@ -153,7 +173,9 @@ class AccessTest {
 	private String theirs(String path) {
 		return path.replace("{policy}", String.valueOf(theirs.policyId))
 			.replace("{document}", String.valueOf(theirs.documentId))
-			.replace("{payment}", String.valueOf(payment));
+			.replace("{payment}", String.valueOf(payment))
+			.replace("{customer}", String.valueOf(theirs.customerId))
+			.replace("{coverage}", theirs.page().get("coverages").get(0).get("id").toString());
 	}
 
 	private static HttpResponse<String> call(TestBrowser person, String methodAndPath) {

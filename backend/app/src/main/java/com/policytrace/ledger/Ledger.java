@@ -25,6 +25,7 @@ import com.policytrace.pricing.AccountSummary;
 import com.policytrace.pricing.AccountSummary.LineState;
 import com.policytrace.pricing.Charge;
 import com.policytrace.pricing.DateCorrection;
+import com.policytrace.pricing.PriceCorrection;
 import com.policytrace.pricing.Proration;
 
 /**
@@ -97,17 +98,34 @@ public class Ledger {
 	public void correctDate(long policyId, long newVersionId, long eventId, DateCorrection correction,
 			LocalDate recordedOn) {
 		Assert.notNull(correction, "The correction is missing.");
+		correct(policyId, newVersionId, eventId, correction.reversal(), correction.rebill(), recordedOn);
+	}
+
+	/**
+	 * The same for another yearly price. The new price must already be saved on the coverage.
+	 *
+	 * @param newVersionId a new version of the coverage, with the same date as before
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void correctPrice(long policyId, long newVersionId, long eventId, PriceCorrection correction,
+			LocalDate recordedOn) {
+		Assert.notNull(correction, "The correction is missing.");
+		correct(policyId, newVersionId, eventId, correction.reversal(), correction.rebill(), recordedOn);
+	}
+
+	private void correct(long policyId, long newVersionId, long eventId, Charge reversal, Charge rebill,
+			LocalDate recordedOn) {
 		lock(policyId);
 		requireEvent(eventId, policyId);
 		Version newVersion = version(newVersionId, policyId);
 		LedgerEntry latest = latestCharge(newVersion.coverageId())
 			.orElseThrow(() -> new LedgerConflictException("This coverage has no charge to correct."));
-		if (!correction.reversal().equals(latest.charge().reversed())) {
+		if (!reversal.equals(latest.charge().reversed())) {
 			throw new LedgerConflictException("The latest charge is not the one this correction was calculated from.");
 		}
-		checkMatches(correction.rebill(), newVersion);
-		insert(policyId, newVersionId, eventId, EntryType.REVERSAL, correction.reversal(), latest.id(), recordedOn);
-		insert(policyId, newVersionId, eventId, EntryType.REBILL, correction.rebill(), null, recordedOn);
+		checkMatches(rebill, newVersion);
+		insert(policyId, newVersionId, eventId, EntryType.REVERSAL, reversal, latest.id(), recordedOn);
+		insert(policyId, newVersionId, eventId, EntryType.REBILL, rebill, null, recordedOn);
 	}
 
 	/** Cancels an entry with the opposite amount. Works once per entry, and never on a reversal. */

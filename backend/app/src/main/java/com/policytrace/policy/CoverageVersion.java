@@ -34,6 +34,11 @@ public class CoverageVersion {
 	@Column(nullable = false)
 	private Long recordedBy;
 
+	/** Why it was corrected. Empty on the first version. */
+	private String reason;
+
+	private Long replacesId;
+
 	protected CoverageVersion() {
 	}
 
@@ -44,6 +49,14 @@ public class CoverageVersion {
 		this.recordedOn = recordedOn;
 		this.recordedAt = recordedAt;
 		this.recordedBy = recordedBy;
+	}
+
+	/** The version after a correction. */
+	CoverageVersion replacedBy(LocalDate newDate, LocalDate today, Instant now, long broker, String why) {
+		CoverageVersion next = new CoverageVersion(coverageId, newDate, today, now, broker);
+		next.reason = why;
+		next.replacesId = id;
+		return next;
 	}
 
 	public Long getId() {

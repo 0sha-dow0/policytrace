@@ -37,7 +37,9 @@ import com.policytrace.pricing.CancelledBy;
 import com.policytrace.pricing.Charge;
 import com.policytrace.pricing.DateCorrection;
 import com.policytrace.pricing.Percentage;
+import com.policytrace.pricing.PriceCorrection;
 import com.policytrace.pricing.Proration;
+import com.policytrace.pricing.Term;
 import com.policytrace.pricing.Term;
 
 @IntegrationTest
@@ -188,6 +190,31 @@ class LedgerTest {
 			.isInstanceOf(LedgerConflictException.class);
 
 		assertThat(ledger.entries(policy.id)).hasSize(1);
+	}
+
+	/** The formula people see must have the price that is saved on the coverage. */
+	@Test
+	void anotherPriceIsRefusedUntilItIsSavedOnTheCoverage() {
+		LedgerEntry first = addedFromJun15();
+		PriceCorrection correction = PriceCorrection.of(first.charge(), new BigDecimal("3650.00"),
+				Term.oneYearFrom(JAN_1));
+		long version = policy.version(addOn, JUN_15);
+		long event = policy.event("PRICE_CORRECTED");
+		Supplier<Object> correct = () -> {
+			ledger.correctPrice(policy.id, version, event, correction, TODAY);
+			return null;
+		};
+
+		assertThatThrownBy(() -> inTransaction(correct)).isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("The charge does not match the dates and the yearly price of its coverage.");
+		assertThat(ledger.entries(policy.id)).containsExactly(first);
+
+		jdbc.sql("update coverages set annual_price = 3650.00 where id = ?").param(addOn).update();
+		inTransaction(correct);
+		assertThat(ledger.entries(policy.id)).extracting(LedgerEntry::type, LedgerEntry::amount, LedgerEntry::reversesId)
+			.containsExactly(tuple(ENDORSEMENT, new BigDecimal("1000.00"), null),
+					tuple(REVERSAL, new BigDecimal("-1000.00"), first.id()),
+					tuple(REBILL, new BigDecimal("2000.00"), null));
 	}
 
 	@Test
