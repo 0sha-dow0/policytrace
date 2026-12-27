@@ -43,7 +43,7 @@ A customer has paid for a policy and an added coverage. Then the broker learns t
 
 4. Give a reason and confirm. The statement keeps all three lines: the original charge of $1,000.00, its reversal of -$1,000.00, and the corrected charge of $1,035.00.
 5. Log in as `owner@rosewoodbakery.example`. The page says in one sentence what changed, and shows $35.00 due. Press **Pay $35.00** and use card `4242 4242 4242 4242`, any future date and any CVC. The balance is $0.00 again. To see a declined card, use `4000 0000 0000 0002`.
-6. Click any amount to see how it came about.
+6. Click any amount with a dotted line to see how it came about.
 
 Any other date works too. From the starting point above:
 
@@ -53,7 +53,7 @@ Any other date works too. From the starting point above:
 | 1 week later | 193 | $965.00 | $35.00 credit |
 | First day of the policy | 365 | $1,825.00 | $825.00 due |
 | Before the policy starts | | | Refused, with the allowed dates |
-| The same date | | | Nothing to correct |
+| The same date | | | Cannot be confirmed, since nothing would change |
 
 ## What is live and what is simulated
 
@@ -133,7 +133,7 @@ Java 21, Spring Boot, Flyway, React, TypeScript and Material UI. One application
 
 You need Java 21, Node 24 or newer, and Docker running. Ports 8080 and 5173 must be free.
 
-**With fakes.** No account or setting is needed. The database is new at each start.
+**With fakes.** No account or setting is needed. The database is new at each start. Instead of the pages of Stripe and DocuSign, simple pages open with buttons such as **Pay**, **Decline card** and **Sign**.
 
 ```bash
 # Terminal 1
@@ -184,11 +184,11 @@ The browser tests need the version with fakes running. Set `DEMO_BROKER_PASSWORD
 - Logins are kept in the server's memory, so a restart logs everyone out.
 - DocuSign sends the app no messages. The app asks when the customer comes back or presses Sign, or when the broker presses **Refresh signature**.
 
-**What comes next:** a page that compares every payment and refund with Stripe, then renewals, broker commissions, claims, and removing a coverage midway. For real use: a password for each customer, and a database user for the app that cannot touch the ledger's protection.
+**What comes next:** a page that compares every payment and refund with Stripe (so far a script did it once, see [evidence](docs/evidence/README.md)), then renewals, broker commissions, claims, and removing a coverage midway. For real use: a password for each customer, and a database user for the app that cannot touch the ledger's protection.
 
 ## API
 
-The full list is generated at [`/api/docs`](https://policytrace-web.onrender.com/api/docs). The main calls, all under `/api`:
+Nearly all calls are described at [`/api/docs`](https://policytrace-web.onrender.com/api/docs), a generated page. The main ones, all under `/api`:
 
 | Call | Purpose |
 |---|---|
