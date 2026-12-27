@@ -11,13 +11,15 @@ export type NextStep = {
   text: string
   /** True when the person who is looking has to do something. */
   yourTurn: boolean
-  /** Signing and paying are only for the policyholder. The broker never does that for a customer. */
-  action?:
-    | { type: 'sign'; documentId: number }
-    | { type: 'pay' }
-    | { type: 'continue-paying' }
-    | { type: 'refund'; refundId: number; label: string }
+  action?: Action
+  /** For someone who has to sign, but owes something as well. */
+  alsoPay?: PayAction
 }
+
+type PayAction = { type: 'pay' } | { type: 'continue-paying' }
+
+/** Signing and paying are only for the policyholder. The broker never does that for a customer. */
+export type Action = PayAction | { type: 'sign'; documentId: number } | { type: 'refund'; refundId: number; label: string }
 
 /** What the person who is looking at a policy should know or do first. */
 export function nextStep(policy: Policy, role: Role): NextStep {
@@ -29,9 +31,18 @@ export function isPaying({ payments }: Policy): boolean {
   return payments.some((payment) => payment.status === 'PENDING')
 }
 
-/** Charges were taken back or corrected, and that is not settled yet. */
-export function hasOpenCorrection({ openLines }: Policy): boolean {
-  return openLines.some((line) => line.type === 'REVERSAL' || line.type === 'REBILL')
+/** Paying never has to wait for the signature of another coverage. */
+function payAction(policy: Policy): PayAction | undefined {
+  if (isPaying(policy)) {
+    return { type: 'continue-paying' }
+  }
+  return isZero(policy.account.amountDue) || policy.account.tooSmallToPay ? undefined : { type: 'pay' }
+}
+
+function payTitle({ openLines }: Policy): string {
+  const corrected = openLines.some((line) => line.type === 'REBILL')
+  const added = openLines.some((line) => line.type === 'ENDORSEMENT')
+  return corrected && added ? 'Pay what is due' : corrected ? 'Pay the difference' : 'Pay for your added coverage'
 }
 
 function forPolicyholder(policy: Policy): NextStep {
@@ -40,10 +51,12 @@ function forPolicyholder(policy: Policy): NextStep {
   if (toSign) {
     const declined = toSign.signature?.status === 'DECLINED'
     const action = { type: 'sign', documentId: toSign.id } as const
+    const alsoPay = payAction(policy)
     if (declined) {
       return {
         yourTurn: true,
         action,
+        alsoPay,
         title: 'Start again if you change your mind',
         text: 'You declined to sign in DocuSign. When you start again, you get a new copy of the document.',
       }
@@ -58,10 +71,12 @@ function forPolicyholder(policy: Policy): NextStep {
       : {
           yourTurn: true,
           action,
-          title: 'Read and sign your added coverage',
+          alsoPay,
+          title: alsoPay ? 'Sign your added coverage, and pay what is due' : 'Read and sign your added coverage',
           text:
             `${toSign.coverageName ?? 'New coverage'} is ready to sign on a test site of DocuSign. ` +
-            'Nothing is charged for it before you sign.',
+            'Nothing is charged for it before you sign.' +
+            (alsoPay ? ' The amount due is for something else, and you can pay it right away.' : ''),
         }
   }
   if (isPaying(policy)) {
@@ -84,18 +99,13 @@ function forPolicyholder(policy: Policy): NextStep {
     }
   }
   if (account.tooSmallToPay) {
-    return { yourTurn: false, title: 'Nothing to pay right now', text: tooSmall(policy) }
+    return tooSmallStep(policy)
   }
   if (!isZero(account.amountDue)) {
     return {
       yourTurn: true,
       action: { type: 'pay' },
-      title:
-        status === 'CANCELLED'
-          ? 'Pay what is still open'
-          : hasOpenCorrection(policy)
-            ? 'Pay the difference'
-            : 'Pay for your added coverage',
+      title: status === 'CANCELLED' ? 'Pay what is still open' : payTitle(policy),
       text:
         status === 'CANCELLED'
           ? 'The credit for the unused days did not cover everything. You pay on a test page of Stripe.'
@@ -149,7 +159,7 @@ function forBroker(policy: Policy): NextStep {
     }
   }
   if (account.tooSmallToPay) {
-    return { yourTurn: false, title: 'Nothing to pay right now', text: tooSmall(policy) }
+    return tooSmallStep(policy)
   }
   if (!isZero(account.amountDue)) {
     return {
@@ -203,9 +213,9 @@ function forBrokerWhileUnsigned({ status, customer }: Policy, { signature, cover
   }
 }
 
-/** Only while it is the latest one. A newer refund replaces it. */
-function failedRefund({ refunds: [latest] }: Policy): Refund | undefined {
-  return latest?.status === 'FAILED' ? latest : undefined
+/** Only the latest one, and only while there is still a credit. A later charge can have used it up. */
+function failedRefund({ refunds: [latest], account }: Policy): Refund | undefined {
+  return latest?.status === 'FAILED' && !isZero(account.credit) ? latest : undefined
 }
 
 function refundStep(refund: Refund, isPolicyholder: boolean): NextStep {
@@ -241,8 +251,20 @@ function refundStep(refund: Refund, isPolicyholder: boolean): NextStep {
   }
 }
 
-function tooSmall({ account }: Policy): string {
-  return `${formatMoney(account.amountDue)} due, too small to pay by card. It is added to your next payment.`
+/** A cancelled policy has no next payment. */
+function tooSmallStep({ status, account }: Policy): NextStep {
+  const amount = formatMoney(account.amountDue)
+  return status === 'CANCELLED'
+    ? {
+        yourTurn: false,
+        title: 'This policy was cancelled',
+        text: `${amount} due. This is too small to pay by card, so there is nothing you need to do.`,
+      }
+    : {
+        yourTurn: false,
+        title: 'Nothing to pay right now',
+        text: `${amount} due, too small to pay by card. It is added to your next payment.`,
+      }
 }
 
 function coveredFrom({ startDate, endDate }: Policy): string {

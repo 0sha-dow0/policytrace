@@ -55,7 +55,7 @@ async function paidWithTwoCards(
   return { page, brokerPage }
 }
 
-test('debrief: added coverage is corrected to one week earlier, and the customer pays the difference', async ({
+test('debrief: added coverage is corrected twice, by one week each, and the customer pays both differences', async ({
   openAs,
 }) => {
   test.slow()
@@ -88,7 +88,27 @@ test('debrief: added coverage is corrected to one week earlier, and the customer
     await expect(statement.getByRole('row', { name: /^Still to pay/ })).toContainText('$35.00')
   }
 
-  await pay(page, '$35.00', 'Pay')
+  // Another week earlier, before the customer has paid. The new sentence alone would not explain $70.00.
+  await brokerPage.getByRole('button', { name: `Correct date of ${HIRED_AUTO}` }).click()
+  await dialog.getByLabel('Right start date').fill(shiftDate(rightDate, { days: -7 }))
+  await dialog.getByLabel('Reason').fill('It was two weeks.')
+  const openAfterwards = dialog.getByRole('table', { name: 'What is open afterwards' })
+  await expect(openAfterwards.getByRole('row', { name: /^Open before this correction/ })).toContainText('$35.00')
+  await expect(openAfterwards.getByRole('row', { name: /^This correction/ })).toContainText('$35.00')
+  await expect(dialog.getByText('Due afterwards', { exact: true }).locator('..')).toContainText('$70.00')
+  await dialog.getByRole('button', { name: 'Correct date' }).click()
+
+  for (const person of [brokerPage, page]) {
+    await expect(person.getByText('Amount due', { exact: true }).locator('..')).toContainText('$70.00', WITHOUT_RELOAD)
+    await expect(person.getByRole('list', { name: 'What is open' }).getByRole('listitem')).toHaveText([
+      `Reversal: ${HIRED_AUTO}-$1,000.00`,
+      `Corrected charge: ${HIRED_AUTO}$1,035.00`,
+      `Reversal: ${HIRED_AUTO}-$1,035.00`,
+      `Corrected charge: ${HIRED_AUTO}$1,070.00`,
+    ])
+  }
+
+  await pay(page, '$70.00', 'Pay')
   await page.getByRole('link', { name: /^See policy/ }).click()
   await expect(
     page.getByRole('table', { name: 'Statement' }).getByRole('row', { name: /^Nothing is due/ }),

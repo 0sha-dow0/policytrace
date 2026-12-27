@@ -39,8 +39,8 @@ function openRefund(user: typeof broker, routes: Record<string, Answer[]>) {
     'GET /api/policies/1': [json(200, cancelledPolicy)],
     ...routes,
   })
-  renderApp('/refunds/1')
-  return api
+  const { queryClient } = renderApp('/refunds/1')
+  return { ...api, queryClient }
 }
 
 describe('choosing a card', () => {
@@ -156,6 +156,24 @@ it.each([
 
   expect(await screen.findByRole('heading', { name: 'The refund is complete' })).toBeTruthy()
   expect(api.count(RETRY)).toBe(1)
+})
+
+it.each([
+  ['there is still a credit', '1242.00', 1],
+  ['a later charge used the credit up', '0.00', 0],
+])('offers to send a failed refund again only while %s', async (_name, credit, buttons) => {
+  const failed = aRefund({ status: 'FAILED', parts: [part({ status: 'FAILED', reason: 'The card is closed.' })] })
+  const policy = { ...cancelledPolicy, refunds: [failed], account: { ...cancelledPolicy.account, credit } }
+  const api = openRefund(policyholder, {
+    [REFUND]: [json(200, failed)],
+    'GET /api/policies/1': [json(200, policy)],
+  })
+
+  await screen.findByRole('heading', { name: 'The refund did not go through' })
+  await waitFor(() => expect(api.queryClient.getQueryData(['policies', 'policy', 1])).toBeTruthy())
+  await waitFor(() => expect(api.queryClient.isFetching()).toBe(0))
+  expect(screen.queryAllByRole('button', { name: 'Send the failed part again' })).toHaveLength(buttons)
+  expect(screen.queryAllByText(/It can be sent again/)).toHaveLength(buttons)
 })
 
 it('shows someone else nothing', async () => {

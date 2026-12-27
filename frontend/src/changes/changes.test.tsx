@@ -57,7 +57,10 @@ const correction: CorrectionPreview = {
   oldFormula: '$1,825.00 x 200 / 365 days = $1,000.00',
   newCharge: '1035.00',
   newFormula: '$1,825.00 x 207 / 365 days = $1,035.00',
+  openBefore: '0.00',
   difference: '35.00',
+  cancellationCreditChange: '0.00',
+  cancellationFeeChange: '0.00',
   amountDueAfter: '35.00',
   creditAfter: '0.00',
   sentence: correctionSentence,
@@ -92,6 +95,7 @@ describe('correcting a date', () => {
     ])
     expect(dialog().getByText('Due afterwards').parentElement?.textContent).toBe('Due afterwards$35.00')
     expect(screen.getByRole('dialog').textContent).toContain(correctionSentence)
+    expect(dialog().queryByRole('table', { name: 'What is open afterwards' })).toBeNull()
     await confirmWith('Correct date')
 
     expect(await screen.findByRole('heading', { name: 'Waiting for the customer to pay' })).toBeTruthy()
@@ -107,6 +111,29 @@ describe('correcting a date', () => {
     expect(sent?.idempotencyKey).toBeTruthy()
     // A preview changes nothing, so it needs no key.
     expect(api.calls.find((call) => call.path.endsWith('/preview'))?.body).toEqual({ effectiveDate: '2026-06-08' })
+  })
+
+  it('adds up everything that is open afterwards when this correction is not all of it', async () => {
+    const more: Partial<CorrectionPreview> = {
+      openBefore: '35.00',
+      cancellationCreditChange: '-10.00',
+      cancellationFeeChange: '1.00',
+      amountDueAfter: '61.00',
+    }
+    await openPolicy({ [POLICY]: [json(200, paidPolicy)], [PREVIEW]: [json(200, { ...correction, ...more })] })
+
+    press('Correct date of Hired and non-owned auto')
+    type('Right start date', '2026-06-08')
+    await waitFor(() => expect(confirmButton('Correct date').disabled).toBe(false))
+
+    expect(rowsOf('What is open afterwards')).toEqual([
+      'PartAmount',
+      'Open before this correction$35.00',
+      'This correction$35.00',
+      'Change of the cancellation credit-$10.00',
+      'Change of the cancellation fee$1.00',
+    ])
+    expect(dialog().getByText('Due afterwards').parentElement?.textContent).toBe('Due afterwards$61.00')
   })
 
   it('shows at the input that a date is not possible, and lets nobody confirm it', async () => {
@@ -340,6 +367,9 @@ describe('cancelling', () => {
 
     press('Cancel policy')
     expect(confirmButton('Cancel policy').disabled).toBe(true)
+    expect(screen.getByRole('dialog').textContent).toContain(
+      '10% of the credit for coverage that has already started.',
+    )
     fireEvent.click(dialog().getByLabelText('The customer'))
     type('Cancelled from', '2026-10-01')
     type('Reason', 'Business closed.')

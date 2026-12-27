@@ -5,7 +5,7 @@ import type { BusinessType } from '../customers/customers'
 import type { PolicyDocument } from '../documents/documents'
 import type { Payment } from '../payments/payments'
 import type { Refund } from '../refunds/refunds'
-import type { Statement } from '../statement/statement'
+import type { EntryType, Statement } from '../statement/statement'
 import type { Limit } from './quotes'
 
 export type PolicyStatus =
@@ -44,9 +44,9 @@ export type Coverage = {
 /** A line that is not settled yet. A reversal has the opposite amount and the formula of the charge it takes back. */
 export type OpenLine = {
   id: number
-  /** PREMIUM, REVERSAL, REBILL or another kind of ledger entry. */
-  type: string
-  coverageName: string
+  type: EntryType
+  /** Null for the early cancellation fee, which belongs to no coverage. */
+  coverageName: string | null
   amount: string
   formula: string
   recordedOn: string

@@ -13,10 +13,10 @@ import { Formula } from '../components/Formula'
 import { QueryContent } from '../components/QueryContent'
 import { Section } from '../components/Section'
 import { formatDate } from '../format/dates'
-import { formatMoney, isZero } from '../format/money'
+import { formatMoney, isNegative, isZero } from '../format/money'
 import { statementQuery, type Policy } from '../policies/policies'
 import { amountStyle, colors } from '../theme'
-import type { EntryLine, Statement, StatementLine } from './statement'
+import { entryKind, type EntryLine, type Statement, type StatementLine } from './statement'
 
 /** Every charge, payment and refund in order, with what was owed after each. */
 export function StatementSection({ policy }: { policy: Policy }) {
@@ -110,7 +110,7 @@ function StatementTable({ statement: { lines, balance } }: { statement: Statemen
       <TableFooter>
         <TableRow sx={{ '& td': { border: 0, borderTop: `2px solid ${colors.ink}`, color: colors.ink, fontWeight: 700 } }}>
           <TableCell colSpan={narrow ? 1 : 3}>
-            {isZero(balance) ? 'Nothing is due' : balance.startsWith('-') ? 'Credit of the customer' : 'Still to pay'}
+            {isZero(balance) ? 'Nothing is due' : isNegative(balance) ? 'Credit of the customer' : 'Still to pay'}
           </TableCell>
           <TableCell align="right" sx={amountCell}>
             {formatMoney(balance)}
@@ -129,7 +129,7 @@ function LineText({ line, lines, reversedBy }: LineProps) {
   }
   const reversed = lines.find((other) => other.kind === 'ENTRY' && other.id === line.reversesId)
   const notes = [
-    reversed && `Takes back the ${isNegative(reversed) ? 'credit' : 'charge'} of ${formatDate(reversed.date)}.`,
+    reversed && `Takes back the ${isNegative(reversed.amount) ? 'credit' : 'charge'} of ${formatDate(reversed.date)}.`,
     ['PREMIUM', 'ENDORSEMENT', 'REBILL'].includes(line.type) &&
       line.effectiveDate &&
       `Covered from ${formatDate(line.effectiveDate)}.`,
@@ -138,7 +138,7 @@ function LineText({ line, lines, reversedBy }: LineProps) {
   ].filter(Boolean)
   return (
     <>
-      <strong>{kindOf(line, reversedBy !== undefined)}</strong>
+      <strong>{entryKind(line.type, reversedBy !== undefined)}</strong>
       {line.type !== 'EARLY_CANCELLATION_FEE' && `: ${line.title}`}
       <Typography component="div" variant="body2" color="textSecondary" sx={{ ...amountStyle, mt: 0.25 }}>
         <Formula>{line.formula}</Formula>
@@ -148,23 +148,3 @@ function LineText({ line, lines, reversedBy }: LineProps) {
   )
 }
 
-function isNegative({ amount }: { amount: string }): boolean {
-  return amount.startsWith('-')
-}
-
-/** The first words of a line. They have to tell a stranger what it is. */
-function kindOf({ type }: EntryLine, wasReversed: boolean): string {
-  switch (type) {
-    case 'PREMIUM':
-    case 'ENDORSEMENT':
-      return wasReversed ? 'Original charge' : 'Charge'
-    case 'REVERSAL':
-      return 'Reversal'
-    case 'REBILL':
-      return 'Corrected charge'
-    case 'CANCELLATION_CREDIT':
-      return 'Credit for unused days'
-    case 'EARLY_CANCELLATION_FEE':
-      return 'Early cancellation fee'
-  }
-}

@@ -39,3 +39,20 @@ export type StatementLine = EntryLine | MoneyLine
 
 /** Oldest first. */
 export type Statement = { lines: StatementLine[]; balance: string }
+
+/** The first words of a line. They have to tell a stranger what it is. */
+export function entryKind(type: EntryType, wasReversed = false): string {
+  switch (type) {
+    case 'PREMIUM':
+    case 'ENDORSEMENT':
+      return wasReversed ? 'Original charge' : 'Charge'
+    case 'REVERSAL':
+      return 'Reversal'
+    case 'REBILL':
+      return 'Corrected charge'
+    case 'CANCELLATION_CREDIT':
+      return 'Credit for unused days'
+    case 'EARLY_CANCELLATION_FEE':
+      return 'Early cancellation fee'
+  }
+}

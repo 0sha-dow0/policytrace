@@ -13,7 +13,8 @@ import { PayButton } from '../payments/PayButton'
 import { openRefund } from '../refunds/refunds'
 import { useUser } from '../session/UserContext'
 import { amountStyle, colors } from '../theme'
-import { cancellationText, hasOpenCorrection, isPaying, nextStep, type NextStep } from './nextStep'
+import { CorrectionSummary, useOpenCorrection } from './CorrectionSummary'
+import { cancellationText, isPaying, nextStep, type Action } from './nextStep'
 import type { Policy } from './policies'
 import { PolicyTrace } from './PolicyTrace'
 import { startsLater } from './status'
@@ -32,9 +33,10 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
   const { role } = useUser()
   const [alreadySigned, setAlreadySigned] = useState(false)
   const step = nextStep(policy, role)
-  const canPay = step.action?.type === 'pay' || step.action?.type === 'continue-paying'
+  const actions = [step.action, step.alsoPay].filter((action) => action !== undefined)
+  const canPay = actions.some((action) => action.type === 'pay' || action.type === 'continue-paying')
   const amount = mainAmount(policy)
-  const correction = amount && (hasOpenCorrection(policy) || isPaying(policy)) ? policy.corrections[0] : undefined
+  const correction = useOpenCorrection(policy, amount?.amount)
   const cancellation = cancellationText(policy, role)
   const lastFailure = explainFailure ? latestFailure(policy.payments) : null
   const inForce = ['AWAITING_SIGNATURE', 'AWAITING_PAYMENT', 'ACTIVE'].includes(policy.status)
@@ -58,12 +60,9 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
         </Box>
       )}
       {correction && amount && (
-        <Box sx={{ mb: 3, display: 'grid', gap: 1.5 }}>
-          <Typography sx={{ fontSize: '1.1875rem', maxWidth: '52ch', overflowWrap: 'anywhere' }}>
-            {correction.sentence}
-          </Typography>
+        <CorrectionSummary {...correction}>
           <BigAmount {...amount} />
-        </Box>
+        </CorrectionSummary>
       )}
       <Box
         sx={{
@@ -93,14 +92,15 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
           {alreadySigned && canPay && (
             <FocusedAlert severity="success">You already signed this. Next, pay for your policy.</FocusedAlert>
           )}
-          {step.action && (
-            <Action
-              action={step.action}
+          {actions.map((action) => (
+            <ActionButton
+              key={action.type}
+              action={action}
               policy={policy}
               lastFailure={lastFailure}
               onAlreadySigned={() => setAlreadySigned(true)}
             />
-          )}
+          ))}
           {children}
         </Box>
         {amount && !correction && (
@@ -116,8 +116,8 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
 /** The one amount that matters most right now. Before signing, that is what the customer is about to agree to. */
 function mainAmount(policy: Policy) {
   const { status, account, annualTotal } = policy
-  // Money that a started payment will settle is still due, as in the list of policies.
-  const due = isPaying(policy) && isZero(account.amountDue) ? account.inProgress : account.amountDue
+  // While a payment page is open, its amount is what the button on this page is about.
+  const due = isPaying(policy) ? account.inProgress : account.amountDue
   if (!isZero(due)) {
     return { label: 'Amount due', amount: due }
   }
@@ -151,13 +151,13 @@ function BigAmount({ label, amount }: { label: string; amount: string }) {
 }
 
 type ActionProps = {
-  action: NonNullable<NextStep['action']>
+  action: Action
   policy: Policy
   lastFailure: string | null
   onAlreadySigned: () => void
 }
 
-function Action({ action, policy, lastFailure, onAlreadySigned }: ActionProps) {
+function ActionButton({ action, policy, lastFailure, onAlreadySigned }: ActionProps) {
   const [reading, setReading] = useState(false)
 
   if (action.type === 'refund') {
