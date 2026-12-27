@@ -2,6 +2,19 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Fixing wrong entries (extends SPEC 4.4, 8 and 12)
+
+- **Decision:** On a signed or active policy, the broker can fix the start date of an added coverage, the yearly sales or business type, the coverage limit, and the customer's name or email. The broker types the right value in a form. The old charge is never overwritten: the app reverses it and charges the right amount, and both stay visible. Name and email involve no money, and signed documents keep the old name.
+- **Options considered:** Correct in a form and keep the old entry; overwrite the old entry. Only the start date, as in SPEC; the three others as well.
+- **Reason:** Owner's decision. Brokers make other mistakes than dates. The brief asks that the original charge and the correction both stay visible.
+- **When:** Milestone 4, after the debrief scenario works.
+
+## 2026-12-26: No database lock on payment amounts
+
+- **Decision:** The amount of a saved payment is protected in Java, not by a database trigger. The ledger keeps its protection.
+- **Options considered:** A trigger like the one on the ledger; Java only.
+- **Reason:** Owner's decision. A payment is what Stripe took, so it is not edited. Mistakes are fixed on the charges.
+
 ## 2026-12-26: Amount in the policy list (SPEC 12)
 
 - **Decision:** The list shows everything that is still unpaid, also while a payment page is open.

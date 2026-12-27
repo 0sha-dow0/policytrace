@@ -95,6 +95,8 @@ Positive means the customer owes. Negative means the customer has a credit.
 2. On confirm, in one transaction: save a new coverage version, add a REVERSAL of the latest valid charge, add a REBILL at the new amount, create a document.
 3. Corrections can repeat. Always reverse the **latest** charge, never the first.
 4. The new date must be inside the policy term. The same date is refused as "no change".
+5. The broker can also correct the yearly sales, the business type and the coverage limit. The main price is calculated again with the rates saved on the policy's issue day, the latest valid charge is reversed, and the right amount is charged.
+6. The customer's name and email can be corrected too. This changes no money, and signed documents keep the old name.
 
 Reference case, term Jan 1, 2026 to Jan 1, 2027, $1,825 add-on, already paid:
 
@@ -316,7 +318,7 @@ All under `/api`. Errors return `{ code, message, fields }`.
 2. New customer and policy, with live price
 3. Policy page: coverage, statement, history, documents
 4. Add coverage, with preview
-5. Correct date, with before-and-after preview
+5. Correct a date, the yearly sales, the business type or the limit, with before-and-after preview. Correct the customer's name or email
 6. Cancel, with refund preview
 7. Integration log and reconciliation
 
@@ -451,7 +453,7 @@ Work in this order. Stop for approval after each milestone.
 | **M1** Skeleton live | Login works on the live site through `/api`, database connected, memory checked |
 | **M2** Pricing and ledger | Fixed examples and random tests pass, trigger refuses edits |
 | **M3** Issue, sign, pay | A new policy is signed in DocuSign and paid in Stripe on the live site |
-| **M4** Add coverage, then correct its date | Debrief scenario passes live and in the browser test |
+| **M4** Add coverage, correct its date, then the other corrections | Debrief scenario passes live and in the browser test |
 | **M5** Cancel and refund | Both reference cancellations give the right refund in Stripe |
 | **M6** Statement, explanations, demo data, reset, integration log | A stranger can follow the story |
 | **M7** README, video, evidence | Submission checklist complete |
