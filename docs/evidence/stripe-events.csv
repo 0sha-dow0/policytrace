@@ -1,0 +1,66 @@
+Time (UTC),What happened at Stripe,US dollars,State,Problem,Our record,Stripe object,Belongs to payment,Event id,Request id
+2026-12-27T18:40:54Z,payment_intent.created,3650.00,requires_payment_method,,ready-made data,pi_3UrMNG3u3ZcXKPdw1dTGgUrL,,evt_3UrMNG3u3ZcXKPdw1issNgdL,req_Veo6eKHNsqVrY2
+2026-12-27T18:40:54Z,payment_intent.created,3650.00,requires_payment_method,,ready-made data,pi_3UrMNG3u3ZcXKPdw1npJjiR8,,evt_3UrMNG3u3ZcXKPdw1VSF2hg9,req_QT0QpbKdYSnJCZ
+2026-12-27T18:40:54Z,payment_intent.created,1825.00,requires_payment_method,,ready-made data,pi_3UrMNG3u3ZcXKPdw09GE70Eb,,evt_3UrMNG3u3ZcXKPdw0ukyZkPk,req_q3gw08V4V8QHs6
+2026-12-27T18:40:54Z,charge.succeeded,3650.00,succeeded,,ready-made data,ch_3UrMNG3u3ZcXKPdw1KuAfODy,pi_3UrMNG3u3ZcXKPdw1npJjiR8,evt_3UrMNG3u3ZcXKPdw1Rak1Lfh,req_QT0QpbKdYSnJCZ
+2026-12-27T18:40:54Z,charge.succeeded,3650.00,succeeded,,ready-made data,ch_3UrMNG3u3ZcXKPdw1ZJO11sA,pi_3UrMNG3u3ZcXKPdw1dTGgUrL,evt_3UrMNG3u3ZcXKPdw1f1yGz1x,req_Veo6eKHNsqVrY2
+2026-12-27T18:40:54Z,charge.succeeded,1825.00,succeeded,,ready-made data,ch_3UrMNG3u3ZcXKPdw0oCvFqFZ,pi_3UrMNG3u3ZcXKPdw09GE70Eb,evt_3UrMNG3u3ZcXKPdw0AkIVTOs,req_q3gw08V4V8QHs6
+2026-12-27T18:40:55Z,payment_intent.succeeded,3650.00,succeeded,,ready-made data,pi_3UrMNG3u3ZcXKPdw1npJjiR8,,evt_3UrMNG3u3ZcXKPdw1CoEu5Do,req_QT0QpbKdYSnJCZ
+2026-12-27T18:40:55Z,payment_intent.succeeded,1825.00,succeeded,,ready-made data,pi_3UrMNG3u3ZcXKPdw09GE70Eb,,evt_3UrMNG3u3ZcXKPdw0al600f1,req_q3gw08V4V8QHs6
+2026-12-27T18:40:55Z,payment_intent.succeeded,3650.00,succeeded,,ready-made data,pi_3UrMNG3u3ZcXKPdw1dTGgUrL,,evt_3UrMNG3u3ZcXKPdw1XPcTNC0,req_Veo6eKHNsqVrY2
+2026-12-27T18:40:55Z,payment_intent.created,657.53,requires_payment_method,,ready-made data,pi_3UrMNH3u3ZcXKPdw0RhTUpfz,,evt_3UrMNH3u3ZcXKPdw0vCD6VDY,req_oAMpfPGHLF613p
+2026-12-27T18:40:55Z,payment_intent.created,1000.00,requires_payment_method,,ready-made data,pi_3UrMNH3u3ZcXKPdw1J4e3j0M,,evt_3UrMNH3u3ZcXKPdw1AflG0Lg,req_y6ivSAd3cxVGAg
+2026-12-27T18:40:55Z,payment_intent.created,1825.00,requires_payment_method,,ready-made data,pi_3UrMNH3u3ZcXKPdw0Ng7At7J,,evt_3UrMNH3u3ZcXKPdw0fpknnwE,req_PUMpvudzBEXEJQ
+2026-12-27T18:40:55Z,charge.succeeded,657.53,succeeded,,ready-made data,ch_3UrMNH3u3ZcXKPdw0XrfbzYN,pi_3UrMNH3u3ZcXKPdw0RhTUpfz,evt_3UrMNH3u3ZcXKPdw0auJsE1C,req_oAMpfPGHLF613p
+2026-12-27T18:40:55Z,charge.succeeded,1000.00,succeeded,,ready-made data,ch_3UrMNH3u3ZcXKPdw1ZMAaSsY,pi_3UrMNH3u3ZcXKPdw1J4e3j0M,evt_3UrMNH3u3ZcXKPdw1sANDHaN,req_y6ivSAd3cxVGAg
+2026-12-27T18:40:55Z,charge.succeeded,1825.00,succeeded,,ready-made data,ch_3UrMNH3u3ZcXKPdw0wkzXewn,pi_3UrMNH3u3ZcXKPdw0Ng7At7J,evt_3UrMNH3u3ZcXKPdw0wsEn2FF,req_PUMpvudzBEXEJQ
+2026-12-27T18:40:55Z,payment_intent.succeeded,1000.00,succeeded,,ready-made data,pi_3UrMNH3u3ZcXKPdw1J4e3j0M,,evt_3UrMNH3u3ZcXKPdw1TZVTP9i,req_y6ivSAd3cxVGAg
+2026-12-27T18:40:55Z,payment_intent.succeeded,657.53,succeeded,,ready-made data,pi_3UrMNH3u3ZcXKPdw0RhTUpfz,,evt_3UrMNH3u3ZcXKPdw02WYvXMH,req_oAMpfPGHLF613p
+2026-12-27T18:40:55Z,payment_intent.succeeded,1825.00,succeeded,,ready-made data,pi_3UrMNH3u3ZcXKPdw0Ng7At7J,,evt_3UrMNH3u3ZcXKPdw0OYbaXXu,req_PUMpvudzBEXEJQ
+2026-12-27T18:40:56Z,payment_intent.created,5475.00,requires_payment_method,,ready-made data,pi_3UrMNI3u3ZcXKPdw1A8rKFVL,,evt_3UrMNI3u3ZcXKPdw1n6SB2F0,req_RhvQSRH8gxBQgE
+2026-12-27T18:40:56Z,payment_intent.created,23.02,requires_payment_method,,ready-made data,pi_3UrMNI3u3ZcXKPdw0cxxwtUl,,evt_3UrMNI3u3ZcXKPdw0AxetPnC,req_ytLr3IeNCXdip6
+2026-12-27T18:40:56Z,payment_intent.created,1000.00,requires_payment_method,,ready-made data,pi_3UrMNI3u3ZcXKPdw1MdtUIHV,,evt_3UrMNI3u3ZcXKPdw1AIwRTGl,req_9W87T8vnzrYwOT
+2026-12-27T18:40:56Z,charge.succeeded,5475.00,succeeded,,ready-made data,ch_3UrMNI3u3ZcXKPdw1GcLPgdL,pi_3UrMNI3u3ZcXKPdw1A8rKFVL,evt_3UrMNI3u3ZcXKPdw10SvJ3b9,req_RhvQSRH8gxBQgE
+2026-12-27T18:40:56Z,charge.succeeded,23.02,succeeded,,ready-made data,ch_3UrMNI3u3ZcXKPdw02RYjXWc,pi_3UrMNI3u3ZcXKPdw0cxxwtUl,evt_3UrMNI3u3ZcXKPdw0NPKNhL2,req_ytLr3IeNCXdip6
+2026-12-27T18:40:56Z,charge.succeeded,1000.00,succeeded,,ready-made data,ch_3UrMNI3u3ZcXKPdw171nWuQu,pi_3UrMNI3u3ZcXKPdw1MdtUIHV,evt_3UrMNI3u3ZcXKPdw1KtofueC,req_9W87T8vnzrYwOT
+2026-12-27T18:40:56Z,payment_intent.succeeded,5475.00,succeeded,,ready-made data,pi_3UrMNI3u3ZcXKPdw1A8rKFVL,,evt_3UrMNI3u3ZcXKPdw1SFkGmzE,req_RhvQSRH8gxBQgE
+2026-12-27T18:40:56Z,payment_intent.succeeded,23.02,succeeded,,ready-made data,pi_3UrMNI3u3ZcXKPdw0cxxwtUl,,evt_3UrMNI3u3ZcXKPdw0TF8viDH,req_ytLr3IeNCXdip6
+2026-12-27T18:40:56Z,payment_intent.succeeded,1000.00,succeeded,,ready-made data,pi_3UrMNI3u3ZcXKPdw1MdtUIHV,,evt_3UrMNI3u3ZcXKPdw1WdsshAH,req_9W87T8vnzrYwOT
+2026-12-27T18:40:57Z,charge.updated,3650.00,succeeded,,ready-made data,ch_3UrMNG3u3ZcXKPdw1KuAfODy,pi_3UrMNG3u3ZcXKPdw1npJjiR8,evt_3UrMNG3u3ZcXKPdw16wQwAwh,
+2026-12-27T18:40:57Z,refund.created,1242.00,succeeded,,ready-made data,re_3UrMNI3u3ZcXKPdw1sDBoExt,pi_3UrMNI3u3ZcXKPdw1A8rKFVL,evt_3UrMNI3u3ZcXKPdw1RaG27ra,req_Y9YFOInPWc9Vad
+2026-12-27T18:40:57Z,charge.refunded,5475.00,succeeded,,ready-made data,ch_3UrMNI3u3ZcXKPdw1GcLPgdL,pi_3UrMNI3u3ZcXKPdw1A8rKFVL,evt_3UrMNI3u3ZcXKPdw1HWcnOhs,req_Y9YFOInPWc9Vad
+2026-12-27T18:40:57Z,charge.updated,1825.00,succeeded,,ready-made data,ch_3UrMNG3u3ZcXKPdw0oCvFqFZ,pi_3UrMNG3u3ZcXKPdw09GE70Eb,evt_3UrMNG3u3ZcXKPdw048QFyyG,
+2026-12-27T18:40:57Z,charge.updated,3650.00,succeeded,,ready-made data,ch_3UrMNG3u3ZcXKPdw1ZJO11sA,pi_3UrMNG3u3ZcXKPdw1dTGgUrL,evt_3UrMNG3u3ZcXKPdw1BwQyDXl,
+2026-12-27T18:40:58Z,refund.updated,1242.00,succeeded,,ready-made data,re_3UrMNI3u3ZcXKPdw1sDBoExt,pi_3UrMNI3u3ZcXKPdw1A8rKFVL,evt_3UrMNI3u3ZcXKPdw1jYPgxhs,
+2026-12-27T18:40:58Z,charge.refund.updated,1242.00,succeeded,,ready-made data,re_3UrMNI3u3ZcXKPdw1sDBoExt,pi_3UrMNI3u3ZcXKPdw1A8rKFVL,evt_3UrMNI3u3ZcXKPdw17p9ZmcO,
+2026-12-27T18:40:58Z,charge.updated,1000.00,succeeded,,ready-made data,ch_3UrMNH3u3ZcXKPdw1ZMAaSsY,pi_3UrMNH3u3ZcXKPdw1J4e3j0M,evt_3UrMNH3u3ZcXKPdw1CnGoYqY,
+2026-12-27T18:40:58Z,charge.updated,657.53,succeeded,,ready-made data,ch_3UrMNH3u3ZcXKPdw0XrfbzYN,pi_3UrMNH3u3ZcXKPdw0RhTUpfz,evt_3UrMNH3u3ZcXKPdw0pZ0Q0jC,
+2026-12-27T18:40:58Z,charge.updated,1825.00,succeeded,,ready-made data,ch_3UrMNH3u3ZcXKPdw0wkzXewn,pi_3UrMNH3u3ZcXKPdw0Ng7At7J,evt_3UrMNH3u3ZcXKPdw0vyOhj78,
+2026-12-27T18:40:59Z,charge.updated,1000.00,succeeded,,ready-made data,ch_3UrMNI3u3ZcXKPdw171nWuQu,pi_3UrMNI3u3ZcXKPdw1MdtUIHV,evt_3UrMNI3u3ZcXKPdw136niXae,
+2026-12-27T18:40:59Z,charge.updated,23.02,succeeded,,ready-made data,ch_3UrMNI3u3ZcXKPdw02RYjXWc,pi_3UrMNI3u3ZcXKPdw0cxxwtUl,evt_3UrMNI3u3ZcXKPdw0r7QGbwH,
+2026-12-27T18:41:04Z,refund.created,365.00,succeeded,,refund part 2,re_3UrMNG3u3ZcXKPdw0jL3a6vB,pi_3UrMNG3u3ZcXKPdw09GE70Eb,evt_3UrMNG3u3ZcXKPdw0DnamaRY,req_bo0vzbMvsS4sPP
+2026-12-27T18:41:04Z,charge.refunded,1825.00,succeeded,,ready-made data,ch_3UrMNG3u3ZcXKPdw0oCvFqFZ,pi_3UrMNG3u3ZcXKPdw09GE70Eb,evt_3UrMNG3u3ZcXKPdw0h1y9svA,req_bo0vzbMvsS4sPP
+2026-12-27T18:41:05Z,refund.updated,365.00,succeeded,,refund part 2,re_3UrMNG3u3ZcXKPdw0jL3a6vB,pi_3UrMNG3u3ZcXKPdw09GE70Eb,evt_3UrMNG3u3ZcXKPdw0YRIMsrg,
+2026-12-27T18:41:05Z,charge.refund.updated,365.00,succeeded,,refund part 2,re_3UrMNG3u3ZcXKPdw0jL3a6vB,pi_3UrMNG3u3ZcXKPdw09GE70Eb,evt_3UrMNG3u3ZcXKPdw0CSjLste,
+2026-12-27T18:41:09Z,checkout.session.expired,35.00,unpaid,,payment 10,cs_test_a0GYvy2POMuas3h4HAQcNqSq5IUrK7mmVYJzSzPFBmNqVTHKbeVyFpaLfs,,evt_1UrMNV3u3ZcXKPdw7cSNVSIb,req_tqVVFGi3LmJ6BZ
+2026-12-27T18:41:10Z,refund.created,108.00,succeeded,,refund part 3,re_3UrMNG3u3ZcXKPdw0k4sczEY,pi_3UrMNG3u3ZcXKPdw09GE70Eb,evt_3UrMNG3u3ZcXKPdw0JJfCVUV,req_xAGTNYIMvJnlgY
+2026-12-27T18:41:10Z,charge.refunded,1825.00,succeeded,,ready-made data,ch_3UrMNG3u3ZcXKPdw0oCvFqFZ,pi_3UrMNG3u3ZcXKPdw09GE70Eb,evt_3UrMNG3u3ZcXKPdw0f6lVE6n,req_xAGTNYIMvJnlgY
+2026-12-27T18:41:10Z,refund.updated,108.00,succeeded,,refund part 3,re_3UrMNG3u3ZcXKPdw0k4sczEY,pi_3UrMNG3u3ZcXKPdw09GE70Eb,evt_3UrMNG3u3ZcXKPdw0q7wh4JJ,
+2026-12-27T18:41:10Z,charge.refund.updated,108.00,succeeded,,refund part 3,re_3UrMNG3u3ZcXKPdw0k4sczEY,pi_3UrMNG3u3ZcXKPdw09GE70Eb,evt_3UrMNG3u3ZcXKPdw0GtRkbWV,
+2026-12-27T18:41:22Z,payment_intent.created,70.00,requires_payment_method,,payment 11,pi_3UrMNi3u3ZcXKPdw1fup63yJ,,evt_3UrMNi3u3ZcXKPdw1KfS0YqC,
+2026-12-27T18:41:22Z,charge.succeeded,70.00,succeeded,,payment 11,ch_3UrMNi3u3ZcXKPdw10mkoDug,pi_3UrMNi3u3ZcXKPdw1fup63yJ,evt_3UrMNi3u3ZcXKPdw14n8Q5T2,
+2026-12-27T18:41:22Z,payment_intent.succeeded,70.00,succeeded,,payment 11,pi_3UrMNi3u3ZcXKPdw1fup63yJ,,evt_3UrMNi3u3ZcXKPdw1pIuO4NQ,
+2026-12-27T18:41:22Z,checkout.session.completed,70.00,paid,,payment 11,cs_test_a0oqpIwLoz54K9Nw5rza8WgSvIdAW498ohmdcIRctH6oV2D3oduYXKOHOE,pi_3UrMNi3u3ZcXKPdw1fup63yJ,evt_1UrMNi3u3ZcXKPdwQlymWtzC,
+2026-12-27T18:41:25Z,charge.updated,70.00,succeeded,,payment 11,ch_3UrMNi3u3ZcXKPdw10mkoDug,pi_3UrMNi3u3ZcXKPdw1fup63yJ,evt_3UrMNi3u3ZcXKPdw1dCoaxzD,
+2026-12-27T18:41:26Z,payment_intent.created,3650.00,requires_payment_method,,payment 12,pi_3UrMNm3u3ZcXKPdw15lX4xqS,,evt_3UrMNm3u3ZcXKPdw14u70PaR,
+2026-12-27T18:41:26Z,charge.failed,3650.00,failed,,payment 12,ch_3UrMNm3u3ZcXKPdw1kcSc614,pi_3UrMNm3u3ZcXKPdw15lX4xqS,evt_3UrMNm3u3ZcXKPdw1MRToQeR,
+2026-12-27T18:41:26Z,payment_intent.payment_failed,3650.00,requires_payment_method,generic_decline: Your card was declined.,payment 12,pi_3UrMNm3u3ZcXKPdw15lX4xqS,,evt_3UrMNm3u3ZcXKPdw1Xw6Erq1,
+2026-12-27T18:41:29Z,charge.succeeded,3650.00,succeeded,,payment 12,ch_3UrMNm3u3ZcXKPdw1Xu55DHl,pi_3UrMNm3u3ZcXKPdw15lX4xqS,evt_3UrMNm3u3ZcXKPdw1mbtLtVR,
+2026-12-27T18:41:29Z,payment_intent.succeeded,3650.00,succeeded,,payment 12,pi_3UrMNm3u3ZcXKPdw15lX4xqS,,evt_3UrMNm3u3ZcXKPdw1dV5K8Dz,
+2026-12-27T18:41:30Z,checkout.session.completed,3650.00,paid,,payment 12,cs_test_a0sKiUyy5ehlAoEHrpPRXqhnt8bW1DtmsYImQKZwpBErEEBkgjV1JJFaKk,pi_3UrMNm3u3ZcXKPdw15lX4xqS,evt_1UrMNq3u3ZcXKPdwFMBEFjub,
+2026-12-27T18:41:32Z,charge.updated,3650.00,succeeded,,payment 12,ch_3UrMNm3u3ZcXKPdw1Xu55DHl,pi_3UrMNm3u3ZcXKPdw15lX4xqS,evt_3UrMNm3u3ZcXKPdw1CHahdKU,
+2026-12-27T18:41:53Z,payment_intent.created,1000.00,requires_payment_method,,payment 14,pi_3UrMOD3u3ZcXKPdw1C1xu62s,,evt_3UrMOD3u3ZcXKPdw1M0EKTl2,
+2026-12-27T18:41:53Z,charge.succeeded,1000.00,succeeded,,payment 14,ch_3UrMOD3u3ZcXKPdw1tGhOjc4,pi_3UrMOD3u3ZcXKPdw1C1xu62s,evt_3UrMOD3u3ZcXKPdw18GRnxc9,
+2026-12-27T18:41:53Z,payment_intent.succeeded,1000.00,succeeded,,payment 14,pi_3UrMOD3u3ZcXKPdw1C1xu62s,,evt_3UrMOD3u3ZcXKPdw1XHnAwwc,
+2026-12-27T18:41:53Z,checkout.session.completed,1000.00,paid,,payment 14,cs_test_a0TnikfWexazf5MZuV6Y6p0HoaVwAx1ISC41QqiBHVY8bseejFgIKJmqiP,pi_3UrMOD3u3ZcXKPdw1C1xu62s,evt_1UrMOD3u3ZcXKPdwBvmswf8B,
+2026-12-27T18:41:56Z,charge.updated,1000.00,succeeded,,payment 14,ch_3UrMOD3u3ZcXKPdw1tGhOjc4,pi_3UrMOD3u3ZcXKPdw1C1xu62s,evt_3UrMOD3u3ZcXKPdw1PhU72DB,
