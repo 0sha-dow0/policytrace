@@ -28,6 +28,11 @@ export function useKeepFocus(area: RefObject<HTMLElement | null>) {
     }
     // Runs after an update is complete, so anything that asked for the focus itself already has it.
     const check = () => {
+      // Noted at once: the browser takes the focus away from a button that is switched off, but a moment later.
+      if (last?.isConnected && last.matches(':disabled')) {
+        wasSwitchedOff = true
+        return
+      }
       const somethingHasIt = document.activeElement !== null && document.activeElement !== document.body
       const behindDialog = root.closest('[aria-hidden=true]') !== null
       if (!last || somethingHasIt || behindDialog) {
@@ -36,8 +41,6 @@ export function useKeepFocus(area: RefObject<HTMLElement | null>) {
       if (!last.isConnected) {
         const place = around.find((element) => element.isConnected && element.querySelector(HEADING))
         place?.querySelector<HTMLElement>(HEADING)?.focus()
-      } else if (last.matches(':disabled')) {
-        wasSwitchedOff = true
       } else if (wasSwitchedOff && last instanceof HTMLElement) {
         last.focus()
       }
