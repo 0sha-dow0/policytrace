@@ -3,6 +3,7 @@ package com.policytrace.demo;
 import static com.policytrace.IntegrationTest.BROKER_EMAIL;
 import static com.policytrace.IntegrationTest.BROKER_PASSWORD;
 import static com.policytrace.IntegrationTest.POLICYHOLDER_PASSWORD;
+import static com.policytrace.Story.created;
 import static com.policytrace.Story.error;
 import static com.policytrace.Story.key;
 import static com.policytrace.Story.ok;
@@ -13,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -140,6 +142,42 @@ class DemoDataTest {
 		assertThat(ChangeStory.account(corrected)).isEqualTo("due 35.00, credit 0.00, in progress 0.00");
 		assertThat(corrected.get("openLines")).extracting(line -> text(line, "formula"))
 			.containsExactly("$1,825.00 x 200 / 365 days = $1,000.00", "$1,825.00 x 207 / 365 days = $1,035.00");
+	}
+
+	/** SPEC 9: the $35.00 are paid on the page, and the credit of Corner Flowers goes back to the card. */
+	@Test
+	void theComparisonWithStripeShowsNoDifference() {
+		reset();
+		assertThat(compared()).isEqualTo("""
+				{"count":9,"ours":"19105.55","stripe":"19105.55","difference":"0.00"} \
+				{"count":1,"ours":"1242.00","stripe":"1242.00","difference":"0.00"} 0""");
+		assertThat(ok(broker.get("/api/reconciliation")).get("rows")).hasSize(10)
+			.allSatisfy(row -> assertThat(row.get("demo").booleanValue()).isTrue())
+			.extracting(row -> text(row, "date"))
+			.isSortedAccordingTo(Comparator.reverseOrder())
+			.contains("2026-12-13T20:00:00Z");
+
+		JsonNode rosewood = correctAuto(policy("Rosewood Bakery"), TODAY.minusDays(28));
+		TestBrowser owner = new TestBrowser(port);
+		ok(owner.login("owner@rosewoodbakery.example", POLICYHOLDER_PASSWORD));
+		long payment = created(owner.post("/api/policies/" + rosewood.get("id") + "/payments", null, key())).get("id")
+			.longValue();
+		stripe.customerPays(FakeStripe.sessionOf(payment), FakeStripe.VISA);
+		assertThat(text(ok(owner.get("/api/payments/" + payment)), "status")).isEqualTo("SUCCEEDED");
+		JsonNode corner = policy("Corner Flowers");
+		confirm("owner@cornerflowers.example", ok(broker.post("/api/policies/" + corner.get("id") + "/credit-refund",
+				"{\"version\":" + corner.get("version") + "}", key())), "4444");
+
+		assertThat(compared()).isEqualTo("""
+				{"count":10,"ours":"19140.55","stripe":"19140.55","difference":"0.00"} \
+				{"count":2,"ours":"1267.00","stripe":"1267.00","difference":"0.00"} 0""");
+		assertThat(jdbc.sql("select summary from integration_events order by id desc limit 1").query(String.class).single())
+			.isEqualTo("Compared 10 payments and 2 refunds. Difference $0.00.");
+	}
+
+	private String compared() {
+		JsonNode comparison = ok(broker.get("/api/reconciliation"));
+		return comparison.get("payments") + " " + comparison.get("refunds") + " " + comparison.get("notMatching");
 	}
 
 	/** Its payment was made without our page, and a real refund still finds it. */

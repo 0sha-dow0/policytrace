@@ -76,7 +76,8 @@ class AccessTest {
 				"POST /api/coverages/{coverage}/withdraw", "POST /api/coverages/{coverage}/corrections",
 				"POST /api/coverages/{coverage}/corrections/preview", "POST /api/policies/{policy}/price-corrections",
 				"POST /api/policies/{policy}/price-corrections/preview", "POST /api/customers/{customer}/corrections",
-				"GET /api/integration-events", "POST /api/demo/reset");
+				"GET /api/integration-events", "GET /api/reconciliation", "POST /api/reconciliation/check",
+				"POST /api/demo/reset");
 	}
 
 	static Stream<String> forPolicyholders() {

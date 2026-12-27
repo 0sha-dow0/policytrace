@@ -30,7 +30,7 @@ class ApiDocsTest {
 
 		assertThat(api.get("paths").propertyNames()).hasSizeGreaterThan(30)
 			.contains("/api/policies/{id}/history", "/api/ledger-entries/{id}/explanation", "/api/integration-events",
-					"/api/demo/reset")
+					"/api/reconciliation", "/api/reconciliation/check", "/api/demo/reset")
 			.allMatch(path -> path.startsWith("/api/"))
 			.noneMatch(path -> path.contains("fake") || path.contains("health") || path.contains("metrics"));
 		api.get("paths").forEach(path -> path.forEach(call -> assertThat(call.path("summary").asString("")).isNotBlank()));

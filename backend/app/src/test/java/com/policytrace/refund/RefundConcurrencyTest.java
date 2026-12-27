@@ -16,6 +16,7 @@ import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -117,6 +118,36 @@ class RefundConcurrencyTest {
 		assertThat(answers).extracting(HttpResponse::statusCode).containsExactlyInAnyOrder(200, 409);
 		assertThat(stripe.refundsOf(visa)).as("the failed one and the new one").hasSize(2);
 		assertThat(stripe.refunded(visa)).isEqualTo(new BigDecimal("920.00"));
+	}
+
+	/** The broker compares with Stripe at this moment and sees a refund that Stripe has not confirmed. */
+	@Test
+	void checkingARefundWhileItIsBeingSentSendsItOnce() throws Exception {
+		story.cancel(OCT_1, "INSURER");
+		String card = "{\"cardId\":\"" + visa + "\"}";
+		stripe.beforeAnswer(action -> untilAnotherOneWaits());
+
+		List<HttpResponse<String>> answers = together(() -> story.confirm(story.customer, card, key()),
+				() -> story.broker.post("/api/reconciliation/check",
+						"{\"kind\":\"REFUND\",\"id\":" + partBeingSent() + "}"));
+
+		assertThat(answers).extracting(HttpResponse::statusCode).containsExactly(200, 204);
+		assertSentBackOnce("920.00");
+	}
+
+	/** Waits until the customer's choice is saved. */
+	private long partBeingSent() {
+		Instant deadline = Instant.now().plusSeconds(20);
+		Optional<Long> part;
+		do {
+			assertThat(Instant.now()).as("the refund should be saved").isBefore(deadline);
+			part = jdbc.sql("""
+					select t.id from refund_parts t join refunds r on r.id = t.refund_id
+					where r.policy_id = ? and t.status = 'PROCESSING'
+					""").param(story.policyId).query(Long.class).optional();
+		}
+		while (part.isEmpty());
+		return part.get();
 	}
 
 	@Test

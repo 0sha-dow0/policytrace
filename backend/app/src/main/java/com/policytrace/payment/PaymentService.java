@@ -203,6 +203,23 @@ public class PaymentService {
 		return view(user, paymentId, url);
 	}
 
+	/**
+	 * For the comparison with Stripe: the same as when the customer comes back, for example because a message got lost.
+	 * Only a payment under way can change.
+	 */
+	public void checkAtStripe(long paymentId) {
+		Payment payment = payments.findById(paymentId).orElseThrow(ApiException::notFound);
+		if (!payment.isPending() || payment.getStripeSessionId() == null) {
+			return;
+		}
+		PageState state = gateway.check(payment.getStripeSessionId());
+		// Another amount than ours is never saved. It stays a difference, so a person looks at it.
+		boolean wrongAmount = state.receipt() != null && state.receipt().amount().compareTo(payment.getAmount()) != 0;
+		if (state.status() != PageState.Status.OPEN && !wrongAmount) {
+			answers.save(paymentId, state, EXPIRED, null);
+		}
+	}
+
 	private PaymentView view(AppUser user, long paymentId, String url) {
 		return transaction.execute(status -> {
 			Payment payment = payments.findById(paymentId).orElseThrow();
