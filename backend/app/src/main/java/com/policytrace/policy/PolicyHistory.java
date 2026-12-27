@@ -110,7 +110,7 @@ class PolicyHistory {
 			case WITHDRAWN -> "Policy withdrawn";
 			case SIGNED -> SigningMethod.DEMO.name().equals(details.path("method").asString(null)) ? "Signed (demo)"
 					: "Signed with DocuSign";
-			case SIGNED_ON_PAPER -> "Signed on paper (simulated)";
+			case SIGNED_ON_PAPER -> "Paper signature recorded (simulated)";
 			case SIGNATURE_DECLINED -> "Signature declined";
 			case PAID -> "Payment received";
 			case PAYMENT_DECLINED -> "Card declined";

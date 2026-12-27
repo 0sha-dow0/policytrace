@@ -136,7 +136,7 @@ class HistoryTest {
 		new TestBrowser(port).post("/api/webhooks/stripe", late.body(), "Stripe-Signature", late.signature());
 
 		assertThat(lines(story)).containsExactly("Policy issued, Broker", "Signature declined, Maple Street Diner",
-				"Signed on paper (simulated), Broker, Test reason",
+				"Paper signature recorded (simulated), Broker, Test reason",
 				"Payment page closed, service:stripe, This payment page was closed because the policy was being "
 						+ "withdrawn. [Amount: $7,300.00]",
 				"Policy withdrawn, Broker, Test reason",
