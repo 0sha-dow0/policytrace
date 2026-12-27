@@ -2,7 +2,12 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { apiError, broker, fakeApi, json, policyholder, type Answer } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
-import { aRefund, cancelledPolicy } from '../test/samples'
+import {
+  aRefund,
+  cancelledPolicy,
+  refundAfterCorrection,
+  refundAfterCorrectionStatement,
+} from '../test/samples'
 import type { RefundCard, RefundCards, RefundPart } from './refunds'
 
 const REFUND = 'GET /api/refunds/1'
@@ -123,6 +128,26 @@ describe('choosing a card', () => {
     fireEvent.click(button('Refund $1,242.00'))
 
     expect(await screen.findByRole('heading', { name: 'This refund was replaced' })).toBeTruthy()
+  })
+
+  it('keeps the reason from the policy page above the cards, without asking for it again', async () => {
+    const api = fakeApi({
+      'GET /api/auth/me': [json(200, policyholder)],
+      'GET /api/policies/1': [json(200, refundAfterCorrection)],
+      'GET /api/policies/1/statement': [json(200, refundAfterCorrectionStatement)],
+      'GET /api/refunds/2': [json(200, refundAfterCorrection.refunds[0])],
+      'GET /api/refunds/2/cards': [choices([visa])],
+    })
+    renderApp('/policies/1')
+    await screen.findByRole('list', { name: 'What is open' })
+    const asked = api.count('GET /api/policies/1/statement')
+
+    fireEvent.click(screen.getByRole('link', { name: 'Choose a card' }))
+
+    await screen.findByLabelText(/Visa ending in 4242/)
+    expect(screen.getByText(/That is 3 fewer days: \$15\.00 less\.$/)).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'What is open' })).getAllByRole('listitem')).toHaveLength(4)
+    expect(api.count('GET /api/policies/1/statement')).toBe(asked)
   })
 
   it('is not for the broker', async () => {

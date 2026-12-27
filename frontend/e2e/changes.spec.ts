@@ -83,7 +83,7 @@ test('debrief: added coverage is corrected twice, by one week each, and the cust
     const statement = person.getByRole('table', { name: 'Statement' })
     const row = (name: string) => statement.getByRole('row').filter({ hasText: `${name}: ${HIRED_AUTO}` })
     await expect(row('Original charge')).toContainText('$1,000.00')
-    await expect(row('Reversal')).toContainText('-$1,000.00')
+    await expect(row('Reversal of the charge')).toContainText('-$1,000.00')
     await expect(row('Corrected charge')).toContainText('$1,035.00')
     await expect(statement.getByRole('row', { name: /^Still to pay/ })).toContainText('$35.00')
   }
@@ -101,9 +101,9 @@ test('debrief: added coverage is corrected twice, by one week each, and the cust
   for (const person of [brokerPage, page]) {
     await expect(person.getByText('Amount due', { exact: true }).locator('..')).toContainText('$70.00', WITHOUT_RELOAD)
     await expect(person.getByRole('list', { name: 'What is open' }).getByRole('listitem')).toHaveText([
-      `Reversal: ${HIRED_AUTO}-$1,000.00`,
+      `Reversal of the charge: ${HIRED_AUTO}-$1,000.00`,
       `Corrected charge: ${HIRED_AUTO}$1,035.00`,
-      `Reversal: ${HIRED_AUTO}-$1,035.00`,
+      `Reversal of the charge: ${HIRED_AUTO}-$1,035.00`,
       `Corrected charge: ${HIRED_AUTO}$1,070.00`,
     ])
   }

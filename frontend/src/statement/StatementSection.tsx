@@ -138,7 +138,7 @@ function LineText({ line, lines, reversedBy }: LineProps) {
   ].filter(Boolean)
   return (
     <>
-      <strong>{entryKind(line.type, reversedBy !== undefined)}</strong>
+      <strong>{entryKind(line, reversedBy !== undefined)}</strong>
       {line.type !== 'EARLY_CANCELLATION_FEE' && `: ${line.title}`}
       <Typography component="div" variant="body2" color="textSecondary" sx={{ ...amountStyle, mt: 0.25 }}>
         <Formula>{line.formula}</Formula>

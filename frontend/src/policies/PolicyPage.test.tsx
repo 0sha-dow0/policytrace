@@ -86,9 +86,9 @@ describe('what a policy shows', () => {
     expect(rows[1]).toContain('Original charge: General liability')
     expect(rows[1]).toContain('Taken back on Dec 26, 2026.')
     expect(rows.slice(3)).toEqual([
-      'Dec 26, 2026Reversal: General liability$7,300.00 x 365 / 365 days = $7,300.00' +
+      'Dec 26, 2026Reversal of the charge: General liability$7,300.00 x 365 / 365 days = $7,300.00' +
         'Takes back the charge of Dec 26, 2026.-$7,300.00$1,825.00',
-      'Dec 26, 2026Reversal: Hired and non-owned auto$1,825.00 x 365 / 365 days = $1,825.00' +
+      'Dec 26, 2026Reversal of the charge: Hired and non-owned auto$1,825.00 x 365 / 365 days = $1,825.00' +
         'Takes back the charge of Dec 26, 2026.-$1,825.00$0.00',
       'Nothing is due$0.00',
     ])
