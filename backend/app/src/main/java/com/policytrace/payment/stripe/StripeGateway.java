@@ -3,6 +3,7 @@ package com.policytrace.payment.stripe;
 import static com.policytrace.integrationlog.IntegrationLog.STRIPE;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
@@ -24,6 +25,7 @@ import com.stripe.param.RefundCreateParams;
 import com.stripe.param.checkout.SessionCreateParams;
 import com.stripe.param.checkout.SessionCreateParams.AdaptivePricing;
 import com.stripe.param.checkout.SessionCreateParams.AllowedPaymentMethodType;
+import com.stripe.param.checkout.SessionCreateParams.AutomaticTax;
 import com.stripe.param.checkout.SessionCreateParams.LineItem;
 import com.stripe.param.checkout.SessionCreateParams.PaymentIntentData;
 import com.stripe.param.checkout.SessionCreateParams.WalletOptions;
@@ -48,6 +50,11 @@ class StripeGateway implements PaymentGateway {
 	private static final String PAYMENT_ID = "payment_id";
 
 	private static final String APP_URL = "app_url";
+
+	private static final String DOLLARS = "usd";
+
+	/** How long the second of two clicks waits for the page of the first one. */
+	private static final Duration PATIENCE = Duration.ofSeconds(8);
 
 	private static final String OPEN_PAGE = "Open payment page";
 
@@ -101,10 +108,14 @@ class StripeGateway implements PaymentGateway {
 			// Otherwise Stripe may offer to pay in the customer's own currency.
 			.setAdaptivePricing(AdaptivePricing.builder().setEnabled(false).build())
 			.setCustomerEmail(request.customerEmail())
+			// Nothing on the page may change the total.
+			.setAllowPromotionCodes(false)
+			.setAutomaticTax(AutomaticTax.builder().setEnabled(false).build())
 			.addLineItem(LineItem.builder()
 				.setQuantity(1L)
+				.setAdjustableQuantity(LineItem.AdjustableQuantity.builder().setEnabled(false).build())
 				.setPriceData(LineItem.PriceData.builder()
-					.setCurrency("usd")
+					.setCurrency(DOLLARS)
 					.setUnitAmount(cents)
 					.setProductData(
 							LineItem.PriceData.ProductData.builder().setName(request.description()).build())
@@ -119,11 +130,37 @@ class StripeGateway implements PaymentGateway {
 			.build();
 		RequestOptions samePage = RequestOptions.builder().setIdempotencyKey(pageKey(request)).build();
 
-		String payment = "payment " + request.paymentId();
-		Session session = ask(OPEN_PAGE, null, () -> sessions().create(page, samePage));
+		Session session = ask(OPEN_PAGE, null, () -> create(page, samePage));
+		if (!Long.valueOf(cents).equals(session.getAmountTotal()) || !DOLLARS.equals(session.getCurrency())) {
+			ServiceUnavailableException wrongAmount = failed(OPEN_PAGE, session.getId(),
+					"The page asks for %s cents in %s instead of %s, so we close it.".formatted(
+							session.getAmountTotal(), session.getCurrency(), text(request.amount())),
+					null);
+			close(session.getId());
+			throw wrongAmount;
+		}
 		log.sent(STRIPE, OPEN_PAGE, session.getId(), true,
-				"Opened a page for %s, %s.".formatted(payment, text(request.amount())));
+				"Opened a page for payment %d, %s.".formatted(request.paymentId(), text(request.amount())));
 		return new Page(session.getId(), session.getUrl());
+	}
+
+	/**
+	 * While Stripe still works on the first of two clicks, it refuses the second one, which has the same key. So
+	 * the second one asks again until it gets the same page.
+	 */
+	private Session create(SessionCreateParams page, RequestOptions samePage) throws StripeException {
+		Instant giveUp = Instant.now().plus(PATIENCE);
+		while (true) {
+			try {
+				return sessions().create(page, samePage);
+			}
+			catch (StripeException e) {
+				// No pause here: the library already waited half a second before it gave up.
+				if (!"idempotency_key_in_use".equals(e.getCode()) || Instant.now().isAfter(giveUp)) {
+					throw e;
+				}
+			}
+		}
 	}
 
 	@Override
@@ -137,7 +174,12 @@ class StripeGateway implements PaymentGateway {
 		String status = session.getStatus() + ", " + session.getPaymentStatus();
 		return switch (status) {
 			case "complete, paid" -> {
-				Receipt receipt = receipt(session.getPaymentIntentObject());
+				PaymentIntent paid = session.getPaymentIntentObject();
+				if (!DOLLARS.equals(paid.getCurrency())) {
+					throw failed(CHECK_PAGE, sessionId,
+							"The payment is in " + paid.getCurrency() + " and not in US dollars.", null);
+				}
+				Receipt receipt = receipt(paid);
 				log.sent(STRIPE, CHECK_PAGE, sessionId, true, "Paid %s with %s ending in %s."
 					.formatted(text(receipt.amount()), receipt.cardBrand(), receipt.cardLast4()));
 				yield new PageState(PageState.Status.PAID, null, receipt);
