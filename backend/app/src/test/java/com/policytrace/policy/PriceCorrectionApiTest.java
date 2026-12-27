@@ -64,7 +64,8 @@ class PriceCorrectionApiTest {
 				{ "coverageName": "General liability",
 				  "oldCharge": "3650.00", "oldFormula": "$3,650.00 x 365 / 365 days = $3,650.00",
 				  "newCharge": "4380.00", "newFormula": "$4,380.00 x 365 / 365 days = $4,380.00",
-				  "difference": "730.00", "amountDueAfter": "0.00", "creditAfter": "2920.00",
+				  "openBefore": "-3650.00", "difference": "730.00", "cancellationCreditChange": "0.00",
+				  "cancellationFeeChange": "0.00", "amountDueAfter": "0.00", "creditAfter": "2920.00",
 				  "sentence": "Your yearly sales are $600,000.00, not $500,000.00. That makes your yearly premium $4,380.00, not $3,650.00: $730.00 more.",
 				  "basePriceFormula": "$600,000.00 / 1,000 x $7.30 x 1.0 = $4,380.00" }
 				"""));

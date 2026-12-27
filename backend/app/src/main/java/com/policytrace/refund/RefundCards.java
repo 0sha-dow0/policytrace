@@ -49,7 +49,7 @@ class RefundCards {
 			BigDecimal most = canTake.get(card.getKey());
 			boolean possible = most.compareTo(refund.getAmount()) >= 0;
 			return new CardView(id(card.getValue()), card.getValue().getCardBrand(), card.getValue().getCardLast4(),
-					most, possible, possible ? null : whyNot(most));
+					most, possible, possible ? null : whyNot(paid, card.getKey(), most));
 		}).toList();
 		return new View(refund.getId(), refund.getAmount(), views,
 				oneCardIsEnough ? null : split(cards, RefundPlan.split(paid, refund.getAmount())));
@@ -72,7 +72,7 @@ class RefundCards {
 			.findFirst()
 			.orElseThrow(() -> ApiException.invalid("cardId", "Choose one of your cards."));
 		if (canTake.get(card).compareTo(refund.getAmount()) < 0) {
-			throw ApiException.invalid("cardId", whyNot(canTake.get(card)));
+			throw ApiException.invalid("cardId", whyNot(paid, card, canTake.get(card)));
 		}
 		return RefundPlan.toOneCard(paid, card, refund.getAmount());
 	}
@@ -116,10 +116,14 @@ class RefundCards {
 		return String.valueOf(first.getId());
 	}
 
-	private static String whyNot(BigDecimal most) {
-		return most.signum() == 0 ? "Everything you paid with this card already went back to it."
-				: "At most " + Wording.money(most)
-						+ " can go back to this card, because that is what you paid with it.";
+	private static String whyNot(List<RefundPlan.Paid> paid, String card, BigDecimal most) {
+		if (most.signum() == 0) {
+			return "Everything you paid with this card already went back to it.";
+		}
+		boolean someWentBack = paid.stream()
+			.anyMatch(payment -> payment.card().equals(card) && payment.returned().signum() > 0);
+		return "At most " + Wording.money(most) + " can go back to this card, because that is what "
+				+ (someWentBack ? "is left of what " : "") + "you paid with it.";
 	}
 
 }

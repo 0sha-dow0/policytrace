@@ -64,6 +64,8 @@ class CustomerCorrectionTest {
 		assertThat(text(ok(new TestBrowser(port).login(rightEmail, POLICYHOLDER_PASSWORD)), "customerName"))
 			.isEqualTo("Maple Street Grill");
 		error(new TestBrowser(port).login(story.email, POLICYHOLDER_PASSWORD), 401, "BAD_CREDENTIALS");
+		assertThat(text(ok(story.customer.get("/api/auth/me")), "email")).as("someone who is still logged in")
+			.isEqualTo(rightEmail);
 
 		JsonNode page = story.page();
 		assertThat(text(page.get("customer"), "businessName")).isEqualTo("Maple Street Grill");

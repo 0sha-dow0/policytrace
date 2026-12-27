@@ -83,7 +83,8 @@ class DateCorrectionApiTest {
 				{ "coverageName": "Hired and non-owned auto",
 				  "oldCharge": "1000.00", "oldFormula": "$1,825.00 x 200 / 365 days = $1,000.00",
 				  "newCharge": "1035.00", "newFormula": "$1,825.00 x 207 / 365 days = $1,035.00",
-				  "difference": "35.00", "amountDueAfter": "35.00", "creditAfter": "0.00",
+				  "openBefore": "0.00", "difference": "35.00", "cancellationCreditChange": "0.00",
+				  "cancellationFeeChange": "0.00", "amountDueAfter": "35.00", "creditAfter": "0.00",
 				  "sentence": "Your Hired and non-owned auto coverage started Jun 8, 2026, not Jun 15, 2026. That is 7 more days: $35.00 more.",
 				  "basePriceFormula": null }
 				"""));

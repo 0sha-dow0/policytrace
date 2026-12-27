@@ -11,6 +11,7 @@ import com.policytrace.BusinessClock;
 import com.policytrace.auth.AppUser;
 import com.policytrace.ledger.Ledger;
 import com.policytrace.payment.PaymentService;
+import com.policytrace.pricing.AccountSummary;
 import com.policytrace.web.ApiException;
 import com.policytrace.web.IdempotencyKeys;
 import com.policytrace.web.RequestKey;
@@ -71,8 +72,11 @@ class Corrections {
 			Policy policy = policies.lock(broker, policyId);
 			checkSigned(policy);
 			Correction correction = workOut.apply(policy);
+			AccountSummary before = ledger.summary(policyId);
+			int entriesBefore = ledger.entries(policyId).size();
 			save(broker, policy, correction, "Preview");
-			return CorrectionPreview.of(correction, ledger.summary(policyId));
+			return CorrectionPreview.of(correction, before, ledger.summary(policyId), ledger.entries(policyId),
+					entriesBefore);
 		});
 	}
 
