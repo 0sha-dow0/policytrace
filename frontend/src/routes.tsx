@@ -7,6 +7,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { AfterPaymentPage } from './payments/AfterPaymentPage'
 import { AfterSigningPage } from './documents/AfterSigningPage'
 import { PolicyPage } from './policies/PolicyPage'
+import { RefundPage } from './refunds/RefundPage'
 import { BrokerOnly } from './session/BrokerOnly'
 import { RequireLogin } from './session/RequireLogin'
 import { SessionGate } from './session/SessionGate'
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
               { path: '/policies/:id', element: <PolicyPage /> },
               { path: '/documents/:id/signed', element: <AfterSigningPage /> },
               { path: '/payments/:id', element: <AfterPaymentPage /> },
+              { path: '/refunds/:id', element: <RefundPage /> },
             ],
           },
         ],

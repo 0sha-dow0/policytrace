@@ -6,14 +6,16 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/http'
 import { recordId } from '../api/recordId'
+import { CoverageChanges, PolicyChanges } from '../changes/PolicyChanges'
 import { NotFoundMessage } from '../components/NotFoundMessage'
 import { PageHeading } from '../components/PageHeading'
 import { QueryContent } from '../components/QueryContent'
 import { WithNumber } from '../components/WithNumber'
 import { DocumentsSection } from '../documents/DocumentsSection'
 import { PaymentsSection } from '../payments/PaymentsSection'
+import { RefundsSection } from '../refunds/RefundsSection'
 import { useUser } from '../session/UserContext'
-import { AmountDueSection } from './AmountDueSection'
+import { StatementSection } from '../statement/StatementSection'
 import { BrokerActions } from './BrokerActions'
 import { CoverageSection } from './CoverageSection'
 import { NextStepPanel } from './NextStepPanel'
@@ -86,9 +88,20 @@ function PolicyContent({ policy }: { policy: Policy }) {
         }}
       >
         <Box sx={{ display: 'grid', gap: 5, minWidth: 0 }}>
-          <CoverageSection policy={policy} />
-          <AmountDueSection policy={policy} />
+          {isBroker && <PolicyChanges policy={policy} focusAfterChange={nextStepHeading} />}
+          <CoverageSection
+            policy={policy}
+            actions={
+              isBroker
+                ? (coverage) => (
+                    <CoverageChanges policy={policy} coverage={coverage} focusAfterChange={nextStepHeading} />
+                  )
+                : undefined
+            }
+          />
+          <StatementSection policy={policy} />
           <PaymentsSection payments={policy.payments} />
+          <RefundsSection refunds={policy.refunds} />
           <DocumentsSection policyId={policy.id} documents={policy.documents} />
         </Box>
         <PolicyDetails policy={policy} />
