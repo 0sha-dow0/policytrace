@@ -2,7 +2,7 @@ import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { apiError, broker, fakeApi, json, loggedOut, networkError, policyholder, type Answer } from '../test/fakeApi'
 import { renderApp } from '../test/renderApp'
-import { activePolicy, aDocument, unpaidPolicy, unsignedPolicy, withdrawnPolicy } from '../test/samples'
+import { activePolicy, aDocument, unpaidPolicy, unsignedPolicy, withdrawnAfterSigning, withdrawnPolicy } from '../test/samples'
 import type { Policy } from '../policies/policies'
 
 const ME = 'GET /api/auth/me'
@@ -121,6 +121,22 @@ describe('coming back from DocuSign', () => {
     fireEvent.submit(screen.getByRole('form', { name: 'Log in' }))
 
     await title('The document is signed')
+  })
+
+  it('does not tell a broker to sign when nobody has signed yet', async () => {
+    comeBack({ [CHECK]: [answer('PENDING', unsignedPolicy)], [POLICY]: [json(200, unsignedPolicy)] }, broker)
+
+    await title('The document is not signed yet')
+    expect(await screen.findByRole('button', { name: 'Check again' })).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/You can sign|I signed/)
+  })
+
+  it('keeps the signature of a policy that was withdrawn', async () => {
+    comeBack({ [CHECK]: [answer('SIGNED', withdrawnAfterSigning)], [POLICY]: [json(200, withdrawnAfterSigning)] })
+
+    await title('The document is signed')
+    expect(await screen.findByRole('heading', { name: 'This policy was withdrawn' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Pay|Sign/ })).toBeNull()
   })
 
   it('never offers a broker to sign or pay', async () => {

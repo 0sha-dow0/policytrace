@@ -12,12 +12,16 @@ import { RetryAlert } from '../components/RetryAlert'
 import { formatMoney } from '../format/money'
 import { policyQuery, refreshPolicies } from '../policies/policies'
 import { PolicyNextStep } from '../policies/PolicyNextStep'
+import { useUser } from '../session/UserContext'
 import { cardText, latestFailure, paymentQuery, type PaymentCheck } from './payments'
 
 const ASK_EVERY_MS = 3_000
 const KEEP_ASKING_MS = 60_000
 
-/** Stripe sends people back here, whether they paid or not. Only the server knows, after asking Stripe. */
+/**
+ * Stripe sends people back here, whether they paid or not. Only the server knows, after asking Stripe.
+ * A broker can open the page as well, and only sees how the payment stands.
+ */
 export function AfterPaymentPage() {
   const id = recordId(useParams().id)
   return id === null ? <NotFoundPageContent /> : <PaymentResult key={id} paymentId={id} />
@@ -25,7 +29,11 @@ export function AfterPaymentPage() {
 
 function PaymentResult({ paymentId }: { paymentId: number }) {
   const client = useQueryClient()
+  const isBroker = useUser().role === 'BROKER'
   const [tookTooLong, setTookTooLong] = useState(false)
+  // Not finished, and the customer cannot do anything about it: Stripe has closed its page and has not told us.
+  // A broker never gets the address of the page, so for them its absence means nothing.
+  const isConfirming = ({ status, url }: PaymentCheck) => !isBroker && status === 'PENDING' && !url
   const query = useQuery({
     ...paymentQuery(paymentId),
     refetchInterval: ({ state }) => (state.data && isConfirming(state.data) && !tookTooLong ? ASK_EVERY_MS : false),
@@ -56,10 +64,12 @@ function PaymentResult({ paymentId }: { paymentId: number }) {
         title="We could not check the payment"
         more={<RetryAlert error={query.error} onTryAgain={() => void query.refetch()} />}
       >
-        If you paid, nothing is lost and you do not need to pay again.
+        {isBroker
+          ? 'If the customer paid, nothing is lost.'
+          : 'If you paid, nothing is lost and you do not need to pay again.'}
       </ResultPage>
     ) : (
-      <ResultPage title="Checking the payment">Asking Stripe about your payment.</ResultPage>
+      <ResultPage title="Checking the payment">Asking Stripe about the payment.</ResultPage>
     )
   }
   if (confirming) {
@@ -79,11 +89,6 @@ function PaymentResult({ paymentId }: { paymentId: number }) {
     )
   }
   return <FinalResult payment={payment} />
-}
-
-/** Not finished, and the customer cannot do anything about it: Stripe has closed its page and has not told us. */
-function isConfirming({ status, url }: PaymentCheck): boolean {
-  return status === 'PENDING' && !url
 }
 
 function Waiting() {
@@ -117,6 +122,7 @@ function StillWaiting({ payment, onCheckAgain }: { payment: PaymentCheck; onChec
 }
 
 function FinalResult({ payment }: { payment: PaymentCheck }) {
+  const isBroker = useUser().role === 'BROKER'
   // Declined cards are payments of their own, so the reason is found with the policy.
   const policy = useQuery(policyQuery(payment.policyId))
   const declined = payment.status === 'PENDING' && policy.data ? latestFailure(policy.data.payments) : null
@@ -132,6 +138,13 @@ function FinalResult({ payment }: { payment: PaymentCheck }) {
         </ResultPage>
       )
     case 'PENDING':
+      if (isBroker) {
+        return (
+          <ResultPage title="The customer has not finished paying" more={next}>
+            They have started a payment of {amount}. Nothing was charged so far.
+          </ResultPage>
+        )
+      }
       return declined ? (
         <ResultPage title="The payment did not go through" more={next}>
           {declined} Nothing was charged. Try again, or use another card.

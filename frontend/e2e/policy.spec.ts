@@ -28,6 +28,16 @@ test('a policy is issued, signed and paid after one declined card, and both peop
   await pressOnFakePage(page, 'stripe', 'Go back')
   await expect(page.getByRole('heading', { name: 'The payment did not go through' })).toBeVisible()
 
+  // The broker sees how the payment stands, but cannot pay. In the list, the money is still due.
+  await brokerPage.goto(new URL(page.url()).pathname)
+  await expect(brokerPage.getByRole('heading', { name: 'The customer has not finished paying' })).toBeVisible()
+  await expect(brokerPage.getByRole('button', { name: /Pay|paying/ })).toBeHidden()
+  await brokerPage.goto('/')
+  const row = brokerPage.getByRole('row').filter({ hasText: number })
+  await expect(row).toContainText('$9,125.00')
+  await row.getByRole('link', { name: number }).click()
+  await expect(brokerPage.getByRole('heading', { name: 'Waiting for the customer to pay' })).toBeVisible()
+
   await page.getByRole('button', { name: 'Continue paying' }).click()
   await pressOnFakePage(page, 'stripe', 'Pay')
   await expect(page.getByRole('heading', { name: 'Payment received' })).toBeVisible()
@@ -39,7 +49,6 @@ test('a policy is issued, signed and paid after one declined card, and both peop
 
   // The broker's page was open the whole time. The list asks again by itself.
   await brokerPage.getByRole('link', { name: 'All policies' }).click()
-  const row = brokerPage.getByRole('row').filter({ hasText: number })
   await expect(row).toContainText('Active')
   await expect(row).toContainText('$0.00')
   await row.getByRole('link', { name: number }).click()
@@ -117,6 +126,11 @@ test('the broker records a paper signature, then withdraws the policy', async ({
   await page.getByLabel('Reason').fill('Wrong start date.')
   await page.getByRole('dialog').getByRole('button', { name: 'Withdraw policy' }).click()
   await expect(page.getByRole('heading', { name: 'This policy was withdrawn' })).toBeFocused()
+  await expect(page.getByText(/Signed on paper \(simulated\)/)).toBeVisible()
+  const reversal = page.getByRole('table', { name: 'Amount due' }).getByRole('row').filter({ hasText: 'Reversal' })
+  await expect(reversal).toContainText('Reversal: General liability')
+  await expect(reversal).toContainText('Takes back: $7,300.00 x 365 / 365 days = $7,300.00')
+  await expect(reversal).toContainText('-$7,300.00')
   await page.getByRole('link', { name: 'All policies' }).click()
   await expect(page.getByRole('row').filter({ hasText: number })).toContainText('Withdrawn')
 

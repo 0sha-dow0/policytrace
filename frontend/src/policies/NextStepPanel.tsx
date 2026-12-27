@@ -30,7 +30,7 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
   const [alreadySigned, setAlreadySigned] = useState(false)
   const step = nextStep(policy, role)
   const canPay = step.action?.type === 'pay' || step.action?.type === 'continue-paying'
-  const amount = mainAmount(policy, step)
+  const amount = mainAmount(policy)
   const lastFailure = explainFailure ? latestFailure(policy.payments) : null
   const inForce = ['AWAITING_SIGNATURE', 'AWAITING_PAYMENT', 'ACTIVE'].includes(policy.status)
 
@@ -91,12 +91,11 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
 }
 
 /** The one amount that matters most right now. Before signing, that is what the customer is about to agree to. */
-function mainAmount({ status, account, annualTotal }: Policy, { yourTurn }: NextStep) {
-  if (!isZero(account.amountDue)) {
-    return { label: 'Amount due', amount: account.amountDue }
-  }
-  if (!isZero(account.inProgress)) {
-    return { label: yourTurn ? 'Not paid yet' : 'Payment in progress', amount: account.inProgress }
+function mainAmount({ status, account, annualTotal }: Policy) {
+  // Money that a started payment will settle is still due, as in the list of policies.
+  const due = isZero(account.amountDue) ? account.inProgress : account.amountDue
+  if (!isZero(due)) {
+    return { label: 'Amount due', amount: due }
   }
   return status === 'AWAITING_SIGNATURE' ? { label: 'Total per year', amount: annualTotal } : null
 }

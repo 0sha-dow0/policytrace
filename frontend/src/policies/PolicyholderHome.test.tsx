@@ -43,8 +43,18 @@ describe("the policyholder's start page", () => {
     openHome(payingPolicy)
 
     expect(await screen.findByRole('button', { name: 'Continue paying' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Finish your payment' })).toBeTruthy()
-    expect(screen.getByText('Not paid yet')).toBeTruthy()
+    const nextStep = screen.getByRole('region', { name: 'Finish your payment' })
+    expect(within(nextStep).getByText('Amount due')).toBeTruthy()
+    expect(within(nextStep).getByText('$9,125.00')).toBeTruthy()
+  })
+
+  it('shows the same amount in the list and at the top while a payment is under way', async () => {
+    openHome(payingPolicy, { ...activePolicy, id: 2, number: 'GL-100002' })
+
+    const nextStep = await screen.findByRole('region', { name: 'Finish your payment' })
+    expect(within(nextStep).getByText('$9,125.00')).toBeTruthy()
+    const row = screen.getByRole('table', { name: 'All your policies' }).querySelector('tbody tr')
+    expect(row?.textContent).toBe('GL-100001Waiting for paymentDec 26, 2026 to Dec 26, 2027$9,125.00')
   })
 
   it('shows the coverage when there is nothing to do', async () => {

@@ -14,19 +14,23 @@ type Props = {
   onCancel?: () => void
 }
 
+// The same limit as on the server. Said in words, because an input that cuts a pasted address off hides the mistake.
+const LONGEST_EMAIL = 100
+
 export function NewCustomerForm({ onCreated, onCancel }: Props) {
   const form = useRef<HTMLFormElement>(null)
   const [businessType, setBusinessType] = useState<BusinessType | null>(null)
-  const [salesError, setSalesError] = useState<string>()
+  /** Mistakes found here, so nothing was sent. */
+  const [ownErrors, setOwnErrors] = useState<Record<string, string>>({})
   const create = useCreateCustomer(onCreated)
-  const errors = fieldErrors(create.error)
+  const errors = { ...fieldErrors(create.error), ...ownErrors }
   const busy = create.isPending
 
   useEffect(() => {
-    if (salesError || Object.keys(errors).length > 0) {
+    if (Object.keys(errors).length > 0) {
       form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus()
     }
-  }, [create.error, salesError])
+  }, [create.error, ownErrors])
 
   const send = () => {
     if (!form.current) {
@@ -35,17 +39,25 @@ export function NewCustomerForm({ onCreated, onCancel }: Props) {
     const typed = new FormData(form.current)
     const sales = String(typed.get('annualSales'))
     const annualSales = parseMoneyInput(sales)
+    const contactEmail = String(typed.get('contactEmail')).trim()
+
+    const mistakes: Record<string, string> = {}
     if (sales.trim() !== '' && annualSales === null) {
+      mistakes.annualSales = 'Enter an amount in dollars, for example 500,000.'
+    }
+    if (contactEmail.length > LONGEST_EMAIL) {
+      mistakes.contactEmail = `Use at most ${LONGEST_EMAIL} characters.`
+    }
+    setOwnErrors(mistakes)
+    if (Object.keys(mistakes).length > 0) {
       create.reset()
-      setSalesError('Enter an amount in dollars, for example 500,000.')
       return
     }
-    setSalesError(undefined)
     create.start({
       businessName: String(typed.get('businessName')),
       businessType,
       annualSales: annualSales ?? '',
-      contactEmail: String(typed.get('contactEmail')),
+      contactEmail,
     })
   }
 
@@ -80,7 +92,7 @@ export function NewCustomerForm({ onCreated, onCancel }: Props) {
         label="Yearly sales"
         name="annualSales"
         hint="The main price grows with the sales of the business."
-        error={salesError ?? errors.annualSales}
+        error={errors.annualSales}
         prefix="$"
         inputProps={{
           inputMode: 'decimal',

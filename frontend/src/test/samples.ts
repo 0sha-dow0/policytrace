@@ -1,4 +1,5 @@
 import type { Customer } from '../customers/customers'
+import { isZero } from '../format/money'
 import type { PolicyDocument, Signature } from '../documents/documents'
 import type { Payment, PaymentCheck } from '../payments/payments'
 import type { Policy, PolicySummary } from '../policies/policies'
@@ -163,7 +164,25 @@ export const withdrawnPolicy: Policy = {
   documents: [aDocument({ status: 'CLOSED' })],
 }
 
+/** Every charge is taken back by a reversal, and what was signed stays signed. */
+export const withdrawnAfterSigning: Policy = {
+  ...withdrawnPolicy,
+  version: 3,
+  documents: [signed],
+  openLines: [
+    ...unpaidPolicy.openLines,
+    ...unpaidPolicy.openLines.map((line) => ({
+      ...line,
+      id: line.id + 10,
+      type: 'REVERSAL',
+      amount: `-${line.amount}`,
+    })),
+  ],
+}
+
+/** As in the list, where a payment under way still counts as unpaid. */
 export function summaryOf(policy: Policy): PolicySummary {
+  const { amountDue, inProgress, credit } = policy.account
   return {
     id: policy.id,
     number: policy.number,
@@ -171,7 +190,7 @@ export function summaryOf(policy: Policy): PolicySummary {
     customerName: policy.customer.businessName,
     startDate: policy.startDate,
     endDate: policy.endDate,
-    amountDue: policy.account.amountDue,
-    credit: policy.account.credit,
+    amountDue: isZero(amountDue) ? inProgress : amountDue,
+    credit,
   }
 }

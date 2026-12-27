@@ -84,8 +84,8 @@ function forBroker(policy: Policy): NextStep {
       yourTurn: false,
       title: 'Waiting for the customer to pay',
       text:
-        `${businessName} opened the payment page for ${formatMoney(policy.account.inProgress)}. ` +
-        'The policy becomes active once Stripe confirms the payment.',
+        `${businessName} has started a payment of ${formatMoney(policy.account.inProgress)} and has not finished it. ` +
+        'The policy becomes active once it is paid.',
     }
   }
   if (policy.status === 'AWAITING_PAYMENT') {
