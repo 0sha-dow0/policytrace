@@ -59,8 +59,9 @@ class AddedCoverages {
 	private final BusinessClock clock;
 
 	AddedCoverages(Policies policies, CoverageRepository coverages, CoverageVersionRepository versions,
-			PolicyCharges charges, PolicyEvents events, PolicyDocuments documents, SigningService signing, Ledger ledger,
-			PolicyViews views, IdempotencyKeys keys, TransactionTemplate transaction, BusinessClock clock) {
+			PolicyCharges charges, PolicyEvents events, PolicyDocuments documents, SigningService signing,
+			Ledger ledger, PolicyViews views, IdempotencyKeys keys, TransactionTemplate transaction,
+			BusinessClock clock) {
 		this.policies = policies;
 		this.coverages = coverages;
 		this.versions = versions;

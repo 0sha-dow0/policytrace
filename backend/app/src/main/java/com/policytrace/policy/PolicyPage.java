@@ -7,6 +7,8 @@ import java.util.List;
 
 import com.policytrace.ledger.EntryType;
 import com.policytrace.payment.PaymentStatus;
+import com.policytrace.pricing.BusinessType;
+import com.policytrace.pricing.CoverageLimit;
 import com.policytrace.signing.DocumentType;
 import com.policytrace.signing.SignatureStatus;
 import com.policytrace.signing.SigningMethod;
@@ -14,6 +16,7 @@ import com.policytrace.signing.SigningMethod;
 /**
  * Everything on the page of one policy. The names are the contract with the frontend.
  *
+ * @param pricedWith what the main price is calculated from, as saved on this policy
  * @param annualTotal the yearly prices of all coverages that are not withdrawn
  * @param refunds always empty until the refund package fills it
  * @param cancellation always null until then
@@ -21,11 +24,15 @@ import com.policytrace.signing.SigningMethod;
  */
 public record PolicyPage(long id, String number, long version, PolicyStatus status, CustomerPart customer,
 		LocalDate startDate, LocalDate endDate, int termDays, BigDecimal limitAmount, String basePriceFormula,
-		BigDecimal annualTotal, List<CoveragePart> coverages, AccountPart account, List<LinePart> openLines,
+		PricedWith pricedWith, BigDecimal annualTotal, List<CoveragePart> coverages, AccountPart account, List<LinePart> openLines,
 		List<DocumentPart> documents, List<PaymentPart> payments, List<Object> refunds, Object cancellation,
 		List<PolicyEvents.Corrected> corrections) {
 
 	public record CustomerPart(long id, String businessName, String contactEmail) {
+	}
+
+	/** Never from the customer, whose values can be from a later policy. A correction starts with these. */
+	public record PricedWith(BigDecimal annualSales, BusinessType businessType, CoverageLimit limit) {
 	}
 
 	/** @param documentId the document of this coverage that waits for its signature, or null */

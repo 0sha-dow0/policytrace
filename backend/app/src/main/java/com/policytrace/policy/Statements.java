@@ -49,7 +49,8 @@ public class Statements {
 	 * @param balance the total up to this line
 	 */
 	public record Line(Kind kind, long id, LocalDate date, EntryType type, String title, LocalDate effectiveDate,
-			BigDecimal amount, String formula, Long reversesId, SettledBy settledBy, String reason, BigDecimal balance) {
+			BigDecimal amount, String formula, Long reversesId, SettledBy settledBy, String reason,
+			BigDecimal balance) {
 
 		private Line with(BigDecimal newBalance) {
 			return new Line(kind, id, date, type, title, effectiveDate, amount, formula, reversesId, settledBy, reason,

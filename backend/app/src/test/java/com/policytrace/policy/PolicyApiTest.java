@@ -74,8 +74,8 @@ class PolicyApiTest {
 		JsonNode page = story.page();
 
 		assertThat(page.propertyNames()).containsExactly("id", "number", "version", "status", "customer",
-				"startDate", "endDate", "termDays", "limitAmount", "basePriceFormula", "annualTotal", "coverages", "account",
-				"openLines", "documents", "payments", "refunds", "cancellation", "corrections");
+				"startDate", "endDate", "termDays", "limitAmount", "basePriceFormula", "pricedWith", "annualTotal", "coverages",
+				"account", "openLines", "documents", "payments", "refunds", "cancellation", "corrections");
 		assertThat(page.get("number").stringValue()).matches("GL-1\\d{5}");
 		assertThat(page.get("status").stringValue()).isEqualTo("AWAITING_SIGNATURE");
 		assertThat(page.get("annualTotal").stringValue()).isEqualTo("10325.00");
@@ -114,6 +114,8 @@ class PolicyApiTest {
 
 		assertThat(story.page().get("basePriceFormula").stringValue())
 			.isEqualTo("$500,000.00 / 1,000 x $14.60 x 1.0 = $7,300.00");
+		assertThat(story.page().get("pricedWith").toString())
+			.isEqualTo("{\"annualSales\":\"500000.00\",\"businessType\":\"RESTAURANT\",\"limit\":\"ONE_MILLION\"}");
 		story.signed(docusign);
 		assertThat(story.page().get("account").get("amountDue").stringValue()).isEqualTo("7300.00");
 	}

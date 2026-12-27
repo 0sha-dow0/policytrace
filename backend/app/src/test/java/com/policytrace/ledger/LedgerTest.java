@@ -211,7 +211,8 @@ class LedgerTest {
 
 		jdbc.sql("update coverages set annual_price = 3650.00 where id = ?").param(addOn).update();
 		inTransaction(correct);
-		assertThat(ledger.entries(policy.id)).extracting(LedgerEntry::type, LedgerEntry::amount, LedgerEntry::reversesId)
+		assertThat(ledger.entries(policy.id))
+			.extracting(LedgerEntry::type, LedgerEntry::amount, LedgerEntry::reversesId)
 			.containsExactly(tuple(ENDORSEMENT, new BigDecimal("1000.00"), null),
 					tuple(REVERSAL, new BigDecimal("-1000.00"), first.id()),
 					tuple(REBILL, new BigDecimal("2000.00"), null));
