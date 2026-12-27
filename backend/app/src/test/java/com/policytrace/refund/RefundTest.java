@@ -256,6 +256,30 @@ class RefundTest {
 		assertThat(story.account()).isEqualTo("due 0.00, credit 0.00, in progress 0.00");
 	}
 
+	/** The first card no longer works at all. Without a new request, the customer's money would be stuck. */
+	@Test
+	void afterAFailedRefundOnACancelledPolicyTheCustomerCanChooseAnotherCard() {
+		story.addHiredAuto(JUN_15);
+		long mastercard = story.payWith(MASTERCARD);
+		story.cancel(300, "INSURER");
+		assertThat(error(story.approveCredit(), 409, "NOT_POSSIBLE_NOW")).as("the refund still waits for a card")
+			.isEqualTo("There is no open credit to refund.");
+		stripe.refundsGo(part -> FAILED);
+		story.confirm(VISA);
+		assertThat(story.account()).isEqualTo("due 0.00, credit 975.00, in progress 0.00");
+		stripe.reset();
+
+		JsonNode page = ok(story.approveCredit());
+
+		assertThat(page.get("status").stringValue()).isEqualTo("CANCELLED");
+		assertThat(page.get("refunds")).extracting(refund -> refund.get("status").stringValue() + " "
+				+ refund.get("amount").stringValue()).containsExactly("WAITING_FOR_CARD 975.00", "FAILED 975.00");
+		assertThat(story.confirm(MASTERCARD).get("status").stringValue()).isEqualTo("SUCCEEDED");
+		assertThat(stripe.refunded(mastercard)).isEqualTo(new BigDecimal("975.00"));
+		assertThat(stripe.refunded(visa)).isZero();
+		assertThat(story.account()).isEqualTo("due 0.00, credit 0.00, in progress 0.00");
+	}
+
 	@Test
 	void aFailedRefundCannotBeSentAgainAfterTheAmountChanged() {
 		aCreditOf35();

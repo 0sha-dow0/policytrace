@@ -19,6 +19,7 @@ export function PolicyChanges({ policy, focusAfterChange }: Props) {
   const shared = { policy, focusAfterChange }
   const { status } = policy
   const isActive = status === 'ACTIVE'
+  const isCancelled = status === 'CANCELLED'
   if (status === 'WITHDRAWN') {
     return null
   }
@@ -46,7 +47,9 @@ export function PolicyChanges({ policy, focusAfterChange }: Props) {
         <ChangeButton
           {...shared}
           label="Refund credit"
-          possible={(isActive || status === 'EXPIRED') && !isZero(policy.account.credit) && !openRefund(policy)}
+          possible={
+            (isActive || isCancelled || status === 'EXPIRED') && !isZero(policy.account.credit) && !openRefund(policy)
+          }
           dialog={(controls) => (
             <ChangeDialog
               {...controls}
@@ -57,7 +60,10 @@ export function PolicyChanges({ policy, focusAfterChange }: Props) {
               confirm={`Refund ${formatMoney(controls.policy.account.credit)}`}
             >
               The whole credit of {formatMoney(controls.policy.account.credit)} goes back to a card. The customer
-              chooses which one. Without a refund, the credit lowers the next bill.
+              chooses which one.{' '}
+              {isCancelled
+                ? 'It can be another card than last time.'
+                : 'Without a refund, the credit lowers the next bill.'}
             </ChangeDialog>
           )}
         />
