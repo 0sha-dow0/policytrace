@@ -1,6 +1,6 @@
 # Integration evidence
 
-Everything here comes from one run on Dec 27, 2026, against the real **Stripe sandbox** and the real **DocuSign developer sandbox**, with the finished version of the app on a Mac and a new database. All people and amounts are made up. No real money moved.
+Everything here comes from one run on Dec 27, 2026, against the real **Stripe sandbox** and the real **DocuSign developer sandbox**, with the app running on a Mac and a new database. A few texts changed later the same day, so the live site can look slightly different. All people and amounts are made up. No real money moved.
 
 ## What Stripe and DocuSign say about it
 

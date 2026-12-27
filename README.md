@@ -163,9 +163,10 @@ cd backend && set -a && source ../.env && set +a && ./mvnw -pl app -am spring-bo
 cd backend && ./mvnw -B verify
 cd frontend && npm test
 cd frontend && npx playwright install chromium && npm run e2e -- --project=chromium
+cd frontend && npm run e2e -- --project=reset --no-deps
 ```
 
-The browser tests need the version with fakes running. Set `DEMO_BROKER_PASSWORD` and `DEMO_POLICYHOLDER_PASSWORD` to the same values in both terminals first.
+The browser tests need the version with fakes running. The last command tests the demo reset, which deletes all data of that version. Set `DEMO_BROKER_PASSWORD` and `DEMO_POLICYHOLDER_PASSWORD` to the same values in both terminals first.
 
 ## Trade-offs and limits
 
