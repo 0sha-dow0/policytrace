@@ -1,5 +1,8 @@
 package com.policytrace.payment;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.policytrace.auth.AppUser;
 import com.policytrace.web.RequestKey;
 
+@Tag(name = "Payments")
 @RestController
 @RequestMapping("/api")
 class PaymentController {
@@ -23,6 +27,7 @@ class PaymentController {
 		this.payments = payments;
 	}
 
+	@Operation(summary = "Open the Stripe page to pay everything that is due (policyholder)")
 	@PostMapping("/policies/{id}/payments")
 	@ResponseStatus(HttpStatus.CREATED)
 	PaymentService.Link pay(@AuthenticationPrincipal AppUser user, @PathVariable long id,
@@ -30,6 +35,7 @@ class PaymentController {
 		return payments.pay(user, id, new RequestKey(user.id(), key, "POST /api/policies/" + id + "/payments"));
 	}
 
+	@Operation(summary = "One payment. While it is under way, Stripe is asked first")
 	@GetMapping("/payments/{id}")
 	PaymentService.PaymentView payment(@AuthenticationPrincipal AppUser user, @PathVariable long id) {
 		return payments.view(user, id);

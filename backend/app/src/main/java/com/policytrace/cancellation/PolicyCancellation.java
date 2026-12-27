@@ -36,7 +36,7 @@ import com.policytrace.web.RequestKey;
 
 /** Ends an active policy before its end date (SPEC 4.6). */
 @Service
-class PolicyCancellation {
+public class PolicyCancellation {
 
 	private final Policies policies;
 
@@ -94,7 +94,7 @@ class PolicyCancellation {
 		});
 	}
 
-	PolicyPage cancel(AppUser broker, long policyId, CancellationRequest request, RequestKey key) {
+	public PolicyPage cancel(AppUser broker, long policyId, CancellationRequest request, RequestKey key) {
 		// 1. Everything that can be refused is refused before Stripe is asked to close anything.
 		Optional<PolicyPage> firstAnswer = transaction.execute(status -> {
 			Policy policy = policies.lock(broker, policyId);

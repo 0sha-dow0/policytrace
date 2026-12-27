@@ -60,7 +60,7 @@ class RefundAnswers {
 				return;
 			}
 			RefundPart part = parts.findById(partId).orElseThrow();
-			if (part.isAttempt(attempt) && part.answered(state, clock.now())) {
+			if (part.isAttempt(attempt) && part.answered(state, clock.shownTime())) {
 				follow(part);
 			}
 		});
@@ -69,7 +69,7 @@ class RefundAnswers {
 	private void follow(RefundPart part) {
 		Refund refund = refunds.findById(part.getRefundId()).orElseThrow();
 		List<RefundPart> all = parts.findByRefundIdOrderById(refund.getId());
-		refund.follow(all.stream().map(RefundPart::getStatus).toList(), clock.now());
+		refund.follow(all.stream().map(RefundPart::getStatus).toList(), clock.shownTime());
 		if (part.getStatus() == RefundPartStatus.FAILED) {
 			Map<String, Object> details = new HashMap<>(
 					Map.of("refund", refund.getId(), "part", part.getId(), "amount", part.getAmount()));

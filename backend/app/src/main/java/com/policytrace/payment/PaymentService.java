@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -24,6 +26,7 @@ import com.policytrace.payment.PaymentGateway.Message;
 import com.policytrace.payment.PaymentGateway.Page;
 import com.policytrace.payment.PaymentGateway.PageRequest;
 import com.policytrace.payment.PaymentGateway.PageState;
+import com.policytrace.payment.PaymentGateway.Receipt;
 import com.policytrace.policy.Policies;
 import com.policytrace.policy.Policy;
 import com.policytrace.policy.PolicyStatus;
@@ -39,6 +42,7 @@ import com.policytrace.web.RequestKey;
 @Service
 public class PaymentService {
 
+	@Schema(name = "PaymentLink")
 	record Link(long id, String url) {
 	}
 
@@ -137,7 +141,18 @@ public class PaymentService {
 				.notPossibleNow("This amount is too small to pay by card. It is added to your next payment.");
 		}
 		return payments.save(new Payment(policy.getId(), amount,
-				lines.stream().map(LedgerEntry::id).collect(Collectors.toSet()), clock.now()));
+				lines.stream().map(LedgerEntry::id).collect(Collectors.toSet()), clock.shownTime()));
+	}
+
+	/**
+	 * For demo data: saves money that was taken at Stripe before, without its page.
+	 *
+	 * @throws IllegalStateException when it is not exactly what is open now
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void saveDemo(long policyId, Receipt receipt) {
+		Payment payment = reserveOpenLines(policies.lock(policyId)).markDemo();
+		answers.save(payment.getId(), new PageState(PageState.Status.PAID, null, receipt), null, null);
 	}
 
 	/** Empty when another copy of the server got the page while we heard nothing. */

@@ -9,6 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.http.HttpResponse;
 import java.util.stream.Stream;
 
+import tools.jackson.databind.JsonNode;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -42,12 +44,15 @@ class AccessTest {
 
 	long payment;
 
+	JsonNode entry;
+
 	Story mine;
 
 	@BeforeEach
 	void twoCustomers() {
 		if (theirs == null) {
 			theirs = new Story(port).issued().signed(docusign);
+			entry = theirs.page().get("openLines").get(0).get("id");
 			payment = theirs.pressPay();
 			mine = new Story(port).issued();
 		}
@@ -55,7 +60,8 @@ class AccessTest {
 
 	static Stream<String> forEveryone() {
 		return Stream.of("GET /api/policies/{policy}", "GET /api/policies/{policy}/documents",
-				"GET /api/policies/{policy}/statement",
+				"GET /api/policies/{policy}/statement", "GET /api/policies/{policy}/history",
+				"GET /api/ledger-entries/{entry}/explanation",
 				"POST /api/documents/{document}/refresh-signature", "GET /api/payments/{payment}");
 	}
 
@@ -69,7 +75,8 @@ class AccessTest {
 				"POST /api/policies/{policy}/coverages", "POST /api/policies/{policy}/coverages/preview",
 				"POST /api/coverages/{coverage}/withdraw", "POST /api/coverages/{coverage}/corrections",
 				"POST /api/coverages/{coverage}/corrections/preview", "POST /api/policies/{policy}/price-corrections",
-				"POST /api/policies/{policy}/price-corrections/preview", "POST /api/customers/{customer}/corrections");
+				"POST /api/policies/{policy}/price-corrections/preview", "POST /api/customers/{customer}/corrections",
+				"GET /api/integration-events", "POST /api/demo/reset");
 	}
 
 	static Stream<String> forPolicyholders() {
@@ -129,6 +136,7 @@ class AccessTest {
 	void aRecordThatDoesNotExistIsNotFoundForTheBrokerToo() {
 		for (String path : new String[] { "GET /api/policies/999999", "GET /api/policies/999999/documents",
 				"GET /api/payments/999999", "POST /api/policies/999999/withdraw",
+				"GET /api/policies/999999/history", "GET /api/ledger-entries/999999/explanation",
 				"POST /api/documents/999999/refresh-signature", "POST /api/documents/999999/paper-signature" }) {
 			error(call(mine.broker, path), 404, "NOT_FOUND");
 		}
@@ -174,6 +182,7 @@ class AccessTest {
 		return path.replace("{policy}", String.valueOf(theirs.policyId))
 			.replace("{document}", String.valueOf(theirs.documentId))
 			.replace("{payment}", String.valueOf(payment))
+			.replace("{entry}", entry.toString())
 			.replace("{customer}", String.valueOf(theirs.customerId))
 			.replace("{coverage}", theirs.page().get("coverages").get(0).get("id").toString());
 	}

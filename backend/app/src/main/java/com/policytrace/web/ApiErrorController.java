@@ -3,6 +3,8 @@ package com.policytrace.web;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 
+import io.swagger.v3.oas.annotations.Hidden;
+
 import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Replaces Spring Boot's default error page so even container-level errors use {@link ApiError}. */
+@Hidden
 @RestController
 class ApiErrorController implements ErrorController {
 

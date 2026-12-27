@@ -65,9 +65,12 @@ public record PolicyPage(long id, String number, long version, PolicyStatus stat
 	public record SignaturePart(SignatureStatus status, SigningMethod method, Instant signedAt) {
 	}
 
-	/** @param reason why it failed or was closed */
+	/**
+	 * @param reason why it failed or was closed
+	 * @param demo loaded as demo data, so Stripe shows another date
+	 */
 	public record PaymentPart(long id, BigDecimal amount, PaymentStatus status, Instant createdAt,
-			Instant completedAt, String cardBrand, String cardLast4, String reason) {
+			Instant completedAt, String cardBrand, String cardLast4, String reason, boolean demo) {
 	}
 
 }

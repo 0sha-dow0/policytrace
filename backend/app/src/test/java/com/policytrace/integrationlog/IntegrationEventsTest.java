@@ -68,6 +68,30 @@ class IntegrationEventsTest {
 			.isInstanceOf(IllegalTransactionStateException.class);
 	}
 
+	@Test
+	void theLogIsReadInPagesOfFifty() {
+		for (int i = 1; i <= 101; i++) {
+			log.sent(IntegrationLog.DOCUSIGN, "check", id, i % 2 == 0, "Number " + i);
+		}
+
+		IntegrationEvents.Page newest = log.page(Long.MAX_VALUE);
+		IntegrationEvents.Page older = log.page(newest.next());
+
+		assertThat(newest.events()).hasSize(50);
+		assertThat(newest.events().getFirst()).satisfies(event -> {
+			assertThat(event.service() + " " + event.direction() + " " + event.action() + " " + event.externalId() + " "
+					+ event.result() + " " + event.summary())
+				.isEqualTo("service:docusign OUT check " + id + " FAILED Number 101");
+			assertThat(event.createdAt()).isNotNull();
+		});
+		assertThat(newest.events().getLast().summary()).isEqualTo("Number 52");
+		assertThat(older.events().getFirst().summary()).isEqualTo("Number 51");
+		assertThat(older.events().getLast().summary()).isEqualTo("Number 2");
+		long first = jdbc.sql("select min(id) from integration_events").query(Long.class).single();
+		assertThat(log.page(first + 50).next()).as("exactly one full page left").isNull();
+		assertThat(log.page(first).events()).isEmpty();
+	}
+
 	private boolean receive(String service) {
 		return transaction.execute(status -> log.received(service, "paid", id, "Payment 1"));
 	}

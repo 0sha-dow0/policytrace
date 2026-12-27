@@ -24,7 +24,7 @@ import com.policytrace.web.RequestKey;
 
 /** Adds a coverage to an active policy. Nothing is charged before the customer has signed it. */
 @Service
-class AddedCoverages {
+public class AddedCoverages {
 
 	/** What the customer will pay for it once it is signed. The names are the contract with the frontend. */
 	record Preview(String code, String name, BigDecimal annualPrice, LocalDate effectiveDate, BigDecimal charge,
@@ -90,7 +90,7 @@ class AddedCoverages {
 		});
 	}
 
-	PolicyPage add(AppUser broker, long policyId, long version, AddOn addOn, LocalDate effectiveDate, RequestKey key) {
+	public PolicyPage add(AppUser broker, long policyId, long version, AddOn addOn, LocalDate effectiveDate, RequestKey key) {
 		return keys.once(key, HttpStatus.CREATED, PolicyPage.class, () -> {
 			Policy policy = policies.lock(broker, policyId);
 			policy.checkVersion(version);

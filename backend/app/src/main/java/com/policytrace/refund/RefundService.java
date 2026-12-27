@@ -11,6 +11,8 @@ import org.slf4j.LoggerFactory;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.policytrace.BusinessClock;
@@ -161,6 +163,28 @@ public class RefundService {
 			});
 			return sendAndView(refundId);
 		});
+	}
+
+	/**
+	 * For demo data: saves a refund that was made at Stripe before. It went to the first payment of the policy.
+	 *
+	 * @throws IllegalStateException when it is not exactly what the customer gets back now
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void saveDemo(AppUser customer, long policyId, BigDecimal amount, RefundState state) {
+		policies.lock(policyId);
+		Refund refund = refunds.findOpen(policyId).orElseThrow();
+		if (refund.getAmount().compareTo(amount) != 0) {
+			throw new IllegalStateException(
+					"Stripe sent back " + amount + ", but our refund is " + refund.getAmount() + ".");
+		}
+		refund.markDemo();
+		RefundPart part = parts.saveAndFlush(new RefundPart(refund.getId(),
+				payments.findSuccessful(policyId).getFirst().getId(), amount, clock.shownTime()));
+		follow(refund, List.of(part));
+		events.byPerson(policyId, EventType.REFUND_CONFIRMED, customer.id(), null,
+				Map.of("refund", refund.getId(), "amount", amount));
+		answers.save(part.getId(), part.getCreatedAt(), state, null);
 	}
 
 	/** Sends the parts that failed again. Each becomes a new refund at Stripe. */
