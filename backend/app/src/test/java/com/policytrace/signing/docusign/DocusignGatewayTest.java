@@ -53,6 +53,8 @@ class DocusignGatewayTest {
 	static final Answer CANNOT_CANCEL = new Answer(400,
 			"{\"errorCode\":\"ENVELOPE_CANNOT_VOID_INVALID_STATE\",\"message\":\"owner@maplestreet.example\"}");
 
+	static final String UNKNOWN_ENVELOPE = "{\"errorCode\":\"ENVELOPE_DOES_NOT_EXIST\",\"message\":\"x\"}";
+
 	static KeyPair keys;
 
 	final LocalServer docusign = new LocalServer();
@@ -212,6 +214,39 @@ class DocusignGatewayTest {
 	}
 
 	@Test
+	void anEnvelopeThatDocusignDoesNotHaveCountsAsCancelled() {
+		api = request -> new Answer(404, UNKNOWN_ENVELOPE);
+
+		assertThat(gateway.check("env-1")).isEqualTo(new State(State.Status.CANCELLED, null));
+
+		assertThat(log.last()).isEqualTo(new RecordingLog.Entry("service:docusign", "Check signature", "env-1", true,
+				"DocuSign does not have the document any more."));
+	}
+
+	@Test
+	void cancellingAnEnvelopeThatDocusignDoesNotHaveIsFine() {
+		api = request -> new Answer(404, UNKNOWN_ENVELOPE);
+
+		gateway.cancel("env-1", "Withdrawn");
+	}
+
+	/** Otherwise a mistake on our side could make a signed document look unsigned. */
+	@ParameterizedTest
+	@CsvSource(delimiter = '|',
+			value = { "404 | {}", "404 | ''", "404 | <html>Not found</html>",
+					"404 | {\"errorCode\":\"RESOURCE_NOT_FOUND\",\"message\":\"ENVELOPE_DOES_NOT_EXIST\"}",
+					"400 | {\"errorCode\":\"USER_DOES_NOT_BELONG_TO_SPECIFIED_ACCOUNT\"}",
+					"401 | {\"errorCode\":\"USER_LACKS_MEMBERSHIP\"}",
+					"401 | {\"errorCode\":\"AUTHORIZATION_INVALID_TOKEN\"}", "403 | {}",
+					"500 | {\"errorCode\":\"ENVELOPE_DOES_NOT_EXIST\"}" })
+	void anyOtherErrorSaysNothingAboutTheDocument(int status, String body) {
+		api = request -> new Answer(status, body);
+
+		assertUnavailable(() -> gateway.check("env-1"));
+		assertUnavailable(() -> gateway.cancel("env-1", "Withdrawn"));
+	}
+
+	@Test
 	void keepsTheTokenForLaterRequests() {
 		api = request -> new Answer(200, WAITING);
 
@@ -263,6 +298,21 @@ class DocusignGatewayTest {
 		assertUnavailable(() -> gateway.check("env-1"));
 
 		assertThat(log.last().summary()).isEqualTo("The account is not in the DocuSign sandbox.");
+		assertThat(docusign.requests()).extracting(Request::path).containsExactly("/oauth/token", "/oauth/userinfo");
+	}
+
+	@Test
+	void neverAsksAboutADocumentInAnAccountThatIsNotOurs() {
+		docusign.answer(request -> switch (request.path()) {
+			case "/oauth/token" -> new Answer(200, "{\"access_token\":\"t\",\"expires_in\":3600}");
+			case "/oauth/userinfo" -> new Answer(200,
+					"{\"accounts\":[{\"account_id\":\"other\",\"base_uri\":\"" + docusign.address() + "\"}]}");
+			default -> new Answer(404, UNKNOWN_ENVELOPE);
+		});
+
+		assertUnavailable(() -> gateway.check("env-1"));
+
+		assertThat(log.last().summary()).isEqualTo("The user has no account with the id in DOCUSIGN_ACCOUNT_ID.");
 		assertThat(docusign.requests()).extracting(Request::path).containsExactly("/oauth/token", "/oauth/userinfo");
 	}
 

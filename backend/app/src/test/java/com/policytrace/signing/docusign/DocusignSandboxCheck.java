@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,14 @@ class DocusignSandboxCheck {
 		gateway.cancel(envelopeId, "Sandbox test");
 		assertThat(gateway.check(envelopeId)).isEqualTo(new State(State.Status.CANCELLED, null));
 		gateway.cancel(envelopeId, "Cancelling twice");
+	}
+
+	@Test
+	void anEnvelopeThatDoesNotExistCountsAsCancelled() {
+		String madeUp = UUID.randomUUID().toString();
+
+		assertThat(gateway.check(madeUp)).isEqualTo(new State(State.Status.CANCELLED, null));
+		gateway.cancel(madeUp, "Nothing to cancel");
 	}
 
 	@Test
