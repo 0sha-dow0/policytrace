@@ -1,5 +1,6 @@
 package com.policytrace.refund;
 
+import static com.policytrace.ChangeStory.text;
 import static com.policytrace.Story.key;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -8,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -65,6 +67,8 @@ class RefundRandomTest {
 
 	int retried;
 
+	int previewed;
+
 	@AfterEach
 	void stripeWorksAgain() {
 		stripe.reset();
@@ -92,8 +96,9 @@ class RefundRandomTest {
 				throw new AssertionError("Seed " + seed + " after " + steps + ": " + problem.getMessage(), problem);
 			}
 		}
-		assertThat(List.of(sentBack > 100, retried > 20, splits > 5))
-			.as("%d refunds, %d sent again, %d splits: with few of them the test proves little", sentBack, retried, splits)
+		assertThat(List.of(sentBack > 100, retried > 20, splits > 5, previewed > 100))
+			.as("%d refunds, %d sent again, %d splits, %d corrections: with few of them the test proves little", sentBack,
+					retried, splits, previewed)
 			.doesNotContain(false);
 	}
 
@@ -111,12 +116,14 @@ class RefundRandomTest {
 			}
 			case 1 -> {
 				String code = story.coverage(RefundStory.LIQUOR) == null ? RefundStory.AUTO : oneOf(ADD_ONS);
-				return "correct date "
-						+ answered(story.correctDate(code, story.version(), RefundStory.day(random.nextInt(365))));
+				String date = RefundStory.day(random.nextInt(365));
+				return "correct date " + asPreviewed(story.previewDate(code, date),
+						() -> story.correctDate(code, story.version(), date));
 			}
 			case 2 -> {
-				return "correct price "
-						+ answered(story.correctPrice(story.version(), "annualSales", (200 + random.nextInt(100)) + "000.00"));
+				String sales = (200 + random.nextInt(100)) + "000.00";
+				return "correct price " + asPreviewed(story.previewPrice("annualSales", sales),
+						() -> story.correctPrice(story.version(), "annualSales", sales));
 			}
 			case 3 -> {
 				return pay();
@@ -136,6 +143,21 @@ class RefundRandomTest {
 				return sendBack();
 			}
 		}
+	}
+
+	/** The steps in the preview add up to what the account says after the real correction. */
+	private int asPreviewed(HttpResponse<String> preview, Supplier<HttpResponse<String>> correction) {
+		int answer = answered(correction.get());
+		assertThat(preview.statusCode()).as("the preview refuses the same").isEqualTo(answer);
+		if (answer == 200) {
+			previewed++;
+			JsonNode steps = RefundStory.JSON.readTree(preview.body());
+			BigDecimal after = new BigDecimal(text(steps, "amountDueAfter")).subtract(new BigDecimal(text(steps, "creditAfter")));
+			assertThat(CorrectionSettlesEverythingTest.sumOfSteps(steps)).as("the steps in the preview")
+				.isEqualByComparingTo(after)
+				.isEqualByComparingTo(text(story.statement(), "balance"));
+		}
+		return answer;
 	}
 
 	private String pay() {

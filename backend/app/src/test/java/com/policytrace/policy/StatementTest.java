@@ -2,6 +2,7 @@ package com.policytrace.policy;
 
 import static com.policytrace.ChangeStory.AUTO;
 import static com.policytrace.ChangeStory.text;
+import static com.policytrace.Story.created;
 import static com.policytrace.Story.ok;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -63,6 +64,21 @@ class StatementTest {
 				  "reason": "Wrong date entered", "balance": "-1000.00" }
 				""".formatted(lines.get(4).get("id").longValue(), charge)));
 		assertThat(text(lines.get(5), "effectiveDate")).isEqualTo("2026-06-08");
+	}
+
+	/** The reason is about how it was signed, not about the charge. */
+	@Test
+	void aChargeDoesNotShowTheReasonOfAPaperSignature() {
+		ChangeStory story = new ChangeStory(port, docusign, stripe).issued2026();
+		ok(story.signOnPaper(story.broker, 0));
+		story.paid(stripe);
+		story.documentId = created(story.add(story.version(), AUTO, "2026-06-15")).get("documents").get(0).get("id").longValue();
+		ok(story.signOnPaper(story.broker, story.version()));
+		ok(story.correctDate(AUTO, story.version(), "2026-06-08"));
+
+		assertThat(story.statement().get("lines")).extracting(line -> text(line, "type") + ": " + text(line, "reason"))
+			.containsExactly("PREMIUM: null", "null: null", "ENDORSEMENT: null", "REVERSAL: Wrong date entered",
+					"REBILL: Wrong date entered");
 	}
 
 	@Test

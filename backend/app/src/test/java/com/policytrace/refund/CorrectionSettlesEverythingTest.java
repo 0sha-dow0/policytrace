@@ -15,6 +15,8 @@ import static com.policytrace.refund.RefundStory.day;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -235,6 +237,11 @@ class CorrectionSettlesEverythingTest {
 		paidAddOnFrom(JUN_15);
 		cancel(MAR_1, "CUSTOMER");
 		story.confirmSplit();
+		JsonNode preview = ok(story.previewDate(AUTO, day(FEB_1)));
+		assertThat(List.of(text(preview, "openBefore"), text(preview, "difference"),
+				text(preview, "cancellationCreditChange"), text(preview, "cancellationFeeChange"),
+				text(preview, "amountDueAfter")))
+			.containsExactly("0.00", "670.00", "-530.00", "153.00", "293.00");
 
 		correctDate(FEB_1);
 
@@ -353,10 +360,18 @@ class CorrectionSettlesEverythingTest {
 
 	private void assertResult(JsonNode preview) {
 		BigDecimal balance = assertTheStatementAddsUp();
+		assertThat(sumOfSteps(preview)).as("the steps in the preview add up").isEqualByComparingTo(balance);
 		assertThat(new BigDecimal(text(preview, "amountDueAfter"))).as("due, as in the preview")
 			.isEqualByComparingTo(balance.max(BigDecimal.ZERO));
 		assertThat(new BigDecimal(text(preview, "creditAfter"))).as("credit, as in the preview")
 			.isEqualByComparingTo(balance.negate().max(BigDecimal.ZERO));
+	}
+
+	/** What was open before, and each change to it. */
+	static BigDecimal sumOfSteps(JsonNode preview) {
+		return Stream.of("openBefore", "difference", "cancellationCreditChange", "cancellationFeeChange")
+			.map(step -> new BigDecimal(text(preview, step)))
+			.reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
 
 	private void cancel(int day, String by) {

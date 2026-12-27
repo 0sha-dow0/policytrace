@@ -46,6 +46,7 @@ public class Statements {
 	/**
 	 * @param effectiveDate the first day the amount is for
 	 * @param settledBy the payment or refund that this entry was part of
+	 * @param reason why an amount was corrected, taken back or given back. A first charge has none
 	 * @param balance the total up to this line
 	 */
 	public record Line(Kind kind, long id, LocalDate date, EntryType type, String title, LocalDate effectiveDate,
@@ -122,8 +123,14 @@ public class Statements {
 					entry.coverageVersionId() == null ? "Early cancellation fee"
 							: coverageNames.get(entry.coverageVersionId()),
 					effectiveDate(entry), entry.amount(), entry.calculation().formula(), entry.reversesId(),
-					settled.get(entry.id()), reasons.get(entry.eventId()), null), entry.recordedAt()))
+					settled.get(entry.id()), isFirstCharge(entry) ? null : reasons.get(entry.eventId()), null),
+					entry.recordedAt()))
 			.toList();
+	}
+
+	/** The reason of its event would be why it was signed on paper, which says nothing about the money. */
+	private static boolean isFirstCharge(LedgerEntry entry) {
+		return entry.type() == EntryType.PREMIUM || entry.type() == EntryType.ENDORSEMENT;
 	}
 
 	/** From the calculation, so a reversal shows the old day that its formula counts from. */

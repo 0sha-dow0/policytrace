@@ -1,6 +1,7 @@
 package com.policytrace.refund;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -70,8 +71,13 @@ class RefundAnswers {
 		List<RefundPart> all = parts.findByRefundIdOrderById(refund.getId());
 		refund.follow(all.stream().map(RefundPart::getStatus).toList(), clock.now());
 		if (part.getStatus() == RefundPartStatus.FAILED) {
-			event(refund, EventType.REFUND_FAILED, part.getFailureReason(),
+			Map<String, Object> details = new HashMap<>(
 					Map.of("refund", refund.getId(), "part", part.getId(), "amount", part.getAmount()));
+			// Sending the part again gives it a new id. This one is kept here. There is none when Stripe refused.
+			if (part.getStripeRefundId() != null) {
+				details.put("stripeRefund", part.getStripeRefundId());
+			}
+			event(refund, EventType.REFUND_FAILED, part.getFailureReason(), details);
 		}
 		if (refund.getStatus() == RefundStatus.SUCCEEDED) {
 			event(refund, EventType.REFUND_SUCCEEDED, null,

@@ -167,6 +167,10 @@ class RefundTest {
 
 		assertThat(story.cards().get("cards")).extracting(card -> card.get("canTake").stringValue())
 			.containsExactly("3615.00", "1035.00");
+		assertThat(story.cards().get("cards")).extracting(card -> card.get("reason").stringValue())
+			.containsExactly(
+					"At most $3,615.00 can go back to this card, because that is what is left of what you paid with it.",
+					"At most $1,035.00 can go back to this card, because that is what you paid with it.");
 	}
 
 	@Test
@@ -236,6 +240,10 @@ class RefundTest {
 
 		assertThat(stripe.refundsOf(visa)).hasSize(1);
 		assertThat(stripe.refundsOf(mastercard)).as("a new refund, not the failed one again").hasSize(2);
+		assertThat(jdbc.sql("""
+				select details ->> 'stripeRefund' from policy_events where policy_id = ? and type = 'REFUND_FAILED'
+				""").param(story.policyId).query(String.class).list()).as("the id of the failed one is kept")
+			.containsExactly(stripe.refundsOf(mastercard).getFirst());
 		assertThat(stripe.refunded(mastercard)).isEqualTo(new BigDecimal("1000.00"));
 		assertThat(story.account()).isEqualTo("due 0.00, credit 0.00, in progress 0.00");
 		error(story.retry(story.broker, key()), 409, "NOT_POSSIBLE_NOW");

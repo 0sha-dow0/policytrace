@@ -94,9 +94,10 @@ class AuthController {
 		return me;
 	}
 
+	/** From the database, because the broker can correct the email while the customer is logged in. */
 	@GetMapping("/me")
 	MeResponse me(@AuthenticationPrincipal AppUser user) {
-		return describe(user);
+		return describe(AppUser.from(users.findById(user.id()).orElseThrow()));
 	}
 
 	private MeResponse describe(AppUser user) {
