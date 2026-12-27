@@ -2,6 +2,133 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: A correction puts payments and refunds right too (SPEC 4.4)
+
+- **Decision:** When the broker corrects a charge, everything that depends on it follows in the same step: what is due, credits, open payment pages, waiting refunds, and a cancellation's credit and fee. Payments and refunds that really happened stay as they are. Each case is a test in Milestone 4 or 5.
+- **Options considered:** Everything follows automatically; the broker adjusts payments and refunds by hand.
+- **Reason:** Owner's requirement. All records about one charge must always agree.
+
+## 2026-12-26: Fixing wrong entries (extends SPEC 4.4, 8 and 12)
+
+- **Decision:** On a signed or active policy, the broker can fix the start date of an added coverage, the yearly sales or business type, the coverage limit, and the customer's name or email. The broker types the right value in a form. The old charge is never overwritten: the app reverses it and charges the right amount, and both stay visible. Name and email involve no money, and signed documents keep the old name.
+- **Options considered:** Correct in a form and keep the old entry; overwrite the old entry. Only the start date, as in SPEC; the three others as well.
+- **Reason:** Owner's decision. Brokers make other mistakes than dates. The brief asks that the original charge and the correction both stay visible.
+- **When:** Milestone 4, after the debrief scenario works.
+
+## 2026-12-26: No database lock on payment amounts
+
+- **Decision:** The amount of a saved payment is protected in Java, not by a database trigger. The ledger keeps its protection.
+- **Options considered:** A trigger like the one on the ledger; Java only.
+- **Reason:** Owner's decision. A payment is what Stripe took, so it is not edited. Mistakes are fixed on the charges.
+
+## 2026-12-26: Amount in the policy list (SPEC 12)
+
+- **Decision:** The list shows everything that is still unpaid, also while a payment page is open.
+- **Options considered:** The amount with "payment started"; only the amount.
+- **Reason:** Owner's decision. $0.00 was misleading while the full amount was unpaid.
+
+## 2026-12-26: Who gets the payment link (SPEC 2 and 9)
+
+- **Decision:** Only the policyholder. The broker sees that a payment has started, without a link.
+- **Options considered:** Only the policyholder; both.
+- **Reason:** A broker cannot pay for a customer.
+
+## 2026-12-26: Stripe's amount must always be ours (SPEC 9)
+
+- **Decision:** A different amount must be impossible. The amount Stripe puts on a new payment page is compared with ours before the customer sees it. If they differ, the page is closed and nothing can be paid. If Stripe still reports another amount for a payment, nothing is saved and an error is shown.
+- **Options considered:** Only refuse to save it; send the money back automatically; prevent it before paying.
+- **Reason:** Owner's decision. A wrong amount would be a very serious bug.
+
+## 2026-12-26: Signature of a withdrawn policy (SPEC 5)
+
+- **Decision:** A signed document stays signed, with its date, when the policy is withdrawn. Only unsigned documents become closed.
+- **Options considered:** Keep it signed; close every document.
+- **Reason:** It is true. The policy itself says Withdrawn.
+
+## 2026-12-26: Paper signature while DocuSign is open (SPEC 10)
+
+- **Decision:** The open DocuSign request is left alone. It never counts.
+- **Options considered:** Leave it; cancel it.
+- **Reason:** Paper is for when DocuSign is down. The broker should not have to wait for it.
+
+## 2026-12-26: DocuSign's "I agree" box in tests
+
+- **Decision:** Claude may tick it in sandbox tests, for made-up customers only. All other terms and "Allow" clicks stay with the owner.
+- **Options considered:** Allow it in the sandbox; the owner does it each time.
+- **Reason:** The whole story can be tested without waiting. The integrations builder had already ticked it in its own test on this day, before this was asked.
+
+## 2026-12-26: Smallest yearly price (SPEC 3)
+
+- **Decision:** A main yearly price under $0.50 is refused with "These sales are too low to price." This replaces the $0.00 rule.
+- **Options considered:** Refuse at the quote; explain it when paying.
+- **Reason:** Stripe refuses payments under $0.50. Nobody should get a policy they cannot pay for.
+
+## 2026-12-26: Yearly total on the policy page (SPEC 8 and 12)
+
+- **Decision:** The policy answer has one more field, the yearly total of all coverages.
+- **Options considered:** Add it; leave it to the document.
+- **Reason:** Customers see what they are about to sign for. The browser never calculates money.
+
+## 2026-12-26: Signed, but the tab was closed (SPEC 10)
+
+- **Decision:** Pressing Sign asks DocuSign first. If the document is already signed, the signature is saved and the customer goes on to paying.
+- **Options considered:** Check when Sign is pressed; an extra "check again" button; leave it to the broker.
+- **Reason:** The customer is never stuck, and there is no new button.
+
+## 2026-12-26: Test cards shown next to Pay (SPEC 12)
+
+- **Decision:** The page names a card that works and one that is declined.
+- **Options considered:** Both; only the working card.
+- **Reason:** Reviewers can try a declined payment themselves.
+
+## 2026-12-26: Password of a new customer (SPEC 8)
+
+- **Decision:** Every policyholder logs in with the same demo password. It is labeled as a simplification.
+- **Options considered:** The app makes one and shows it once; the broker types one; one demo password for all.
+- **Reason:** Owner's decision. Simplest for reviewers. All data is made up. Anyone with one login could open another customer's, which a real product must not allow.
+
+## 2026-12-26: Add-ons on a new policy (SPEC 5 and 12)
+
+- **Decision:** The broker can pick add-ons while issuing a policy. One signature covers all, with one PREMIUM entry for each coverage.
+- **Options considered:** Main cover only; add-ons at issue.
+- **Reason:** Owner's decision. More realistic.
+
+## 2026-12-26: Latest start date (SPEC 5)
+
+- **Decision:** A new policy starts at most 90 days ahead.
+- **Options considered:** 90 days; one year; no limit.
+- **Reason:** Close to real insurance practice, and it catches typing mistakes in the year.
+
+## 2026-12-26: A customer pays twice (SPEC 9)
+
+- **Decision:** Only one payment page is open per policy. If a second payment still arrives, it is refunded at Stripe automatically and shown as closed, with the reason.
+- **Options considered:** Refund automatically; flag it for the broker; keep it as a credit.
+- **Reason:** The customer gets the money back without waiting for anyone. No new ledger entry type.
+
+## 2026-12-26: Remembering request keys (SPEC 8)
+
+- **Decision:** A new table `idempotency_keys` with key, user, action, first answer and time.
+- **Options considered:** A table; server memory.
+- **Reason:** It works after the free server sleeps, and with two requests at the same moment.
+
+## 2026-12-26: Stripe webhook on the live site (SPEC 9)
+
+- **Decision:** Create one sandbox webhook to `policytrace-api.onrender.com/api/webhooks/stripe`, and add the Stripe and DocuSign settings to `policytrace-api` on Render.
+- **Options considered:** Now; later.
+- **Reason:** Stripe's signed message is how a payment is confirmed. Free.
+
+## 2026-12-26: Test locally, not on Render
+
+- **Decision:** All tests run on the owner's Mac and on GitHub, including runs against the real Stripe and DocuSign sandboxes. Render gets only finished versions. There, only health and version are checked.
+- **Options considered:** Test on the live site after each deploy; test locally only.
+- **Reason:** Owner's decision. Free deploys and server hours are limited.
+
+## 2026-12-26: As few deploys as possible
+
+- **Decision:** Deploy only when something must go live. One push to `main` for each milestone, as one merge commit that holds all its changes. Render's filters stay, and both live versions are checked by hand after each deploy.
+- **Options considered:** Always deploy both parts; keep the filters and check by hand.
+- **Reason:** Owner's decision. The free plan has a limited number of build minutes. Render looks only at the last commit of a push, and skipped the website once because of that.
+
 ## 2026-12-26: Who is behind an automatic event (SPEC 7)
 
 - **Decision:** An event done by a service carries a service tag, such as `service:stripe`, in a new column `actor_service` on `policy_events`. `service:policytrace` marks what the app does by itself, such as a policy that expires. Every event has either a person or a service, never both and never neither.

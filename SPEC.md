@@ -4,7 +4,7 @@ A platform for managing general liability insurance. Brokers issue, change, corr
 
 `BRIEF.md` holds the original requirements. This file holds the decisions. If they conflict, stop and ask.
 
-Items marked **[CONFIRM]** are details nobody has decided yet. They are proposals, and need approval at Milestone 0.
+All items once marked [CONFIRM] were decided on 2026-12-26. `DECISIONS.md` holds the options and reasons.
 
 ---
 
@@ -52,7 +52,7 @@ Reference case: bakery, $500,000 sales, $1M limit = **$3,650.00** a year.
 | Hired and non-owned auto | $1,825.00 |
 | Liquor liability | $1,200.00 |
 
-Rates are fictional. Yearly prices are saved on the policy when it is issued. Later rate changes never affect existing policies or corrections. No taxes or fees.
+Rates are fictional. Yearly prices are saved on the policy when it is issued. Later rate changes never affect existing policies or corrections. No taxes or fees. Sales so low that the yearly price is under $0.50 are refused, because Stripe cannot take less.
 
 ---
 
@@ -64,13 +64,13 @@ Rates are fictional. Yearly prices are saved on the policy when it is issued. La
 - Days in term are the actual days, so 366 when the term includes Feb 29.
 - Keep full precision while calculating. Round once per charge, to the cent, half up.
 - Display as: `$1,825.00 x 200 / 365 days = $1,000.00`
-- **[CONFIRM]** Every policy runs one year: end date = start date + 1 year.
+- Every policy runs one year: end date = start date + 1 year. A policy that starts on Feb 29 ends on Mar 1 of the next year, 366 days later.
 
 ### 4.2 Ledger entry types
 
 | Type | Sign | Created when |
 |---|---|---|
-| PREMIUM | + | New policy is signed |
+| PREMIUM | + | New policy is signed, one per coverage |
 | ENDORSEMENT | + | Added coverage is signed |
 | REVERSAL | opposite of the entry it reverses | A correction is made |
 | REBILL | + | A correction is made |
@@ -95,6 +95,21 @@ Positive means the customer owes. Negative means the customer has a credit.
 2. On confirm, in one transaction: save a new coverage version, add a REVERSAL of the latest valid charge, add a REBILL at the new amount, create a document.
 3. Corrections can repeat. Always reverse the **latest** charge, never the first.
 4. The new date must be inside the policy term. The same date is refused as "no change".
+5. The broker can also correct the yearly sales, the business type and the coverage limit. The main price is calculated again: the rate and the limit factor saved on the policy stay, unless the business type or the limit itself is corrected, and then they come from the price list in section 3. The latest valid charge is reversed, and the right amount is charged.
+6. The customer's name and email can be corrected too. This changes no money, and signed documents keep the old name.
+7. A correction puts everything that depends on the charge right, in the same step. Nothing is left for the broker to fix by hand:
+
+| When the broker corrects | What happens |
+|---|---|
+| The charge is not paid yet | The customer owes the right amount |
+| The charge is paid, and the right one is higher | Only the difference is due |
+| The charge is paid, and the right one is lower | The difference is a credit. It reduces the next bill, or the broker refunds it to the card |
+| A payment page is open | The page is closed first, and the customer pays the new amount. If they were faster, the payment is recorded first, then the difference is due or a credit |
+| A refund waits for a card | The request is closed and calculated again |
+| A refund was already sent | It stays, and counts in the new balance |
+| The policy is cancelled | The cancellation credit and the fee are calculated again (4.7) |
+
+Payments and refunds that really happened are never changed. The statement shows the old charge, its reversal, the new charge, and every payment and refund, and they always add up to the balance.
 
 Reference case, term Jan 1, 2026 to Jan 1, 2027, $1,825 add-on, already paid:
 
@@ -114,8 +129,8 @@ Reference case, term Jan 1, 2026 to Jan 1, 2027, $1,825 add-on, already paid:
 - Allowed on any date from policy start to policy end. A reason is required.
 - The broker selects who asked: **insurer** or **customer**.
 - Credit per coverage = `yearly price x unused days / days in term`, where unused days run from the later of the cancellation date and the coverage's effective date.
-- Customer request: a fee of 10% of the total unused premium, as one line.
-- Cancelled on the start date: full refund, no fee.
+- Customer request: a fee of 10% of the rounded credits of coverages that have started, as one line. Started means the effective date is before the cancellation date.
+- Cancelled on the start date: full refund, no fee, since nothing has started.
 - Unpaid lines are netted. If the result is negative, a refund starts. If positive, the customer still owes it.
 - An unsigned or unpaid policy is **withdrawn**, not cancelled. All its charges are reversed.
 
@@ -141,7 +156,7 @@ Reference case, base $3,650 plus add-on $1,825, cancelled Oct 1, 92 unused days:
 5. If no single card can take the full amount, split it across cards and show the split before confirming.
 6. A card with several payments may need several Stripe refunds. The customer sees one total. All Stripe IDs are saved, oldest payment first.
 7. If a new ledger entry is added while waiting for a card, the refund request is closed and recalculated.
-8. Status: `WAITING_FOR_CARD`, `PROCESSING`, then `SUCCEEDED` or `FAILED`. For a split, each Stripe refund has its own status, and only the failed part can be retried.
+8. Status: `WAITING_FOR_CARD`, `PROCESSING`, then `SUCCEEDED` or `FAILED`. A request replaced under rule 7 is `CLOSED`. For a split, each Stripe refund has its own status, and only the failed part can be retried.
 
 ---
 
@@ -155,9 +170,11 @@ Reference case, base $3,650 plus add-on $1,825, cancelled Oct 1, 92 unused days:
 
 **Documents:** every change creates one: policy, endorsement, correction, cancellation. New policies and added coverage need a signature. Corrections and cancellations do not.
 
-**Past start dates [CONFIRM]:** the broker may enter past dates within the last year, so any scenario can be shown live. Real insurers restrict this. Record it as a simplification.
+**Start dates:** the broker may enter past dates within the last year, so any scenario can be shown live. Real insurers restrict this. It is recorded as a simplification. A new policy starts at most 90 days ahead.
 
-**Today:** the app uses the real date. There is no date control.
+**Add-ons at issue:** the broker can pick add-ons for a new policy. One signature covers them all.
+
+**Today:** the app uses the real date in US Pacific time. There is no date control.
 
 ---
 
@@ -202,7 +219,7 @@ Stripe and DocuSign code stays behind the two interfaces. Tests use fakes.
 
 ## 7. Database
 
-Supabase Postgres, schema managed by Flyway. Money is `numeric(12,2)`. Times are UTC.
+Supabase Postgres, schema managed by Flyway, in its own Postgres schema `policytrace`. Money is `numeric(12,2)`. Times are UTC.
 
 | Table | Main columns |
 |---|---|
@@ -211,23 +228,25 @@ Supabase Postgres, schema managed by Flyway. Money is `numeric(12,2)`. Times are
 | `policies` | id, number, customer_id, status, start_date, end_date, limit_amount, base_annual_price, rate inputs, cancelled_on, cancelled_by, renewed_from_id, version |
 | `coverages` | id, policy_id, code, name, annual_price, status |
 | `coverage_versions` | id, coverage_id, effective_date, recorded_on, recorded_at, recorded_by, reason, replaces_id |
-| `policy_events` | id, policy_id, type, actor_id, recorded_on, recorded_at, reason, details |
+| `policy_events` | id, policy_id, type, actor_id or actor_service (a tag like `service:stripe`), recorded_on, recorded_at, reason, details |
 | `ledger_entries` | id, policy_id, coverage_version_id, event_id, type, amount, reverses_id, calculation (JSON), recorded_on, recorded_at |
-| `payments` | id, policy_id, amount, status, stripe_session_id, stripe_payment_intent_id, card_brand, card_last4, card_fingerprint, failure_reason |
+| `payments` | id, policy_id, amount, status, stripe_session_id, stripe_payment_intent_id, card_brand, card_last4, card_fingerprint, failure_reason, created_at, completed_at |
 | `payment_lines` | payment_id, ledger_entry_id |
-| `refunds` | id, policy_id, amount, status |
+| `refunds` | id, policy_id, amount, status, created_at, completed_at |
 | `refund_lines` | refund_id, ledger_entry_id |
 | `refund_parts` | id, refund_id, payment_id, amount, stripe_refund_id, status |
 | `documents` | id, policy_id, event_id, type, title, content |
 | `signatures` | id, document_id, status, method (DOCUSIGN, PAPER, DEMO), envelope_id, signed_at |
 | `integration_events` | id, service, direction, action, external_id (unique with service for received messages), result, summary, created_at |
 | `claims` | id, policy_id, incident_date, description, amount, status, decision_reason |
+| `idempotency_keys` | key, user_id, action, first answer, created_at |
 
+- The main cover is the first coverage of every policy. Its date cannot be corrected.
 - `recorded_on` is the business date. `recorded_at` is the true time. They differ only in pre-loaded data.
 - `calculation` stores yearly price, days, term days, from date, to date, unrounded value, result.
 
 **Database protection**
-- A trigger refuses UPDATE and DELETE on `ledger_entries`.
+- A trigger refuses UPDATE, DELETE and TRUNCATE on `ledger_entries`.
 - The demo reset is the only exception. It clears demo data with a controlled operation, available only when `DEMO_MODE=true`.
 
 ---
@@ -255,12 +274,14 @@ All under `/api`. Errors return `{ code, message, fields }`.
 | POST `/webhooks/stripe` | Stripe messages |
 | GET `/integration-events`, GET `/reconciliation` | Broker evidence |
 | POST `/demo/reset` | Broker, demo mode only |
+| GET `/health` | Public. Checks the database |
+| GET `/metrics/{name}` | Broker. Server memory |
 
 **Safe to repeat:** every POST that changes money needs an `Idempotency-Key` header. The same key returns the first result.
 
 **API documentation:** generated page, plus a short list in the README.
 
-**Login:** email and password, secure HttpOnly cookie, CSRF protection. The Stripe webhook is exempt from CSRF because it is checked by signature. No sign-up.
+**Login:** email and password, secure HttpOnly cookie, CSRF protection. The Stripe webhook is exempt from CSRF because it is checked by signature. No sign-up. Every policyholder logs in with the same demo password, which is a simplification for reviewers.
 
 ---
 
@@ -272,6 +293,8 @@ All under `/api`. Errors return `{ code, message, fields }`.
 - Each webhook message ID is saved once. Repeats are ignored.
 - Statuses: `PENDING`, `SUCCEEDED`, `FAILED`, `CLOSED`.
 - A declined card shows as a failed attempt with its reason, and the customer can try again.
+
+**Paid twice:** only one payment page is open per policy. If a second payment still arrives, it is refunded at Stripe automatically and shown as `CLOSED` with the reason.
 
 **Amount changes while a payment page is open**
 1. Before saving a change, ask Stripe to close the open page.
@@ -285,10 +308,10 @@ All under `/api`. Errors return `{ code, message, fields }`.
 
 ## 10. DocuSign
 
-- Developer sandbox, JWT authentication.
+- Developer sandbox, JWT authentication. The app calls the REST API directly, without the DocuSign library.
 - Signing starts from a button in the app and returns to the app. No real inbox needed.
 - The document is one page: customer, coverage, dates, price.
-- When the customer returns, the backend asks DocuSign for the real status. A "Refresh status" button repeats the check.
+- When the customer returns, or presses Sign again, the backend asks DocuSign for the real status. A "Refresh status" button repeats the check.
 - If DocuSign fails: clear error with retry. The broker can record "Signed on paper" with a reason. It is shown in the history and marked as simulated.
 - Automatic DocuSign messages only if time remains.
 
@@ -308,7 +331,7 @@ All under `/api`. Errors return `{ code, message, fields }`.
 2. New customer and policy, with live price
 3. Policy page: coverage, statement, history, documents
 4. Add coverage, with preview
-5. Correct date, with before-and-after preview
+5. Correct a date, the yearly sales, the business type or the limit, with before-and-after preview. Correct the customer's name or email
 6. Cancel, with refund preview
 7. Integration log and reconciliation
 
@@ -356,8 +379,8 @@ Loaded at first start and by "Reset demo data". Dates are counted back from toda
 Part of M8. Ask before starting or dropping any.
 
 1. **Renewals:** from 60 days before the end date, the broker creates the next year's policy. It starts on the old end date, keeps the coverages, uses current rates, and needs a signature and payment.
-2. **Commissions [CONFIRM]:** broker earns 10% of each premium entry, including reversals and credits. None on the cancellation fee. Shown only to the broker.
-3. **Claims [CONFIRM]:** the policyholder reports date, description and amount. The incident date must be inside active coverage. The broker approves or rejects with a reason. No money is paid out.
+2. **Commissions:** broker earns 10% of each premium entry, including reversals and credits. None on the cancellation fee. Shown only to the broker.
+3. **Claims:** the policyholder reports date, description and amount. The incident date must be inside active coverage. The broker approves or rejects with a reason. No money is paid out.
 4. **Removing coverage midway:** creates a credit for unused days.
 
 **Left out on purpose:** double-entry accounting, several brokerages, monthly installments, taxes and fees. Also partial payments, paper check refunds, minimum earned premium.
@@ -387,7 +410,7 @@ Part of M8. Ask before starting or dropping any.
 | Same, customer asked | $1,242.00 refund |
 | Same, insurer, with $35 unpaid | $1,345.00 refund |
 
-**Random rule tests**
+**Random rule tests**, in plain JUnit with a fixed seed
 - Change a date and change it back: total is unchanged.
 - Total charged after any chain of corrections equals the price for the final date.
 - A refund never exceeds what was paid.
@@ -395,7 +418,7 @@ Part of M8. Ask before starting or dropping any.
 
 **Integration, with a real Postgres:** ledger trigger, version conflict, repeated webhook, repeated request key, payment and correction at the same time, customer cannot see another customer's data.
 
-**Browser:** the full debrief scenario, with fake Stripe and DocuSign. GitHub runs all tests on each push.
+**Browser:** the full debrief scenario, with fake Stripe and DocuSign. GitHub runs all tests on each push, the browser tests in Chromium only. Firefox and WebKit are run by hand before a release.
 
 ---
 
@@ -443,7 +466,7 @@ Work in this order. Stop for approval after each milestone.
 | **M1** Skeleton live | Login works on the live site through `/api`, database connected, memory checked |
 | **M2** Pricing and ledger | Fixed examples and random tests pass, trigger refuses edits |
 | **M3** Issue, sign, pay | A new policy is signed in DocuSign and paid in Stripe on the live site |
-| **M4** Add coverage, then correct its date | Debrief scenario passes live and in the browser test |
+| **M4** Add coverage, correct its date, then the other corrections | Debrief scenario passes live and in the browser test |
 | **M5** Cancel and refund | Both reference cancellations give the right refund in Stripe |
 | **M6** Statement, explanations, demo data, reset, integration log | A stranger can follow the story |
 | **M7** README, video, evidence | Submission checklist complete |
@@ -455,6 +478,6 @@ Work in this order. Stop for approval after each milestone.
 
 ## 19. Libraries to approve at M0
 
-Backend: Spring Web, Security, Data JPA, Validation, Actuator, Flyway, PostgreSQL driver, Stripe Java, DocuSign Java, springdoc (API page). Tests: JUnit, Testcontainers, jqwik (random tests).
+Backend: Spring Web, Security, Data JPA, Validation, Actuator, Flyway, PostgreSQL driver, Stripe Java, springdoc (API page). Tests: JUnit, Testcontainers. The random tests use plain JUnit.
 
-Frontend: React Router, TanStack Query, Material UI. Tests: Vitest, Playwright.
+Frontend: React Router, TanStack Query, Material UI. Tests: Vitest, Testing Library, Playwright.

@@ -64,6 +64,9 @@ class DemoUsersSeeder implements ApplicationRunner {
 			return new UserAccount(ROSEWOOD_EMAIL, "", Role.POLICYHOLDER, customer.getId());
 		});
 		applyPassword(rosewood, demo.policyholderPassword());
+		// Customers the broker created share this password. One query, because checking each hash would take
+		// long on the small server.
+		users.setPasswordOfEveryPolicyholder(rosewood.getPasswordHash());
 
 		log.info("Demo logins ready: {}, {}", BROKER_EMAIL, ROSEWOOD_EMAIL);
 	}

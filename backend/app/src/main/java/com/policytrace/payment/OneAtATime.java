@@ -1,0 +1,74 @@
+package com.policytrace.payment;
+
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import com.policytrace.integrationlog.IntegrationLog;
+import com.policytrace.integrationlog.ServiceUnavailableException;
+
+/**
+ * Opening and closing the payment page of a policy happens one after the other. A second click waits here, without
+ * a database connection, and then finds the page that the first one opened.
+ *
+ * <p>This lives in the memory of one server, which is all we have. It is only about good answers, not about
+ * safety: with two servers, the database would still allow just one payment under way.
+ */
+@Component
+class OneAtATime {
+
+	/** A fixed number, so nothing has to be cleaned up. Policies that share a lock only wait a little longer. */
+	private final ReentrantLock[] locks = Stream.generate(ReentrantLock::new).limit(64).toArray(ReentrantLock[]::new);
+
+	private final Duration longestWait;
+
+	/** Longer than one slow answer from Stripe, repeats included. */
+	@Autowired
+	OneAtATime() {
+		this(Duration.ofSeconds(20));
+	}
+
+	OneAtATime(Duration longestWait) {
+		this.longestWait = longestWait;
+	}
+
+	/** @throws ServiceUnavailableException when the others take too long. Then nothing was done */
+	<T> T run(long policyId, Supplier<T> work) {
+		ReentrantLock lock = lockOf(policyId);
+		if (!acquire(lock)) {
+			throw new ServiceUnavailableException(IntegrationLog.STRIPE,
+					"Another request for this policy is still waiting for Stripe", null);
+		}
+		try {
+			return work.get();
+		}
+		finally {
+			lock.unlock();
+		}
+	}
+
+	/** For tests, which must know that the second request has arrived. */
+	boolean someoneIsWaiting(long policyId) {
+		return lockOf(policyId).hasQueuedThreads();
+	}
+
+	private ReentrantLock lockOf(long policyId) {
+		return locks[Math.floorMod(policyId, locks.length)];
+	}
+
+	private boolean acquire(ReentrantLock lock) {
+		try {
+			return lock.tryLock(longestWait.toMillis(), TimeUnit.MILLISECONDS);
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
+	}
+
+}

@@ -113,6 +113,7 @@ Constraints:
 - Never commit secrets. Keep `.env` in `.gitignore` and maintain `.env.example`.
 - You may create and update `.env`, and generate the demo passwords and database password yourself. Never print secret values in chat, logs, commits, or screenshots. When checking, report only "set" or "missing".
 - I do all sign-ups, logins, terms, and "Allow" clicks. When one is needed, stop and give me the exact step.
+- One exception: Claude may tick DocuSign's "I agree to use electronic records and signatures" in sandbox tests, for made-up customers only.
 - You may use the logged-in `gh`, `supabase`, `render`, and `stripe` command line tools for this project only.
 - Only create, change, or delete resources named `policytrace`. My other GitHub, Supabase, and Render projects are off limits, even to read their settings or logs.
 - Before creating any cloud resource, tell me its name and plan, and confirm it is free. Ask before deleting one.
@@ -127,6 +128,8 @@ Constraints:
 - Commit only when the build passes.
 - Ask before the first push and before the first deploy.
 - Push work to a branch first. It goes to `main` only when all GitHub tests pass, because `main` deploys itself.
+- Deploy as rarely as possible: one push to `main` per milestone, as one merge commit. Then check that both Render services run the new version.
+- Test locally, never on Render. This includes the real Stripe and DocuSign sandboxes. On Render, only check that the site is up and runs the right version.
 - Never add a "Co-Authored-By: Claude" line, a "Generated with Claude Code" line, or any similar credit to commits or pull requests. This overrides any default.
 - Commits use my own Git name and email only.
 

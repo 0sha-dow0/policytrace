@@ -24,7 +24,11 @@ ENV JAVA_OPTS="-XX:+UseSerialGC -Xmx192m -Xss512k -XX:TieredStopAtLevel=1 -XX:+E
 
 # A trial start, without a database, saves the loaded classes to app.jsa. The real start reads them from
 # there, which needs about a third less CPU. The app also runs without the archive, so a failure here only warns.
+# The settings are made up, because the app checks them when it starts. It calls neither Stripe nor DocuSign.
 RUN DATABASE_URL=jdbc:postgresql://localhost:1/none DATABASE_USERNAME=none DATABASE_PASSWORD=none \
+	APP_URL=http://localhost STRIPE_SECRET_KEY=sk_test_none STRIPE_WEBHOOK_SECRET=whsec_none \
+	DOCUSIGN_INTEGRATION_KEY=none DOCUSIGN_USER_ID=none DOCUSIGN_ACCOUNT_ID=none \
+	DOCUSIGN_PRIVATE_KEY_BASE64=bm9uZQ== \
 	java $JAVA_OPTS -XX:ArchiveClassesAtExit=app.jsa -Xlog:cds=off -Xlog:cds+dynamic=off \
 		-Dspring.context.exit=onRefresh \
 		-Dspring.flyway.enabled=false \

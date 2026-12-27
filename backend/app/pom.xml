@@ -12,6 +12,10 @@
 	<name>app</name>
 	<description>PolicyTrace Spring Boot application</description>
 
+	<properties>
+		<spring-boot.run.skip>false</spring-boot.run.skip>
+	</properties>
+
 	<dependencies>
 		<dependency>
 			<groupId>com.policytrace</groupId>
@@ -50,6 +54,11 @@
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.stripe</groupId>
+			<artifactId>stripe-java</artifactId>
+			<version>35.0.0</version>
 		</dependency>
 
 		<dependency>

@@ -31,6 +31,12 @@ public class TestBrowser {
 		this.root = "http://localhost:" + port;
 	}
 
+	/** A second tab: the same cookies, usable from another thread. */
+	public TestBrowser(TestBrowser other) {
+		this.root = other.root;
+		this.cookies.putAll(other.cookies);
+	}
+
 	public HttpResponse<String> get(String path) {
 		return send("GET", path, null);
 	}
@@ -39,8 +45,9 @@ public class TestBrowser {
 		return send("HEAD", path, null);
 	}
 
-	public HttpResponse<String> post(String path, String json) {
-		return send("POST", path, json);
+	/** @param headers names and values, one after the other */
+	public HttpResponse<String> post(String path, String json, String... headers) {
+		return send("POST", path, json, headers);
 	}
 
 	public HttpResponse<String> login(String email, String password) {
@@ -69,7 +76,7 @@ public class TestBrowser {
 			.orElseThrow(() -> new AssertionError("The response sets no " + name + " cookie"));
 	}
 
-	private HttpResponse<String> send(String method, String path, String json) {
+	private HttpResponse<String> send(String method, String path, String json, String... headers) {
 		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(root + path))
 			.timeout(Duration.ofSeconds(40))
 			.method(method, json == null ? BodyPublishers.noBody() : BodyPublishers.ofString(json));
@@ -78,6 +85,9 @@ public class TestBrowser {
 		}
 		if (method.equals("POST") && cookie("XSRF-TOKEN") != null) {
 			request.header("X-XSRF-TOKEN", cookie("XSRF-TOKEN"));
+		}
+		if (headers.length > 0) {
+			request.headers(headers);
 		}
 		if (!cookies.isEmpty()) {
 			request.header("Cookie", cookies.entrySet()

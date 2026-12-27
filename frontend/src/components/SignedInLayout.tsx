@@ -2,9 +2,16 @@ import type { ReactNode } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import Chip from '@mui/material/Chip'
 import Container from '@mui/material/Container'
+import MuiLink from '@mui/material/Link'
+import Typography from '@mui/material/Typography'
+import { Link } from 'react-router'
+import type { Role } from '../api/auth'
 import { ServerAsleepError } from '../api/http'
 import { useIsWaking, useLogOut, useSessionQuery } from '../session/session'
+import { useUser } from '../session/UserContext'
+import { colors, visuallyHidden } from '../theme'
 import { DemoNote } from './DemoNote'
 import { errorMessage } from './errorMessage'
 import { Logo } from './Logo'
@@ -12,7 +19,14 @@ import { Notices } from './Notices'
 import { RetryAlert } from './RetryAlert'
 import { WakingMessage } from './WakingMessage'
 
+const ROLES: Record<Role, { name: string; color: string }> = {
+  BROKER: { name: 'Broker', color: colors.cerulean },
+  POLICYHOLDER: { name: 'Policyholder', color: colors.pink },
+}
+
 export function SignedInLayout({ children }: { children: ReactNode }) {
+  const user = useUser()
+  const role = ROLES[user.role]
   const session = useSessionQuery()
   const logOut = useLogOut()
   const serverSlept = logOut.error instanceof ServerAsleepError
@@ -22,10 +36,37 @@ export function SignedInLayout({ children }: { children: ReactNode }) {
     <Box sx={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <Box component="header" sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Container
-          sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, py: 1.5 }}
+          sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2, rowGap: 1, py: 1.5 }}
         >
-          <Logo />
-          <Button variant="outlined" loading={logOut.isPending} onClick={() => logOut.mutate()}>
+          <MuiLink component={Link} to="/" underline="none" aria-label="PolicyTrace, start page">
+            <Logo />
+          </MuiLink>
+          <Box
+            sx={{
+              // On a phone, who is signed in gets a line of its own below the logo and the button.
+              order: { xs: 1, md: 0 },
+              width: { xs: '100%', md: 'auto' },
+              ml: { md: 'auto' },
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.25,
+              minWidth: 0,
+            }}
+          >
+            <Chip size="small" label={role.name} sx={{ bgcolor: role.color, color: colors.ink, fontWeight: 600 }} />
+            <Typography variant="body2" color="textSecondary" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <Box component="span" sx={(theme) => ({ [theme.breakpoints.down('md')]: visuallyHidden })}>
+                Signed in as{' '}
+              </Box>
+              {user.email}
+            </Typography>
+          </Box>
+          <Button
+            variant="outlined"
+            loading={logOut.isPending}
+            onClick={() => logOut.mutate()}
+            sx={{ ml: { xs: 'auto', md: 1 } }}
+          >
             Log out
           </Button>
         </Container>

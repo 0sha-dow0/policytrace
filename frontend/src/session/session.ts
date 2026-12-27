@@ -1,6 +1,14 @@
-import { QueryClient, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { fetchUser, logIn, logOut, type User } from '../api/auth'
-import { ServerAsleepError } from '../api/http'
+import { ApiError, ServerAsleepError } from '../api/http'
 import { untilAwake } from '../api/untilAwake'
 
 /** Who is signed in. When nobody is, `ended` says how the last session stopped, if there was one. */
@@ -9,7 +17,14 @@ export type Session = { user: User } | { user: null; ended?: 'logged-out' | 'exp
 const SESSION_KEY = ['session']
 
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
+  const client: QueryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: (error) => checkSessionIfLoggedOut(client, error) }),
+    mutationCache: new MutationCache({
+      onError: (error) => {
+        checkSessionIfLoggedOut(client, error)
+        checkSessionIfAsleep(client, error)
+      },
+    }),
     defaultOptions: {
       // By default requests pause while the browser thinks it is offline, then fire later by themselves.
       // A login must never do that, and an unreachable server has its own rules in untilAwake.
@@ -17,6 +32,7 @@ export function createQueryClient(): QueryClient {
       mutations: { networkMode: 'always', retry: false },
     },
   })
+  return client
 }
 
 const sessionQuery = queryOptions({
@@ -60,7 +76,6 @@ export function useLogIn() {
     // The variables hold the password, so they are dropped as soon as the login page is gone.
     gcTime: 0,
     onSuccess: (user) => replaceSession(client, { user }),
-    onError: (error) => checkSessionIfAsleep(client, error),
   })
 }
 
@@ -69,13 +84,19 @@ export function useLogOut() {
   return useMutation({
     mutationFn: logOut,
     onSuccess: () => replaceSession(client, { user: null, ended: 'logged-out' }),
-    onError: (error) => checkSessionIfAsleep(client, error),
   })
 }
 
+/** Any page can learn that the session is over. Asking who is signed in then leads to the login page. */
+function checkSessionIfLoggedOut(client: QueryClient, error: Error): void {
+  if (error instanceof ApiError && error.code === 'UNAUTHENTICATED') {
+    void client.refetchQueries({ queryKey: SESSION_KEY })
+  }
+}
+
 /**
- * A login or logout that met a sleeping server is never sent again by itself. Instead we wait until the
- * server says who is signed in. Sessions live in its memory, so a restart usually means nobody is.
+ * A login, logout or other change that met a sleeping server is never sent again by itself. Instead we wait
+ * until the server says who is signed in. Sessions live in its memory, so a restart usually means nobody is.
  */
 function checkSessionIfAsleep(client: QueryClient, error: Error): void {
   if (error instanceof ServerAsleepError) {

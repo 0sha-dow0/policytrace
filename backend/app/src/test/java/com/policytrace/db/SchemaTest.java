@@ -27,7 +27,7 @@ class SchemaTest {
 				where table_schema = 'policytrace' order by table_name
 				""", String.class)).contains("customers", "users", "policies", "coverages",
 				"coverage_versions", "policy_events", "ledger_entries", "payments", "payment_lines", "refunds",
-				"refund_lines");
+				"refund_lines", "documents", "signatures", "integration_events", "idempotency_keys");
 		assertThat(jdbc.queryForList("""
 				select table_name from information_schema.tables where table_schema = 'public'
 				""", String.class)).isEmpty();

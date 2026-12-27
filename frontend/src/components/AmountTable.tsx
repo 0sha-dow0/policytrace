@@ -1,0 +1,72 @@
+import type { ReactNode } from 'react'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableFooter from '@mui/material/TableFooter'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
+import Typography from '@mui/material/Typography'
+import { formatMoney } from '../format/money'
+import { amountStyle, colors } from '../theme'
+
+export type AmountLine = { key: string | number; label: ReactNode; details?: ReactNode; amount: string }
+
+type Props = {
+  /** Id of the heading that names the table. */
+  labelledBy: string
+  headings: [what: string, amount: string]
+  lines: AmountLine[]
+  /** Comes from the server. The browser never adds amounts up. */
+  total?: { label: string; details?: string; amount: string }
+}
+
+/** Reads like a statement: what it is and why on the left, the amount on the right. Fits any width. */
+export function AmountTable({ labelledBy, headings, lines, total }: Props) {
+  const amountCell = { ...amountStyle, whiteSpace: 'nowrap', verticalAlign: 'top' }
+  return (
+    <Table aria-labelledby={labelledBy}>
+      <TableHead>
+        <TableRow>
+          <TableCell>{headings[0]}</TableCell>
+          <TableCell align="right">{headings[1]}</TableCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {lines.map(({ key, label, details, amount }) => (
+          <TableRow key={key}>
+            <TableCell sx={{ overflowWrap: 'anywhere' }}>
+              {label}
+              {details && (
+                <Typography component="div" variant="body2" color="textSecondary" sx={{ ...amountStyle, mt: 0.25 }}>
+                  {details}
+                </Typography>
+              )}
+            </TableCell>
+            <TableCell align="right" sx={amountCell}>
+              {formatMoney(amount)}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+      {total && (
+        <TableFooter>
+          <TableRow
+            sx={{ '& td': { border: 0, borderTop: `2px solid ${colors.ink}`, color: colors.ink, fontWeight: 700 } }}
+          >
+            <TableCell>
+              {total.label}
+              {total.details && (
+                <Typography variant="body2" color="textSecondary">
+                  {total.details}
+                </Typography>
+              )}
+            </TableCell>
+            <TableCell align="right" sx={amountCell}>
+              {formatMoney(total.amount)}
+            </TableCell>
+          </TableRow>
+        </TableFooter>
+      )}
+    </Table>
+  )
+}
