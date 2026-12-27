@@ -199,4 +199,32 @@ describe('the panel', () => {
 
     expect(await panel().findByText('Why')).toBeTruthy()
   })
+
+  it('shows the yearly price behind a charge, and what a correction changed', async () => {
+    const priceFormula = '$600,000.00 / 1,000 x $7.30 x 1.0 = $4,380.00'
+    const changes = [{ label: 'Yearly sales', before: '$500,000.00', after: '$600,000.00' }]
+    open(rosewood, correctedStatement, {
+      [EXPLANATION(1)]: [json(200, explanationOf(correctedStatement, 1, { priceFormula, changes }))],
+    })
+    renderApp('/policies/1')
+    const statement = within(await screen.findByRole('table', { name: 'Statement' }))
+    fireEvent.click(statement.getByRole('button', { name: 'Explain $3,650.00, charge' }))
+
+    await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain(`Yearly price: ${priceFormula}`))
+    expect(panel().getByText(/times the rate for this kind of business/)).toBeTruthy()
+    expect(facts()).toContain('What changed: Yearly sales: $500,000.00 →  changed to $600,000.00')
+  })
+
+  it('lets the reason speak for a payment that was sent back', async () => {
+    const reason = 'This was already paid. The whole amount was sent back to your card.'
+    const sentBack = aPayment({ status: 'CLOSED', completedAt: '2026-12-26T18:04:00Z', cardBrand: 'visa', cardLast4: '4242', reason })
+    open({ ...activePolicy, payments: [sentBack] }, NOTHING)
+    renderApp('/policies/1')
+    const payments = within(await screen.findByRole('table', { name: 'Payments' }))
+    fireEvent.click(payments.getByRole('button', { name: 'Explain $9,125.00, payment' }))
+
+    expect(await panel().findByText('Visa ending in 4242')).toBeTruthy()
+    expect(panel().getAllByText(reason)).toHaveLength(1)
+    expect(panel().queryByText(/No money was taken/)).toBeNull()
+  })
 })

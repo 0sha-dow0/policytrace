@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { apiGet } from '../api/http'
 import { untilAwake } from '../api/untilAwake'
+import type { Change } from '../components/Changed'
 
 export type HistoryEvent = {
   id: number
@@ -13,7 +14,7 @@ export type HistoryEvent = {
   recordedOn: string
   recordedAt: string
   reason: string | null
-  details: { label: string; before: string | null; after: string | null }[]
+  details: Change[]
 }
 
 /** Newest first. */

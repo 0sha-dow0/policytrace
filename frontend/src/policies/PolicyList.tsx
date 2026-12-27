@@ -10,7 +10,7 @@ import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { Link } from 'react-router'
 import { formatDate } from '../format/dates'
-import { formatMoney } from '../format/money'
+import { formatMoney, isZero } from '../format/money'
 import { amountStyle, colors } from '../theme'
 import type { PolicySummary } from './policies'
 import { StatusChip } from './StatusChip'
@@ -56,8 +56,8 @@ function PolicyTable({ policies, labelledBy, withCustomer }: Props) {
             <TableCell sx={{ ...amountStyle, whiteSpace: 'nowrap' }}>
               <Period policy={policy} />
             </TableCell>
-            <TableCell align="right" sx={amountStyle}>
-              {formatMoney(policy.amountDue)}
+            <TableCell align="right" sx={{ ...amountStyle, whiteSpace: 'nowrap' }}>
+              {creditText(policy) ?? formatMoney(policy.amountDue)}
             </TableCell>
           </TableRow>
         ))}
@@ -87,11 +87,18 @@ function PolicyBlocks({ policies, labelledBy, withCustomer }: Props) {
           <Typography variant="body2" color="textSecondary">
             <Period policy={policy} />
           </Typography>
-          <Typography sx={amountStyle}>Amount due: {formatMoney(policy.amountDue)}</Typography>
+          <Typography sx={amountStyle}>
+            {creditText(policy) ?? `Amount due: ${formatMoney(policy.amountDue)}`}
+          </Typography>
         </Box>
       ))}
     </Box>
   )
+}
+
+/** Instead of an amount due of zero, when the customer has money coming. */
+function creditText({ amountDue, credit }: PolicySummary): string | null {
+  return isZero(amountDue) && !isZero(credit) ? `${formatMoney(credit)} credit` : null
 }
 
 function PolicyLink({ policy }: { policy: PolicySummary }) {

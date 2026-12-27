@@ -4,6 +4,7 @@ import MuiLink from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
 import { useQuery } from '@tanstack/react-query'
 import { AmountTable, type AmountLine } from '../components/AmountTable'
+import { Changed } from '../components/Changed'
 import { Fact, Facts } from '../components/Facts'
 import { Formula } from '../components/Formula'
 import { QueryContent } from '../components/QueryContent'
@@ -30,6 +31,8 @@ import {
 import { amountStyle } from '../theme'
 import { useExplain } from './ExplainContext'
 import { explanationQuery, type Explanation, type Subject, type Topic } from './explanations'
+
+const BASE_PRICE = 'Yearly sales, divided by 1,000, times the rate for this kind of business, times a factor for the limit.'
 
 const GONE = 'This is not here any more. Please close this and reload the page.'
 
@@ -99,6 +102,16 @@ function Entry({ topic, titleId, policy, id }: PageProps & { id: number }) {
       words={data?.words}
       result={data && <Formula>{data.formula}</Formula>}
     >
+      {data?.priceFormula && (
+        <div>
+          <Typography sx={amountStyle}>
+            Yearly price: <Formula>{data.priceFormula}</Formula>
+          </Typography>
+          <Typography variant="body2" color="textSecondary">
+            {BASE_PRICE}
+          </Typography>
+        </div>
+      )}
       <QueryContent query={explanation}>{(data) => <EntryFacts entry={data} policy={policy} />}</QueryContent>
     </Layout>
   )
@@ -107,7 +120,7 @@ function Entry({ topic, titleId, policy, id }: PageProps & { id: number }) {
 function EntryFacts({ entry, policy }: { entry: Explanation; policy: Policy }) {
   const statement = useQuery(statementQuery(policy.id)).data
   const { replaces, replacedBy } = statement ? correctionOf(statement, entry.id) : {}
-  const { reverses, reversedBy, settledBy, effectiveDate } = entry
+  const { reverses, reversedBy, settledBy, effectiveDate, changes = [] } = entry
   return (
     <Facts>
       <Fact
@@ -121,6 +134,9 @@ function EntryFacts({ entry, policy }: { entry: Explanation; policy: Policy }) {
       <Fact name="Recorded date" value={formatDate(entry.recordedOn)} hint="The day it was entered here." />
       {entry.who && <Fact name="Who" value={entry.who} />}
       {entry.why && <Fact name="Why" value={entry.why} />}
+      {changes.length > 0 && (
+        <Fact name="What changed" value={changes.map((change, index) => <Changed key={index} {...change} />)} />
+      )}
       {reverses && <Fact name="Takes back" value={<EntryLink entry={reverses} />} />}
       {reversedBy && <Fact name="Taken back by" value={<EntryLink entry={reversedBy} />} />}
       {replaces && (
@@ -229,14 +245,21 @@ function Payment({ topic, titleId, policy, id }: PageProps & { id: number }) {
   }
   const { amount, status, createdAt, completedAt, reason, demo } = payment
   const card = cardText(payment)
-  const words = status === 'SUCCEEDED' ? `${formatMoney(amount)} was paid by card. Stripe confirmed it.` : PAYMENT_WORDS[status]
+  // Paid twice or too late: the money arrived and was sent back. Only the server knows why.
+  const sentBack = status === 'CLOSED' && card !== null && reason !== null
+  const words =
+    status === 'SUCCEEDED'
+      ? `${formatMoney(amount)} was paid by card. Stripe confirmed it.`
+      : sentBack
+        ? reason
+        : PAYMENT_WORDS[status]
   return (
     <Layout titleId={titleId} title={topic.title} words={words} result={formatMoney(amount)}>
       <QueryContent query={statement}>
         {(statement) => (
           <Box sx={{ display: 'grid', gap: 3 }}>
             <Facts>
-              <Fact name="Status" value={paymentStatusWords[status]} hint={reason} />
+              <Fact name="Status" value={paymentStatusWords[status]} hint={!sentBack && reason} />
               {card && <Fact name="Card" value={card} />}
               <Fact
                 name={completedAt ? 'Date' : 'Started'}
@@ -308,8 +331,6 @@ function Refund({ topic, titleId, policy, id }: PageProps & { id: number }) {
     </Layout>
   )
 }
-
-const BASE_PRICE = 'Yearly sales, divided by 1,000, times the rate for this kind of business, times a factor for the limit.'
 
 function YearlyPrice({ topic, titleId, policy, coverageId }: PageProps & { coverageId: number }) {
   const coverage = policy.coverages.find((one) => one.id === coverageId)

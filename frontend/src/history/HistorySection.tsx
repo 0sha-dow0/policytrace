@@ -3,12 +3,13 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useQuery } from '@tanstack/react-query'
+import { Changed } from '../components/Changed'
 import { QueryContent } from '../components/QueryContent'
 import { Section } from '../components/Section'
 import { Tag } from '../components/Tag'
 import { formatDate } from '../format/dates'
 import { useFollowPolicy, type Policy } from '../policies/policies'
-import { amountStyle, colors, visuallyHidden } from '../theme'
+import { amountStyle, colors } from '../theme'
 import { historyQuery, type HistoryEvent } from './history'
 
 const SHOWN_AT_FIRST = 5
@@ -52,26 +53,10 @@ function Event({ event: { title, who, service, recordedOn, reason, details } }: 
       <Typography component="div" variant="body2" color="textSecondary" sx={{ ...amountStyle, mt: 0.25 }}>
         {formatDate(recordedOn)}, {who || (service && <Tag code>{service}</Tag>)}
         {details.map((detail, index) => (
-          <div key={index}>
-            {detail.label}: <Change {...detail} />
-          </div>
+          <Changed key={index} {...detail} />
         ))}
         {reason && <div>Reason: {reason}</div>}
       </Typography>
     </Box>
-  )
-}
-
-function Change({ before, after }: HistoryEvent['details'][number]) {
-  const value = <Box component="span" sx={{ color: colors.ink }}>{after ?? before}</Box>
-  return before && after ? (
-    <>
-      {before}
-      <span aria-hidden="true"> → </span>
-      <Box component="span" sx={visuallyHidden}>{' changed to '}</Box>
-      {value}
-    </>
-  ) : (
-    value
   )
 }
