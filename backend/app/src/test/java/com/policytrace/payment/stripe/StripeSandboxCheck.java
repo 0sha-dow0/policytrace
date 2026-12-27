@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -22,9 +23,13 @@ import com.stripe.Stripe;
 import com.stripe.StripeClient;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
+import com.stripe.model.PaymentIntent;
+import com.stripe.model.Refund;
 import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.EventListParams;
+import com.stripe.param.PaymentIntentCreateParams;
+import com.stripe.param.RefundListParams;
 import com.stripe.param.checkout.SessionCreateParams;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +41,8 @@ import com.policytrace.payment.PaymentGateway.Message;
 import com.policytrace.payment.PaymentGateway.Page;
 import com.policytrace.payment.PaymentGateway.PageRequest;
 import com.policytrace.payment.PaymentGateway.PageState;
+import com.policytrace.payment.PaymentGateway.RefundRequest;
+import com.policytrace.payment.PaymentGateway.RefundState;
 
 /**
  * Talks to the real Stripe sandbox. Its name does not end in Test, so the normal build never runs it. To run it,
@@ -163,6 +170,61 @@ class StripeSandboxCheck {
 
 		gateway.sendBack(state.receipt().paymentIntentId());
 		gateway.sendBack(state.receipt().paymentIntentId());
+	}
+
+	/**
+	 * Pays with a test card without the page, so nobody has to type. A refund can stay PROCESSING, because Stripe
+	 * takes it from the money that is already available. It also prints which messages Stripe made about it.
+	 */
+	@Test
+	void partsOfAPaymentGoBackOnceEach() throws Exception {
+		StripeClient stripe = new StripeClient(key);
+		PaymentIntent paid = stripe.v1()
+			.paymentIntents()
+			.create(PaymentIntentCreateParams.builder()
+				.setAmount(365_000L)
+				.setCurrency("usd")
+				.setPaymentMethod("pm_card_visa")
+				.addAllowedPaymentMethodType(PaymentIntentCreateParams.AllowedPaymentMethodType.CARD)
+				.setConfirm(true)
+				.setDescription("Policy GL-100001 (test)")
+				.build());
+		assertThat(paid.getStatus()).isEqualTo("succeeded");
+		RefundRequest first = new RefundRequest(paymentId, Instant.ofEpochMilli(paymentId), paid.getId(),
+				new BigDecimal("1242.00"));
+		// Another part, and as small as an amount can be.
+		RefundRequest second = new RefundRequest(paymentId + 1, Instant.ofEpochMilli(paymentId), paid.getId(),
+				new BigDecimal("0.01"));
+
+		RefundState answer = gateway.refund(first);
+		assertThat(answer.status()).isNotEqualTo(RefundState.Status.FAILED);
+		assertThat(gateway.refund(first).refundId()).as("the same key").isEqualTo(answer.refundId());
+		RefundState other = gateway.refund(second);
+		assertThat(other.status()).isNotEqualTo(RefundState.Status.FAILED);
+		assertThat(other.refundId()).isNotEqualTo(answer.refundId());
+		assertThat(gateway.checkRefund(answer.refundId()).refundId()).isEqualTo(answer.refundId());
+		assertThat(stripe.v1()
+			.refunds()
+			.list(RefundListParams.builder().setPaymentIntent(paid.getId()).build())
+			.getData()).extracting(Refund::getAmount).containsExactlyInAnyOrder(124_200L, 1L);
+
+		Set<String> messages = new TreeSet<>();
+		for (Instant end = Instant.now().plusSeconds(40); messages.stream().noneMatch(one -> one.startsWith("refund.updated"))
+				&& Instant.now().isBefore(end);) {
+			Thread.sleep(4000);
+			for (Event event : stripe.v1().events().list(EventListParams.builder().setLimit(50L).build()).getData()) {
+				String body = event.getDataObjectDeserializer().getRawJson();
+				if (body.contains(answer.refundId()) || body.contains(paid.getId())) {
+					messages.add(event.getType() + ", version " + event.getApiVersion());
+				}
+				if (event.getType().equals("refund.updated") && body.contains(answer.refundId())) {
+					String real = stripe.v1().events().retrieve(event.getId()).getLastResponse().body();
+					assertThat(gateway.read(real, Webhook.Signature.generateSignatureHeader(real, WEBHOOK_SECRET)).refund())
+						.isEqualTo(new Message.RefundRef(answer.refundId(), first.partId(), first.attempt()));
+				}
+			}
+		}
+		messages.forEach(System.out::println);
 	}
 
 	private static <T> List<T> atTheSameMoment(int people, Callable<T> action) throws Exception {

@@ -12,15 +12,21 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.policytrace.auth.AppUser;
 import com.policytrace.pricing.BusinessType;
 import com.policytrace.web.PlainText;
+import com.policytrace.web.Reason;
+import com.policytrace.web.RequestKey;
 
 /** Broker only, see SecurityConfig. */
 @RestController
@@ -71,6 +77,29 @@ class CustomerController {
 		}
 	}
 
+	record CorrectedCustomer(
+
+			@NotBlank(message = "Enter the business name.")
+			@Size(max = MAX_LENGTH, message = TOO_LONG)
+			@Pattern(regexp = PlainText.LINE, message = PlainText.MESSAGE)
+			String businessName,
+
+			@NotBlank(message = "Enter the contact email.")
+			@Email(regexp = EMAIL_WITH_A_DOT, message = "Enter a valid email.")
+			@Size(max = MAX_LENGTH, message = TOO_LONG)
+			@Pattern(regexp = PlainText.LINE, message = PlainText.MESSAGE)
+			String contactEmail,
+
+			@Reason
+			String reason) {
+
+		CorrectedCustomer {
+			businessName = businessName == null ? null : businessName.strip();
+			contactEmail = contactEmail == null ? null : contactEmail.strip().toLowerCase(Locale.ROOT);
+			reason = reason == null ? null : reason.strip();
+		}
+	}
+
 	record CustomerView(long id, String businessName, BusinessType businessType, BigDecimal annualSales,
 			String contactEmail) {
 
@@ -84,9 +113,12 @@ class CustomerController {
 
 	private final CustomerService service;
 
-	CustomerController(CustomerRepository customers, CustomerService service) {
+	private final CustomerCorrection correction;
+
+	CustomerController(CustomerRepository customers, CustomerService service, CustomerCorrection correction) {
 		this.customers = customers;
 		this.service = service;
+		this.correction = correction;
 	}
 
 	@GetMapping
@@ -98,6 +130,14 @@ class CustomerController {
 	@ResponseStatus(HttpStatus.CREATED)
 	CustomerView create(@Valid @RequestBody NewCustomer request) {
 		return CustomerView.of(service.create(request.toCustomer()));
+	}
+
+	@PostMapping("/{id}/corrections")
+	CustomerView correct(@AuthenticationPrincipal AppUser user, @PathVariable long id,
+			@RequestHeader(name = RequestKey.HEADER, required = false) String key,
+			@Valid @RequestBody CorrectedCustomer request) {
+		return correction.correct(user, id, request.businessName(), request.contactEmail(), request.reason(),
+				new RequestKey(user.id(), key, "POST /api/customers/" + id + "/corrections"));
 	}
 
 }

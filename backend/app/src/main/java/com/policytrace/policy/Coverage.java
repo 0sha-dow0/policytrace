@@ -51,12 +51,22 @@ public class Coverage {
 		status = CoverageStatus.CONFIRMED;
 	}
 
-	void withdraw() {
+	/** Only for the main cover, after a correction of the sales, the business type or the limit. */
+	void setAnnualPrice(BigDecimal annualPrice) {
+		this.annualPrice = annualPrice;
+	}
+
+	public void withdraw() {
 		status = CoverageStatus.WITHDRAWN;
 	}
 
 	public Long getId() {
 		return id;
+	}
+
+	/** The general liability cover. It starts with the policy, and its price comes from the sales. */
+	public boolean isMainCover() {
+		return code.equals(Quote.MAIN_COVER);
 	}
 
 	public String getCode() {

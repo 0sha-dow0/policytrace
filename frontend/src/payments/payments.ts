@@ -53,7 +53,7 @@ export function latestFailure(payments: Payment[]): string | null {
   return latest?.status === 'FAILED' ? (latest.reason ?? 'The payment did not go through.') : null
 }
 
-export function cardText({ cardBrand, cardLast4 }: Payment): string | null {
+export function cardText({ cardBrand, cardLast4 }: Pick<Payment, 'cardBrand' | 'cardLast4'>): string | null {
   if (!cardBrand || !cardLast4) {
     return null
   }

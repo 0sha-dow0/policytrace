@@ -105,7 +105,7 @@ class LedgerConcurrencyTest {
 	/** Only the lock prevents this one. The database has no rule against a second charge. */
 	@Test
 	void twoFirstChargesOfTheSameCoverage() throws Exception {
-		long uncharged = policy.addOn();
+		long uncharged = policy.secondAddOn();
 		long version = policy.version(uncharged, JUN_8);
 		Callable<?> add = () -> transaction.execute(status -> ledger.post(policy.id, version,
 				policy.event("COVERAGE_ADDED"), EntryType.ENDORSEMENT, Charge.charge(FROM_JUN_8), TODAY));
@@ -186,8 +186,10 @@ class LedgerConcurrencyTest {
 		}
 	}
 
+	/** Locks the policy first, as every change in the app does. The second one then replaces the first one's version. */
 	private Object correct(DateCorrection correction, LocalDate newDate) {
 		return transaction.execute(status -> {
+			jdbc.sql("select id from policies where id = ? for no key update").param(policy.id).query(Long.class).single();
 			long version = policy.version(addOn, newDate);
 			ledger.correctDate(policy.id, version, policy.event("DATE_CORRECTED"), correction, TODAY);
 			return null;

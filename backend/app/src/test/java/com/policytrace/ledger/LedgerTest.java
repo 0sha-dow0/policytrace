@@ -37,7 +37,9 @@ import com.policytrace.pricing.CancelledBy;
 import com.policytrace.pricing.Charge;
 import com.policytrace.pricing.DateCorrection;
 import com.policytrace.pricing.Percentage;
+import com.policytrace.pricing.PriceCorrection;
 import com.policytrace.pricing.Proration;
+import com.policytrace.pricing.Term;
 import com.policytrace.pricing.Term;
 
 @IntegrationTest
@@ -190,10 +192,36 @@ class LedgerTest {
 		assertThat(ledger.entries(policy.id)).hasSize(1);
 	}
 
+	/** The formula people see must have the price that is saved on the coverage. */
+	@Test
+	void anotherPriceIsRefusedUntilItIsSavedOnTheCoverage() {
+		LedgerEntry first = addedFromJun15();
+		PriceCorrection correction = PriceCorrection.of(first.charge(), new BigDecimal("3650.00"),
+				Term.oneYearFrom(JAN_1));
+		long version = policy.version(addOn, JUN_15);
+		long event = policy.event("PRICE_CORRECTED");
+		Supplier<Object> correct = () -> {
+			ledger.correctPrice(policy.id, version, event, correction, TODAY);
+			return null;
+		};
+
+		assertThatThrownBy(() -> inTransaction(correct)).isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("The charge does not match the dates and the yearly price of its coverage.");
+		assertThat(ledger.entries(policy.id)).containsExactly(first);
+
+		jdbc.sql("update coverages set annual_price = 3650.00 where id = ?").param(addOn).update();
+		inTransaction(correct);
+		assertThat(ledger.entries(policy.id))
+			.extracting(LedgerEntry::type, LedgerEntry::amount, LedgerEntry::reversesId)
+			.containsExactly(tuple(ENDORSEMENT, new BigDecimal("1000.00"), null),
+					tuple(REVERSAL, new BigDecimal("-1000.00"), first.id()),
+					tuple(REBILL, new BigDecimal("2000.00"), null));
+	}
+
 	@Test
 	void aCoverageWithoutAChargeCannotBeCorrected() {
 		addedFromJun15();
-		long uncharged = policy.addOn();
+		long uncharged = policy.secondAddOn();
 		long version = policy.version(uncharged, JUN_8);
 		long event = policy.event("DATE_CORRECTED");
 
@@ -238,7 +266,7 @@ class LedgerTest {
 
 	@Test
 	void aCoverageWithoutAValidChargeCannotBeCredited() {
-		long uncharged = policy.version(policy.addOn(), JUN_15);
+		long uncharged = policy.version(policy.secondAddOn(), JUN_15);
 		LedgerEntry charge = addedFromJun15();
 		reverse(policy, charge);
 
@@ -530,7 +558,7 @@ class LedgerTest {
 		correct(correction(FROM_JUN_15, JUN_8), JUN_8);
 		policy.payment("PENDING", "35.00", ledger.openLines(policy.id).toArray(LedgerEntry[]::new));
 		Calculation fullYear = proration(365, JAN_1, "1825.0000000000", "1825.00");
-		post(policy.version(policy.addOn(), JAN_1), PREMIUM, Charge.charge(fullYear));
+		post(policy.version(policy.secondAddOn(), JAN_1), PREMIUM, Charge.charge(fullYear));
 
 		AccountSummary summary = ledger.summary(policy.id);
 

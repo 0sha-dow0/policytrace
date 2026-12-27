@@ -15,6 +15,11 @@ interface PolicyRepository extends JpaRepository<Policy, Long> {
 	@Query("select p from Policy p where p.id = :id")
 	Optional<Policy> lockById(long id);
 
+	/** Always in the same order, so two of these cannot block each other. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select p from Policy p where p.customer.id = :customerId order by p.id")
+	List<Policy> lockAllOfCustomer(long customerId);
+
 	@Query("select p from Policy p join fetch p.customer where p.id = :id")
 	Optional<Policy> findWithCustomer(long id);
 

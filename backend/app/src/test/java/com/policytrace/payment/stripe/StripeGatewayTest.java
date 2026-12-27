@@ -9,7 +9,9 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -38,6 +40,8 @@ import com.policytrace.payment.PaymentGateway.Message;
 import com.policytrace.payment.PaymentGateway.Page;
 import com.policytrace.payment.PaymentGateway.PageRequest;
 import com.policytrace.payment.PaymentGateway.PageState;
+import com.policytrace.payment.PaymentGateway.RefundRequest;
+import com.policytrace.payment.PaymentGateway.RefundState;
 import com.policytrace.payment.stripe.LocalServer.Answer;
 import com.policytrace.payment.stripe.LocalServer.Request;
 
@@ -51,6 +55,9 @@ class StripeGatewayTest {
 	static final String APP_URL = "http://localhost:5173";
 
 	static final Instant CREATED_AT = Instant.parse("2026-12-26T18:00:00.123456Z");
+
+	/** Of a part of a refund. Recent, because an old one is looked up first. */
+	static final Instant CREATED = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
 	static final String KEY_OF_PAYMENT_7 = "payment 7 2026-12-26T18:00:00.123456Z http://localhost:5173/payments/7";
 
@@ -340,6 +347,109 @@ class StripeGatewayTest {
 	}
 
 	@Test
+	void sendsAPartBackWithItsOwnKeyAndOurNotes() {
+		stripe.answer(200, refund("succeeded", ""));
+
+		assertThat(gateway.refund(refundRequest(CREATED, "1242.00")))
+			.isEqualTo(new RefundState("re_1", RefundState.Status.SUCCEEDED, null));
+
+		Request sent = stripe.only();
+		assertThat(sent.method() + " " + sent.path()).isEqualTo("POST /v1/refunds");
+		assertThat(sent.header("Idempotency-Key")).isEqualTo("refund part 3 " + CREATED + " pi_1");
+		assertThat(sent.fields()).isEqualTo(Map.of("payment_intent", "pi_1", "amount", "124200",
+				"metadata[refund_part_id]", "3", "metadata[refund_attempt]", CREATED.toString(), "metadata[app_url]",
+				APP_URL));
+		assertThat(log.last().summary()).isEqualTo("Refund of $1,242.00: succeeded.");
+	}
+
+	@Test
+	void theSameAttemptHasTheSameKeyAndTheNextAttemptAnotherOne() {
+		stripe.answer(200, refund("succeeded", ""));
+
+		gateway.refund(refundRequest(CREATED, "1242.00"));
+		gateway.refund(refundRequest(CREATED, "1242.00"));
+		gateway.refund(refundRequest(CREATED.plusSeconds(1), "1242.00"));
+
+		List<String> keys = stripe.requests().stream().map(sent -> sent.header("Idempotency-Key")).toList();
+		assertThat(keys.get(1)).isEqualTo(keys.get(0));
+		assertThat(keys.get(2)).isNotEqualTo(keys.get(0));
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|',
+			value = { "succeeded | | SUCCEEDED | ", "pending | | PROCESSING | ", "requires_action | | PROCESSING | ",
+					"failed | expired_or_canceled_card | FAILED | The card has expired or was canceled.",
+					"failed | lost_or_stolen_card | FAILED | The card can no longer be used.",
+					"failed | something_new | FAILED | The bank did not accept the refund.",
+					"canceled | | FAILED | The bank did not accept the refund." })
+	void saysHowARefundWent(String status, String code, RefundState.Status expected, String reason) {
+		stripe.answer(200, refund(status, code == null ? "" : ",\"failure_reason\":\"" + code + "\""));
+
+		assertThat(gateway.checkRefund("re_1")).isEqualTo(new RefundState("re_1", expected, reason));
+		assertThat(stripe.only().method() + " " + stripe.only().path()).isEqualTo("GET /v1/refunds/re_1");
+	}
+
+	/** For example, more than is left. There is no refund, so this attempt has failed for good. */
+	@Test
+	void aRefundThatStripeRefusesHasFailed() {
+		stripe.answer(400, "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"charge_already_refunded\"}}");
+
+		assertThat(gateway.refund(refundRequest(CREATED, "1242.00")))
+			.isEqualTo(new RefundState(null, RefundState.Status.FAILED, "Stripe did not accept this refund."));
+	}
+
+	/** Then nobody knows whether there is a refund. It is not called failed, or it could be sent twice. */
+	@ParameterizedTest
+	@ValueSource(ints = { 401, 409, 429, 500 })
+	void aRefundWithoutAClearAnswerIsNotCalledFailed(int status) {
+		stripe.answer(status, "{\"error\":{\"message\":\"x\"}}");
+
+		assertUnavailable(() -> gateway.refund(refundRequest(CREATED, "1242.00")));
+		assertUnavailable(() -> gateway.checkRefund("re_1"));
+	}
+
+	/** Stripe has forgotten the key after a day. Without looking first, the customer would get the money twice. */
+	@Test
+	void afterADayItLooksForItsRefundBeforeSendingAgain() {
+		Instant yesterday = CREATED.minus(Duration.ofHours(24));
+		String mine = refund("succeeded", ",\"metadata\":{\"refund_part_id\":\"3\",\"refund_attempt\":\"" + yesterday + "\"}");
+		String other = refund("failed", ",\"metadata\":{\"refund_part_id\":\"3\",\"refund_attempt\":\"2026-01-01T00:00:00Z\"}")
+			.replace("re_1", "re_0");
+
+		stripe.answer(200, "{\"object\":\"list\",\"data\":[" + other + "," + mine + "]}");
+		assertThat(gateway.refund(refundRequest(yesterday, "1242.00")))
+			.isEqualTo(new RefundState("re_1", RefundState.Status.SUCCEEDED, null));
+		assertThat(stripe.only().method()).isEqualTo("GET");
+		assertThat(stripe.only().fields()).containsEntry("payment_intent", "pi_1");
+
+		stripe.answer(request -> new Answer(200,
+				request.method().equals("GET") ? "{\"object\":\"list\",\"data\":[" + other + "]}" : refund("pending", "")));
+		assertThat(gateway.refund(refundRequest(yesterday, "1242.00")).status())
+			.isEqualTo(RefundState.Status.PROCESSING);
+		assertThat(stripe.requests()).extracting(Request::method).containsExactly("GET", "GET", "POST");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "refund.updated", "refund.failed" })
+	void readsAChangedRefund(String type) {
+		String body = """
+				{"id":"evt_1","object":"event","api_version":"2024-06-20","type":"%s","data":{"object":{"id":"re_1",
+				 "object":"refund","metadata":{"refund_part_id":"3","refund_attempt":"%s","app_url":"%s"}}}}"""
+			.formatted(type, CREATED, APP_URL);
+
+		assertThat(read(body)).isEqualTo(new Message("evt_1", new Message.RefundRef("re_1", 3, CREATED)));
+		assertThat(read(body.replace(APP_URL, "https://live.example")).type()).as("another copy of this app")
+			.isEqualTo(Message.Type.OTHER);
+	}
+
+	@Test
+	void theRefundOfAPaymentThatWasSentBackWholeIsNotOneOfOurs() {
+		assertThat(read("""
+				{"id":"evt_1","object":"event","type":"refund.updated","data":{"object":{"id":"re_1",
+				 "object":"refund","metadata":{}}}}""").type()).isEqualTo(Message.Type.OTHER);
+	}
+
+	@Test
 	void repeatsOnceWithTheSameKeyWhenStripeHasAProblem() {
 		stripe.answer(request -> stripe.requests().size() == 1 ? new Answer(500, "{\"error\":{\"message\":\"x\"}}")
 				: opened(request));
@@ -536,6 +646,14 @@ class StripeGatewayTest {
 			assertThat(Throwables.getStackTrace(e)).doesNotContain("do_not_print_me", "@");
 		});
 		assertThat(log.last().ok()).isFalse();
+	}
+
+	private static String refund(String status, String more) {
+		return "{\"id\":\"re_1\",\"object\":\"refund\",\"amount\":124200,\"status\":\"" + status + "\"" + more + "}";
+	}
+
+	private static RefundRequest refundRequest(Instant attempt, String amount) {
+		return new RefundRequest(3, attempt, "pi_1", new BigDecimal(amount));
 	}
 
 	private static PageRequest request(long paymentId, String amount) {

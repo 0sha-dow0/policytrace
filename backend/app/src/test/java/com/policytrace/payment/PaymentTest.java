@@ -468,7 +468,8 @@ class PaymentTest {
 
 	private void expectAccount(String amountDue, String inProgress) {
 		assertThat(story.page().get("account").toString()).isEqualTo(
-				"{\"amountDue\":\"" + amountDue + "\",\"credit\":\"0.00\",\"inProgress\":\"" + inProgress + "\"}");
+				"{\"amountDue\":\"" + amountDue + "\",\"credit\":\"0.00\",\"inProgress\":\"" + inProgress
+						+ "\",\"tooSmallToPay\":false}");
 	}
 
 	private long eventsOfType(String type) {

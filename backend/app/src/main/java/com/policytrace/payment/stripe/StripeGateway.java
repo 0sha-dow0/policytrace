@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 import com.stripe.Stripe;
 import com.stripe.StripeClient;
@@ -22,6 +23,7 @@ import com.stripe.model.Refund;
 import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.RefundCreateParams;
+import com.stripe.param.RefundListParams;
 import com.stripe.param.checkout.SessionCreateParams;
 import com.stripe.param.checkout.SessionCreateParams.AdaptivePricing;
 import com.stripe.param.checkout.SessionCreateParams.AllowedPaymentMethodType;
@@ -42,7 +44,7 @@ import com.policytrace.integrationlog.IntegrationLog;
 import com.policytrace.integrationlog.ServiceUnavailableException;
 import com.policytrace.payment.PaymentGateway;
 
-/** Takes payments on Stripe's hosted page. No other class knows Stripe. */
+/** Takes payments on Stripe's hosted page and sends money back. No other class knows Stripe. */
 @Component
 class StripeGateway implements PaymentGateway {
 
@@ -51,10 +53,17 @@ class StripeGateway implements PaymentGateway {
 
 	private static final String APP_URL = "app_url";
 
+	private static final String REFUND_PART_ID = "refund_part_id";
+
+	private static final String REFUND_ATTEMPT = "refund_attempt";
+
 	private static final String DOLLARS = "usd";
 
 	/** How long the second of two clicks waits for the page of the first one. */
 	private static final Duration PATIENCE = Duration.ofSeconds(8);
+
+	/** Stripe forgets idempotency keys after a day. A little less, to be safe. */
+	private static final Duration KEYS_LAST = Duration.ofHours(23);
 
 	private static final String OPEN_PAGE = "Open payment page";
 
@@ -63,6 +72,10 @@ class StripeGateway implements PaymentGateway {
 	private static final String CLOSE_PAGE = "Close payment page";
 
 	private static final String SEND_BACK = "Send payment back";
+
+	private static final String REFUND = "Refund part of a payment";
+
+	private static final String CHECK_REFUND = "Check refund";
 
 	private final StripeClient stripe;
 
@@ -240,6 +253,81 @@ class StripeGateway implements PaymentGateway {
 	}
 
 	@Override
+	public RefundState refund(RefundRequest request) {
+		RefundCreateParams part = RefundCreateParams.builder()
+			.setPaymentIntent(request.paymentIntentId())
+			.setAmount(request.amount().movePointRight(2).longValueExact())
+			.putMetadata(REFUND_PART_ID, String.valueOf(request.partId()))
+			.putMetadata(REFUND_ATTEMPT, request.attempt().toString())
+			.putMetadata(APP_URL, appUrl)
+			.build();
+		RequestOptions once = RequestOptions.builder()
+			.setIdempotencyKey(
+					"refund part %d %s %s".formatted(request.partId(), request.attempt(), request.paymentIntentId()))
+			.build();
+		if (request.attempt().isBefore(Instant.now().minus(KEYS_LAST))) {
+			Optional<Refund> earlier = find(request);
+			if (earlier.isPresent()) {
+				return state(REFUND, earlier.get());
+			}
+		}
+		try {
+			return state(REFUND, stripe.v1().refunds().create(part, once));
+		}
+		catch (InvalidRequestException e) {
+			// Stripe understood the request and will not do it. There is no refund, so this attempt is over.
+			log.sent(STRIPE, REFUND, request.paymentIntentId(), false,
+					"Stripe refused to refund %s: %s.".formatted(text(request.amount()), e.getCode()));
+			return new RefundState(null, RefundState.Status.FAILED, "Stripe did not accept this refund.");
+		}
+		catch (StripeException e) {
+			throw failed(REFUND, request.paymentIntentId(), e);
+		}
+	}
+
+	/** After a day the key alone no longer stops a second refund. Then our notes tell whether there is one. */
+	private Optional<Refund> find(RefundRequest request) {
+		RefundListParams ofPayment = RefundListParams.builder()
+			.setPaymentIntent(request.paymentIntentId())
+			.setLimit(100L)
+			.build();
+		return ask(REFUND, request.paymentIntentId(), () -> stripe.v1().refunds().list(ofPayment)).getData()
+			.stream()
+			.filter(refund -> refund.getMetadata() != null
+					&& String.valueOf(request.partId()).equals(refund.getMetadata().get(REFUND_PART_ID))
+					&& request.attempt().toString().equals(refund.getMetadata().get(REFUND_ATTEMPT)))
+			.findFirst();
+	}
+
+	@Override
+	public RefundState checkRefund(String refundId) {
+		return state(CHECK_REFUND, ask(CHECK_REFUND, refundId, () -> stripe.v1().refunds().retrieve(refundId)));
+	}
+
+	private RefundState state(String action, Refund refund) {
+		RefundState.Status status = switch (refund.getStatus()) {
+			case "succeeded" -> RefundState.Status.SUCCEEDED;
+			// Pending: for example, the money we received is not available yet. Stripe sends it later.
+			case "pending", "requires_action" -> RefundState.Status.PROCESSING;
+			case "failed", "canceled" -> RefundState.Status.FAILED;
+			default -> throw failed(action, refund.getId(),
+					"Stripe gave an unexpected state: " + refund.getStatus() + ".", null);
+		};
+		log.sent(STRIPE, action, refund.getId(), true,
+				"Refund of %s: %s.".formatted(text(dollars(refund.getAmount())), refund.getStatus()));
+		return new RefundState(refund.getId(), status,
+				status == RefundState.Status.FAILED ? failureReason(refund.getFailureReason()) : null);
+	}
+
+	private static String failureReason(String code) {
+		return switch (code == null ? "" : code) {
+			case "expired_or_canceled_card" -> "The card has expired or was canceled.";
+			case "lost_or_stolen_card" -> "The card can no longer be used.";
+			default -> "The bank did not accept the refund.";
+		};
+	}
+
+	@Override
 	public Message read(String body, String signature) {
 		Event event;
 		try {
@@ -260,16 +348,23 @@ class StripeGateway implements PaymentGateway {
 			return other;
 		}
 		String id = object.path("id").asString();
-		Long paymentId = Long.valueOf(notes.path(PAYMENT_ID).asString());
 		return switch (event.getType()) {
 			case "checkout.session.completed" ->
-				new Message(event.getId(), Message.Type.PAGE_PAID, id, paymentId, null);
+				new Message(event.getId(), Message.Type.PAGE_PAID, id, paymentId(notes), null);
 			case "checkout.session.expired" ->
-				new Message(event.getId(), Message.Type.PAGE_CLOSED, id, paymentId, null);
+				new Message(event.getId(), Message.Type.PAGE_CLOSED, id, paymentId(notes), null);
 			case "payment_intent.payment_failed" -> new Message(event.getId(), Message.Type.CARD_DECLINED, null,
-					paymentId, declineReason(object.path("last_payment_error")));
+					paymentId(notes), declineReason(object.path("last_payment_error")));
+			// A payment that was sent back whole has no notes on its refund, so it never gets here.
+			case "refund.updated", "refund.failed" -> new Message(event.getId(),
+					new Message.RefundRef(id, Long.parseLong(notes.path(REFUND_PART_ID).asString()),
+							Instant.parse(notes.path(REFUND_ATTEMPT).asString())));
 			default -> other;
 		};
+	}
+
+	private static Long paymentId(JsonNode notes) {
+		return Long.valueOf(notes.path(PAYMENT_ID).asString());
 	}
 
 	/**

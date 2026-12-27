@@ -46,8 +46,11 @@ export const hang: Answer = (_call, signal) =>
 
 export const loggedOut = apiError(401, 'UNAUTHENTICATED', 'Please log in.')
 
-/** For tests that only need some start page to appear after login. */
-const DEFAULT_ROUTES: Record<string, Answer[]> = { 'GET /api/policies': [json(200, [])] }
+/** For tests about something else: some start page after login, and a policy without any charges. */
+const DEFAULT_ROUTES: Record<string, Answer[]> = {
+  'GET /api/policies': [json(200, [])],
+  'GET /api/policies/1/statement': [json(200, { lines: [], balance: '0.00' })],
+}
 
 /**
  * Replaces fetch. Each route is a list of answers used in order, and the last one repeats.

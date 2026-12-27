@@ -246,9 +246,11 @@ class PaymentAmountTest {
 					values (?, 'DATE_CORRECTED', (select min(id) from users), current_date, now()) returning id
 					""").param(story.policyId).query(Long.class).single();
 			long version = jdbc.sql("""
-					insert into coverage_versions (coverage_id, effective_date, recorded_on, recorded_at, recorded_by)
-					values (?, ?, current_date, now(), (select min(id) from users)) returning id
-					""").params(coverage, newDate).query(Long.class).single();
+					insert into coverage_versions (coverage_id, effective_date, recorded_on, recorded_at, recorded_by,
+						replaces_id)
+					values (?, ?, current_date, now(), (select min(id) from users),
+						(select max(id) from coverage_versions where coverage_id = ?)) returning id
+					""").params(coverage, newDate, coverage).query(Long.class).single();
 			ledger.correctDate(story.policyId, version, event,
 					DateCorrection.of(latest.charge(), before.yearlyPrice(), term, newDate), today);
 		});

@@ -14,6 +14,8 @@ export type PolicyDocument = {
   id: number
   type: string
   title: string
+  /** The added coverage it is about, or null when it is about the whole policy. */
+  coverageName: string | null
   /** Null for documents that need no signature. */
   signature: Signature | null
 }

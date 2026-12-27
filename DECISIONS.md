@@ -2,6 +2,54 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Preview of a correction after cancelling (SPEC 4.7)
+
+- **Decision:** The preview shows each part: what was open before, the corrected charge, and the change in the cancellation credit and fee.
+- **Options considered:** Show each part; show only the total.
+- **Reason:** The broker must be able to explain the total before confirming.
+
+## 2026-12-26: A few cents left on a cancelled policy (SPEC 4.6)
+
+- **Decision:** An amount under $0.50 stays open. The page says that it is too small to pay by card and that the customer does not need to do anything.
+- **Options considered:** Keep it open; show it as not collected.
+- **Reason:** The books stay exact, and no new status is needed.
+
+## 2026-12-26: Correcting a policy that has ended (SPEC 4.4)
+
+- **Decision:** The broker can still correct it.
+- **Options considered:** Yes; no.
+- **Reason:** Mistakes are often found late, and the money must still be right.
+
+## 2026-12-26: A refund that failed on a cancelled policy (SPEC 4.5 and 4.8)
+
+- **Decision:** The broker can start a new refund, and the customer can choose another card.
+- **Options considered:** Yes; only try again on the same card.
+- **Reason:** Otherwise the customer's money is stuck.
+
+## 2026-12-26: A split refund with one part that keeps failing (SPEC 4.8)
+
+- **Decision:** Other changes to that policy's charges wait until it is solved. This is a known limit and goes into the README.
+- **Options considered:** Accept it for now; allow changes meanwhile.
+- **Reason:** Very rare, and it keeps the money safe.
+
+## 2026-12-26: Faster pace
+
+- **Decision:** Milestones 4 and 5 are built together: one contract, one round of questions, one review, one deploy. The reviewer still checks fixes for real defects. Firefox and WebKit are tested once before submission.
+- **Options considered:** Combine 4 and 5; combine 4, 5 and 6; keep each milestone with one review.
+- **Reason:** Owner's decision. Most of the time went into separate rounds.
+
+## 2026-12-26: Amounts too small for a card (SPEC 4.3 and 9)
+
+- **Decision:** An amount due under $0.50 is added to the next payment. The page says that it is too small to pay by card.
+- **Options considered:** Add it to the next bill; let the broker write it off.
+- **Reason:** Stripe refuses payments under $0.50. Nothing is lost and no new entry type is needed.
+
+## 2026-12-26: Refund to one card, split only when unavoidable (SPEC 4.8)
+
+- **Decision:** The customer picks one card for the full amount. Only when no single card can take it, because Stripe never returns more than that card paid, the refund is split. If one part fails, the refund stays in progress and only that part is sent again.
+- **Options considered:** Split only when unavoidable; never split.
+- **Reason:** Owner's decision, as in SPEC 4.8.
+
 ## 2026-12-26: A correction puts payments and refunds right too (SPEC 4.4)
 
 - **Decision:** When the broker corrects a charge, everything that depends on it follows in the same step: what is due, credits, open payment pages, waiting refunds, and a cancellation's credit and fee. Payments and refunds that really happened stay as they are. Each case is a test in Milestone 4 or 5.

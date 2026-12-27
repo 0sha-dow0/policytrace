@@ -74,7 +74,7 @@ class PolicyListTest {
 		long payment = story.pressPay();
 		assertThat(amountDueInList(story)).isEqualTo("9125.00");
 		assertThat(story.page().get("account").toString()).as("the policy page keeps them apart")
-			.isEqualTo("{\"amountDue\":\"0.00\",\"credit\":\"0.00\",\"inProgress\":\"9125.00\"}");
+			.isEqualTo("{\"amountDue\":\"0.00\",\"credit\":\"0.00\",\"inProgress\":\"9125.00\",\"tooSmallToPay\":false}");
 
 		stripe.customerPays(FakeStripe.sessionOf(payment), FakeStripe.VISA);
 		story.payment(payment);

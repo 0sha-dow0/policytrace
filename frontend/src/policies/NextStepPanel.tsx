@@ -2,15 +2,19 @@ import { useState, type ReactNode, type Ref } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
+import { Link } from 'react-router'
 import { FocusedAlert } from '../components/FocusedAlert'
 import { DocumentDialog } from '../documents/DocumentDialog'
+import { waitsForSignature } from '../documents/documents'
 import { SignButton } from '../documents/SignButton'
 import { formatMoney, isZero } from '../format/money'
 import { latestFailure } from '../payments/payments'
 import { PayButton } from '../payments/PayButton'
+import { openRefund } from '../refunds/refunds'
 import { useUser } from '../session/UserContext'
 import { amountStyle, colors } from '../theme'
-import { nextStep, type NextStep } from './nextStep'
+import { CorrectionSummary, useOpenCorrection } from './CorrectionSummary'
+import { cancellationText, isPaying, nextStep, type Action } from './nextStep'
 import type { Policy } from './policies'
 import { PolicyTrace } from './PolicyTrace'
 import { startsLater } from './status'
@@ -29,10 +33,16 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
   const { role } = useUser()
   const [alreadySigned, setAlreadySigned] = useState(false)
   const step = nextStep(policy, role)
-  const canPay = step.action?.type === 'pay' || step.action?.type === 'continue-paying'
+  const actions = [step.action, step.alsoPay].filter((action) => action !== undefined)
+  const canPay = actions.some((action) => action.type === 'pay' || action.type === 'continue-paying')
   const amount = mainAmount(policy)
+  const correction = useOpenCorrection(policy, amount?.amount)
+  const cancellation = cancellationText(policy, role)
   const lastFailure = explainFailure ? latestFailure(policy.payments) : null
   const inForce = ['AWAITING_SIGNATURE', 'AWAITING_PAYMENT', 'ACTIVE'].includes(policy.status)
+  // Later changes to an active policy have steps of their own, so "Paid" would be wrong while something is open.
+  const somethingOpen = amount !== null || policy.documents.some(waitsForSignature)
+  const showTrace = inForce && !(policy.status === 'ACTIVE' && somethingOpen)
 
   return (
     <Box
@@ -44,9 +54,16 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
         p: { xs: 2.5, md: 4 },
       }}
     >
-      {inForce && (
+      {showTrace && (
         <Box sx={{ mb: { xs: 3, md: 4 } }}>
           <PolicyTrace status={policy.status} startsLater={startsLater(policy)} />
+        </Box>
+      )}
+      {correction && amount && (
+        <Box sx={{ mb: 3 }}>
+          <CorrectionSummary {...correction}>
+            <BigAmount {...amount} />
+          </CorrectionSummary>
         </Box>
       )}
       <Box
@@ -70,39 +87,55 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
               {step.title}
             </Typography>
             <Typography sx={{ mt: 0.75, maxWidth: '58ch', overflowWrap: 'anywhere' }}>{step.text}</Typography>
+            {cancellation && (
+              <Typography sx={{ mt: 0.75, maxWidth: '58ch', overflowWrap: 'anywhere' }}>{cancellation}</Typography>
+            )}
           </Box>
           {alreadySigned && canPay && (
             <FocusedAlert severity="success">You already signed this. Next, pay for your policy.</FocusedAlert>
           )}
-          {step.action && (
-            <Action
-              action={step.action}
+          {actions.map((action) => (
+            <ActionButton
+              key={action.type}
+              action={action}
               policy={policy}
               lastFailure={lastFailure}
               onAlreadySigned={() => setAlreadySigned(true)}
             />
-          )}
+          ))}
           {children}
         </Box>
-        {amount && <BigAmount {...amount} />}
+        {amount && !correction && (
+          <Box sx={{ textAlign: { md: 'right' } }}>
+            <BigAmount {...amount} />
+          </Box>
+        )}
       </Box>
     </Box>
   )
 }
 
 /** The one amount that matters most right now. Before signing, that is what the customer is about to agree to. */
-function mainAmount({ status, account, annualTotal }: Policy) {
-  // Money that a started payment will settle is still due, as in the list of policies.
-  const due = isZero(account.amountDue) ? account.inProgress : account.amountDue
+function mainAmount(policy: Policy) {
+  const { status, account, annualTotal } = policy
+  // While a payment page is open, its amount is what the button on this page is about.
+  const due = isPaying(policy) ? account.inProgress : account.amountDue
   if (!isZero(due)) {
     return { label: 'Amount due', amount: due }
+  }
+  const refund = openRefund(policy)
+  if (refund) {
+    return { label: 'Refund', amount: refund.amount }
+  }
+  if (!isZero(account.credit)) {
+    return { label: 'Credit', amount: account.credit }
   }
   return status === 'AWAITING_SIGNATURE' ? { label: 'Total per year', amount: annualTotal } : null
 }
 
 function BigAmount({ label, amount }: { label: string; amount: string }) {
   return (
-    <Box sx={{ textAlign: { md: 'right' } }}>
+    <Box>
       <Typography sx={{ fontWeight: 600 }}>{label}</Typography>
       <Typography
         sx={{
@@ -120,15 +153,22 @@ function BigAmount({ label, amount }: { label: string; amount: string }) {
 }
 
 type ActionProps = {
-  action: NonNullable<NextStep['action']>
+  action: Action
   policy: Policy
   lastFailure: string | null
   onAlreadySigned: () => void
 }
 
-function Action({ action, policy, lastFailure, onAlreadySigned }: ActionProps) {
+function ActionButton({ action, policy, lastFailure, onAlreadySigned }: ActionProps) {
   const [reading, setReading] = useState(false)
 
+  if (action.type === 'refund') {
+    return (
+      <Button component={Link} to={`/refunds/${action.refundId}`} variant="contained" size="large">
+        {action.label}
+      </Button>
+    )
+  }
   if (action.type !== 'sign') {
     const label = action.type === 'pay' ? `Pay ${formatMoney(policy.account.amountDue)}` : 'Continue paying'
     return <PayButton policyId={policy.id} label={label} lastFailure={lastFailure} />

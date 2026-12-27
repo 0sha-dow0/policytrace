@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
@@ -23,6 +24,9 @@ class FakePagesTest {
 
 	@LocalServerPort
 	int port;
+
+	@Autowired
+	FakeDocusign docusign;
 
 	@Test
 	void signDeclineACardAndPay() {
@@ -48,6 +52,19 @@ class FakePagesTest {
 
 		assertThat(story.status()).as("our webhook got the signed message").isEqualTo("ACTIVE");
 		assertThat(story.customer.get(page).body()).contains("This page is closed.");
+	}
+
+	@Test
+	void payWithTheOtherCard() {
+		Story story = new Story(port).issued().signed(docusign);
+		String page = URI.create(created(story.pay(story.customer)).get("url").stringValue()).getPath();
+
+		assertThat(story.customer.get(page).body()).contains(">Pay with Mastercard<");
+		story.customer.post(page + "/pay-with-mastercard", null);
+
+		JsonNode payment = story.page().get("payments").get(0);
+		assertThat(payment.get("cardBrand").stringValue() + " " + payment.get("cardLast4").stringValue())
+			.isEqualTo("mastercard 4444");
 	}
 
 	@Test

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { AmountTable } from '../components/AmountTable'
 import { Section } from '../components/Section'
 import { formatDate } from '../format/dates'
@@ -10,7 +11,13 @@ const STATUS_NOTE: Record<Coverage['status'], string | null> = {
   WITHDRAWN: 'withdrawn',
 }
 
-export function CoverageSection({ policy }: { policy: Policy }) {
+type Props = {
+  policy: Policy
+  /** Buttons for one coverage. */
+  actions?: (coverage: Coverage) => ReactNode
+}
+
+export function CoverageSection({ policy, actions }: Props) {
   const someWithdrawn = policy.coverages.some((coverage) => coverage.status === 'WITHDRAWN')
   return (
     <Section
@@ -32,6 +39,7 @@ export function CoverageSection({ policy }: { policy: Policy }) {
               {STATUS_NOTE[coverage.status] && `, ${STATUS_NOTE[coverage.status]}`}
             </>
           ),
+          actions: actions?.(coverage),
           amount: coverage.annualPrice,
         }))}
         total={{

@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -28,6 +31,8 @@ import com.policytrace.payment.PaymentGateway;
 public class FakeStripe implements PaymentGateway {
 
 	public static final String VISA = "4242";
+
+	public static final String MASTERCARD = "4444";
 
 	/** A message as it arrives at our webhook. */
 	public record SignedMessage(String body, String signature) {
@@ -47,6 +52,22 @@ public class FakeStripe implements PaymentGateway {
 
 	}
 
+	/** One refund. Its status can change later, like at the real one. */
+	private static final class MadeRefund {
+
+		final String id = "re_fake_" + UUID.randomUUID();
+
+		final RefundRequest request;
+
+		volatile RefundState.Status status;
+
+		private MadeRefund(RefundRequest request, RefundState.Status status) {
+			this.request = request;
+			this.status = status;
+		}
+
+	}
+
 	private static final JsonMapper JSON = JsonMapper.shared();
 
 	private final Map<String, Session> sessions = new ConcurrentHashMap<>();
@@ -55,6 +76,11 @@ public class FakeStripe implements PaymentGateway {
 	private final Set<Long> opening = ConcurrentHashMap.newKeySet();
 
 	private final List<String> sentBack = new CopyOnWriteArrayList<>();
+
+	/** In the order they were made. Guarded by itself. */
+	private final List<MadeRefund> refunds = new ArrayList<>();
+
+	private volatile Function<RefundRequest, RefundState.Status> refundResult = request -> RefundState.Status.SUCCEEDED;
 
 	private final Exchange exchange;
 
@@ -119,6 +145,41 @@ public class FakeStripe implements PaymentGateway {
 		exchange.answer("sendBack", paymentIntentId, "Money sent back");
 	}
 
+	/** The same attempt gives the same refund. Like the real one, it never sends back more than was paid. */
+	@Override
+	public RefundState refund(RefundRequest request) {
+		exchange.start("refund");
+		MadeRefund refund;
+		synchronized (refunds) {
+			refund = refunds.stream()
+				.filter(made -> made.request.partId() == request.partId()
+						&& made.request.attempt().equals(request.attempt()))
+				.findFirst()
+				.orElse(null);
+			if (refund == null) {
+				if (onItsWay(request.paymentIntentId()).add(request.amount()).compareTo(received(request.paymentIntentId())) > 0) {
+					throw new AssertionError("More would go back than was paid with " + request.paymentIntentId());
+				}
+				refund = new MadeRefund(request, refundResult.apply(request));
+				refunds.add(refund);
+			}
+			else if (!refund.request.equals(request)) {
+				throw new IllegalStateException("Stripe refuses to repeat a request with other values");
+			}
+		}
+		RefundState state = state(refund);
+		exchange.answer("refund", refund.id, "The refund is " + state.status());
+		return state;
+	}
+
+	@Override
+	public RefundState checkRefund(String refundId) {
+		exchange.start("checkRefund");
+		RefundState state = state(refund(refundId));
+		exchange.answer("checkRefund", refundId, "The refund is " + state.status());
+		return state;
+	}
+
 	@Override
 	public Message read(String body, String signature) {
 		if (!MessageDigest.isEqual(sign(body).getBytes(StandardCharsets.UTF_8),
@@ -126,6 +187,11 @@ public class FakeStripe implements PaymentGateway {
 			throw new InvalidSignatureException("Wrong signature");
 		}
 		JsonNode json = JSON.readTree(body);
+		if (json.has("refund")) {
+			return new Message(json.required("id").stringValue(),
+					new Message.RefundRef(json.get("refund").stringValue(), json.required("part").longValue(),
+							Instant.parse(json.required("attempt").stringValue())));
+		}
 		return new Message(json.required("id").stringValue(),
 				Message.Type.valueOf(json.required("type").stringValue()), json.path("session").stringValue(null),
 				json.has("payment") ? json.get("payment").longValue() : null, json.path("reason").stringValue(null));
@@ -141,8 +207,8 @@ public class FakeStripe implements PaymentGateway {
 	public void customerPays(String sessionId, String last4) {
 		Session session = session(sessionId);
 		synchronized (session) {
-			session.receipt = new Receipt("pi_fake_" + session.request.paymentId(), session.request.amount(), "visa",
-					last4, "fingerprint-" + last4);
+			session.receipt = new Receipt("pi_fake_" + session.request.paymentId(), session.request.amount(),
+					last4.equals(MASTERCARD) ? "mastercard" : "visa", last4, "fingerprint-" + last4);
 			session.status = PageState.Status.PAID;
 		}
 	}
@@ -179,6 +245,17 @@ public class FakeStripe implements PaymentGateway {
 		return message(Message.Type.CARD_DECLINED, null, paymentId, reason);
 	}
 
+	/** What the real one sends as refund.updated or refund.failed. It says which refund, not how it went. */
+	public SignedMessage refundChanged(String refundId) {
+		RefundRequest request = refund(refundId).request;
+		String body = JSON.writeValueAsString(JSON.createObjectNode()
+			.put("id", "evt_" + UUID.randomUUID())
+			.put("refund", refundId)
+			.put("part", request.partId())
+			.put("attempt", request.attempt().toString()));
+		return new SignedMessage(body, sign(body));
+	}
+
 	public SignedMessage message(Message.Type type, String sessionId, Long paymentId, String reason) {
 		ObjectNode json = JSON.createObjectNode().put("id", "evt_" + UUID.randomUUID()).put("type", type.name());
 		if (sessionId != null) {
@@ -206,6 +283,34 @@ public class FakeStripe implements PaymentGateway {
 
 	public void reset() {
 		exchange.reset();
+		refundResult = request -> RefundState.Status.SUCCEEDED;
+	}
+
+	/** How new refunds go, until the reset. */
+	public void refundsGo(Function<RefundRequest, RefundState.Status> result) {
+		refundResult = result;
+	}
+
+	/** Changes a refund at Stripe. We only hear of it by a message or by asking. */
+	public void refundGoes(String refundId, RefundState.Status status) {
+		refund(refundId).status = status;
+	}
+
+	/** The refunds made for one of our payments, oldest first, also failed ones. */
+	public List<String> refundsOf(long paymentId) {
+		synchronized (refunds) {
+			return refunds.stream()
+				.filter(made -> made.request.paymentIntentId().equals("pi_fake_" + paymentId))
+				.map(made -> made.id)
+				.toList();
+		}
+	}
+
+	/** The money that really went back to one of our payments. */
+	public BigDecimal refunded(long paymentId) {
+		synchronized (refunds) {
+			return sum("pi_fake_" + paymentId, Set.of(RefundState.Status.SUCCEEDED));
+		}
 	}
 
 	/** One line for each call, also when a call is repeated for the same money. */
@@ -227,6 +332,36 @@ public class FakeStripe implements PaymentGateway {
 			throw exchange.refuse("find", sessionId, "There is no such page");
 		}
 		return session;
+	}
+
+	private BigDecimal received(String paymentIntentId) {
+		return session(sessionOf(Long.parseLong(paymentIntentId.substring("pi_fake_".length())))).receipt.amount();
+	}
+
+	private BigDecimal onItsWay(String paymentIntentId) {
+		return sum(paymentIntentId, Set.of(RefundState.Status.SUCCEEDED, RefundState.Status.PROCESSING));
+	}
+
+	private BigDecimal sum(String paymentIntentId, Set<RefundState.Status> statuses) {
+		return refunds.stream()
+			.filter(made -> made.request.paymentIntentId().equals(paymentIntentId) && statuses.contains(made.status))
+			.map(made -> made.request.amount())
+			.reduce(BigDecimal.ZERO, BigDecimal::add);
+	}
+
+	private MadeRefund refund(String refundId) {
+		synchronized (refunds) {
+			return refunds.stream()
+				.filter(made -> made.id.equals(refundId))
+				.findFirst()
+				.orElseThrow(() -> exchange.refuse("checkRefund", refundId, "There is no such refund"));
+		}
+	}
+
+	private static RefundState state(MadeRefund refund) {
+		RefundState.Status status = refund.status;
+		return new RefundState(refund.id, status,
+				status == RefundState.Status.FAILED ? "The card has expired or was canceled." : null);
 	}
 
 	private String url(String sessionId) {

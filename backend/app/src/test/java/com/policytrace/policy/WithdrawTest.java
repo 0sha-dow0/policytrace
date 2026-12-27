@@ -30,7 +30,7 @@ import com.policytrace.signing.SigningGateway.State;
 @IntegrationTest
 class WithdrawTest {
 
-	static final String NOTHING = "{\"amountDue\":\"0.00\",\"credit\":\"0.00\",\"inProgress\":\"0.00\"}";
+	static final String NOTHING = "{\"amountDue\":\"0.00\",\"credit\":\"0.00\",\"inProgress\":\"0.00\",\"tooSmallToPay\":false}";
 
 	@LocalServerPort
 	int port;

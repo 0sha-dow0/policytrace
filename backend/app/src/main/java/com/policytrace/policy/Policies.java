@@ -1,5 +1,10 @@
 package com.policytrace.policy;
 
+import java.util.List;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+
 import org.springframework.stereotype.Component;
 
 import com.policytrace.auth.AppUser;
@@ -14,8 +19,11 @@ public class Policies {
 
 	private final PolicyRepository policies;
 
-	Policies(PolicyRepository policies) {
+	private final EntityManager entityManager;
+
+	Policies(PolicyRepository policies, EntityManager entityManager) {
 		this.policies = policies;
+		this.entityManager = entityManager;
 	}
 
 	public Policy visible(AppUser user, long id) {
@@ -33,6 +41,24 @@ public class Policies {
 	 */
 	public Policy lock(long id) {
 		return policies.lockById(id).orElseThrow(ApiException::notFound);
+	}
+
+	/** For a change to the customer, which every policy of theirs shows. */
+	public List<Policy> lockAllOf(long customerId) {
+		return policies.lockAllOfCustomer(customerId);
+	}
+
+	/**
+	 * Ends a change to a policy. Many changes are only in other tables, such as a new coverage date. They must raise
+	 * the version too, so that a broker who still sees the old page is asked to reload.
+	 *
+	 * @param before the version when the change started
+	 */
+	public void newVersion(Policy policy, long before) {
+		policies.flush();
+		if (policy.getVersion() == before) {
+			entityManager.lock(policy, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
+		}
 	}
 
 	/** The ledger and the policy events use plain SQL, which does not see changes that JPA has not written yet. */
