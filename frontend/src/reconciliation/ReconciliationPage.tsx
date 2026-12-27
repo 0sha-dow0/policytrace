@@ -125,7 +125,9 @@ function TotalsTable({ payments, refunds }: Comparison) {
       aria-labelledby="totals"
       sx={{
         maxWidth: 520,
-        '& tr > :not(:last-child)': { pr: { xs: 1.5, sm: 3 } },
+        // On a small phone, millions still fit.
+        '& tbody tr > *': { fontSize: { xs: '0.9375rem', sm: '1rem' } },
+        '& tr > :not(:last-child)': { pr: { xs: 0.75, sm: 3 } },
         '& tbody tr:last-of-type > *': { border: 0, borderTop: `2px solid ${colors.ink}`, fontWeight: 700 },
       }}
     >
