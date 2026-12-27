@@ -74,4 +74,14 @@ public record AccountSummary(BigDecimal balance, BigDecimal open, BigDecimal inP
 		return open.negate().max(Money.ZERO);
 	}
 
+	/** Everything that goes back to the customer, also what a refund under way will settle. Never below zero. */
+	public BigDecimal owedBack() {
+		return balance.negate().max(Money.ZERO);
+	}
+
+	/** True when something is due, but less than a card payment can be. It waits for the next payment. */
+	public boolean tooSmallToPay() {
+		return amountDue().signum() > 0 && amountDue().compareTo(Money.LOWEST_CARD_PAYMENT) < 0;
+	}
+
 }

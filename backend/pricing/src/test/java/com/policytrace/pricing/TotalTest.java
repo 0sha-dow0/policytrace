@@ -19,11 +19,20 @@ class TotalTest {
 		assertEquals(money("0.00"), Total.of(List.of()));
 	}
 
+	/** The running balance of the debrief scenario. */
+	@Test
+	void showsTheTotalAfterEachAmount() {
+		assertEquals(List.of(money("1000.00"), money("0.00"), money("-1000.00"), money("35.00")),
+				Total.running(List.of(money("1000.00"), money("-1000.00"), money("-1000.00"), money("1035.00"))));
+		assertEquals(List.of(), Total.running(List.of()));
+	}
+
 	@Test
 	void refusesWhatIsNotAnAmount() {
 		refused("The amount can have at most 2 decimals.", () -> Total.of(List.of(money("0.005"))));
 		refused("The amount is missing.", () -> Total.of(Arrays.asList((BigDecimal) null)));
 		refused("The list of amounts is missing.", () -> Total.of(null));
+		refused("The list of amounts is missing.", () -> Total.running(null));
 	}
 
 }

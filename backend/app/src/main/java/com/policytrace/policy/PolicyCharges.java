@@ -28,12 +28,16 @@ public class PolicyCharges {
 
 	private final Ledger ledger;
 
+	private final Settlement settlement;
+
 	private final BusinessClock clock;
 
-	PolicyCharges(CoverageRepository coverages, Policies policies, Ledger ledger, BusinessClock clock) {
+	PolicyCharges(CoverageRepository coverages, Policies policies, Ledger ledger, Settlement settlement,
+			BusinessClock clock) {
 		this.coverages = coverages;
 		this.policies = policies;
 		this.ledger = ledger;
+		this.settlement = settlement;
 		this.clock = clock;
 	}
 
@@ -44,10 +48,33 @@ public class PolicyCharges {
 		all.forEach(each -> each.coverage().confirm());
 		policies.flush();
 		for (WithVersion each : all) {
-			Charge charge = Charge.charge(Proration.of(each.coverage().getAnnualPrice(), policy.term(),
-					each.version().getEffectiveDate()));
-			ledger.post(policy.getId(), each.version().getId(), event, EntryType.PREMIUM, charge, today);
+			ledger.post(policy.getId(), each.version().getId(), event, EntryType.PREMIUM, fullCharge(policy, each),
+					today);
 		}
+	}
+
+	/** A coverage that was added later is signed. Only that one is confirmed, with one ENDORSEMENT entry. */
+	public LedgerEntry confirmAndChargeAdded(Policy policy, long coverageId, long event) {
+		long version = policy.getVersion();
+		WithVersion added = coverages.current(policy.getId())
+			.stream()
+			.filter(each -> each.coverage().getId() == coverageId)
+			.findFirst()
+			.orElseThrow();
+		settlement.beforeChange(policy.getId(), event);
+		added.coverage().confirm();
+		policies.flush();
+		LedgerEntry entry = ledger.post(policy.getId(), added.version().getId(), event, EntryType.ENDORSEMENT,
+				fullCharge(policy, added), clock.today());
+		settlement.afterChange(policy.getId(), event);
+		policies.newVersion(policy, version);
+		return entry;
+	}
+
+	/** The yearly price for the days from the start of the coverage to the end of the policy. */
+	static Charge fullCharge(Policy policy, WithVersion each) {
+		return Charge.charge(Proration.of(each.coverage().getAnnualPrice(), policy.term(),
+				each.version().getEffectiveDate()));
 	}
 
 	/** The policy is withdrawn: every charge that still stands is taken back. */

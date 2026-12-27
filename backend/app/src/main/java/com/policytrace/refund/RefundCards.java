@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -12,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import com.policytrace.payment.Payment;
 import com.policytrace.payment.PaymentRepository;
+import com.policytrace.policy.Wording;
 import com.policytrace.pricing.RefundPlan;
 import com.policytrace.pricing.Total;
 import com.policytrace.web.ApiException;
@@ -118,8 +118,8 @@ class RefundCards {
 
 	private static String whyNot(BigDecimal most) {
 		return most.signum() == 0 ? "Everything you paid with this card already went back to it."
-				: String.format(Locale.US, "At most $%,.2f can go back to this card, because that is what you paid with it.",
-						most);
+				: "At most " + Wording.money(most)
+						+ " can go back to this card, because that is what you paid with it.";
 	}
 
 }

@@ -56,11 +56,12 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.HEAD, "/api/health", "/api/health/**").permitAll()
 				.requestMatchers(HttpMethod.POST, STRIPE_WEBHOOK).permitAll()
 				.requestMatchers("/api/metrics", "/api/metrics/**").hasRole(broker)
-				.requestMatchers("/api/customers", "/api/quotes").hasRole(broker)
+				.requestMatchers("/api/customers/**", "/api/quotes").hasRole(broker)
+				.requestMatchers("/api/coverages/**", "/api/policies/*/coverages/**",
+						"/api/policies/*/price-corrections/**", "/api/policies/*/cancellation/**",
+						"/api/policies/*/credit-refund").hasRole(broker)
 				.requestMatchers(HttpMethod.POST, "/api/policies", "/api/policies/*/withdraw",
 						"/api/documents/*/paper-signature").hasRole(broker)
-				.requestMatchers(HttpMethod.POST, "/api/policies/*/cancellation",
-						"/api/policies/*/cancellation/preview", "/api/policies/*/credit-refund").hasRole(broker)
 				// Only the customer says which card gets the money.
 				.requestMatchers("/api/refunds/*/cards", "/api/refunds/*/confirm").hasRole(policyholder)
 				// Nobody signs or pays for a customer.

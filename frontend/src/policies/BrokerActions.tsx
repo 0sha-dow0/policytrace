@@ -1,22 +1,14 @@
-import { useState, type RefObject } from 'react'
+import type { RefObject } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAction } from '../api/useAction'
+import { ChangeButton, ChangeDialog } from '../changes/ChangeDialog'
 import { ActionAlert } from '../components/ActionAlert'
 import { FocusedAlert } from '../components/FocusedAlert'
 import { checkSignature, waitsForSignature, type SignatureStatus } from '../documents/documents'
 import { policyQuery, refreshAfterError, type Policy } from './policies'
-import { ReasonDialog } from './ReasonDialog'
-
-type Decision = {
-  type: 'paper-signature' | 'withdraw'
-  /** What the broker was looking at when they decided, not a newer version that arrives meanwhile. */
-  version: number
-  path: string
-  openedBy: HTMLElement
-}
 
 type Props = {
   policy: Policy
@@ -24,81 +16,63 @@ type Props = {
   focusAfterChange: RefObject<HTMLElement | null>
 }
 
-/** What a broker can do before a policy is active. */
+/** What a broker can do while something waits for a signature or for the first payment. */
 export function BrokerActions({ policy, focusAfterChange }: Props) {
-  const [decision, setDecision] = useState<Decision | null>(null)
-  const [open, setOpen] = useState(false)
   const toSign = policy.documents.find(waitsForSignature)
   const canWithdraw = policy.status === 'AWAITING_SIGNATURE' || policy.status === 'AWAITING_PAYMENT'
   const customer = policy.customer.businessName
-
   const refresh = useSignatureRefresh(policy)
-
-  const decide = (type: Decision['type'], path: string, openedBy: HTMLElement) => {
-    setDecision({ type, version: policy.version, path, openedBy })
-    setOpen(true)
-  }
 
   return (
     <>
       <SignatureAnswer {...refresh} />
-      {canWithdraw && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
-          {toSign && (
-            <>
-              <Button variant="contained" loading={refresh.isAsking} onClick={refresh.ask}>
-                Refresh signature
-              </Button>
-              <Button
-                variant="outlined"
-                onClick={(event) =>
-                  decide('paper-signature', `/documents/${toSign.id}/paper-signature`, event.currentTarget)
-                }
-              >
-                Record a paper signature
-              </Button>
-            </>
-          )}
-          <Button
-            variant="outlined"
-            onClick={(event) => decide('withdraw', `/policies/${policy.id}/withdraw`, event.currentTarget)}
-          >
-            Withdraw policy
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, '&:empty': { display: 'none' } }}>
+        {toSign && (
+          <Button variant="contained" loading={refresh.isAsking} onClick={refresh.ask}>
+            Refresh signature
           </Button>
-        </Box>
-      )}
+        )}
+        <ChangeButton
+          label="Record a paper signature"
+          policy={policy}
+          possible={toSign !== undefined}
+          focusAfterChange={focusAfterChange}
+          dialog={(controls) => (
+            <ChangeDialog
+              {...controls}
+              title="Record a paper signature (simulated)"
+              path={`/documents/${controls.policy.documents.find(waitsForSignature)?.id}/paper-signature`}
+              body={{ version: controls.policy.version }}
+              confirm="Record signature"
+            >
+              Use this if {customer} signed on paper, or if DocuSign does not work. It counts like a signature in
+              DocuSign, so the premium is charged right away. No real paper is checked in this demo.
+            </ChangeDialog>
+          )}
+        />
+        <ChangeButton
+          label="Withdraw policy"
+          policy={policy}
+          possible={canWithdraw}
+          focusAfterChange={focusAfterChange}
+          dialog={(controls) => (
+            <ChangeDialog
+              {...controls}
+              title={`Withdraw policy ${policy.number}`}
+              path={`/policies/${policy.id}/withdraw`}
+              body={{ version: controls.policy.version }}
+              confirm="Withdraw policy"
+            >
+              Withdrawing stops a policy before it becomes active. {customer} can no longer sign or pay, and all
+              charges are reversed. This cannot be undone.
+            </ChangeDialog>
+          )}
+        />
+      </Box>
       {toSign && (
         <Typography variant="body2" color="textSecondary">
           Refresh signature asks DocuSign if the customer has signed.
         </Typography>
-      )}
-      {decision?.type === 'paper-signature' && (
-        <ReasonDialog
-          {...decision}
-          open={open}
-          onClose={() => setOpen(false)}
-          focusAfterChange={focusAfterChange}
-          title="Record a paper signature (simulated)"
-          confirm="Record signature"
-          stillPossible={toSign !== undefined}
-        >
-          Use this if {customer} signed on paper, or if DocuSign does not work. It counts like a signature in
-          DocuSign, so the premium is charged right away. No real paper is checked in this demo.
-        </ReasonDialog>
-      )}
-      {decision?.type === 'withdraw' && (
-        <ReasonDialog
-          {...decision}
-          open={open}
-          onClose={() => setOpen(false)}
-          focusAfterChange={focusAfterChange}
-          title={`Withdraw policy ${policy.number}`}
-          confirm="Withdraw policy"
-          stillPossible={canWithdraw}
-        >
-          Withdrawing stops a policy before it becomes active. {customer} can no longer sign or pay, and all
-          charges are reversed. This cannot be undone.
-        </ReasonDialog>
       )}
     </>
   )

@@ -36,15 +36,14 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.policytrace.IntegrationTest;
+import com.policytrace.InJuly2026;
 import com.policytrace.TestBrowser;
 import com.policytrace.fake.FakeStripe;
 import com.policytrace.payment.OneAtATime;
 import com.policytrace.payment.PaymentGateway.RefundState;
-import com.policytrace.web.ApiException;
 
 /** Several clicks and messages at the same moment, over real HTTP. The money goes back once. */
-@IntegrationTest
+@InJuly2026
 class RefundConcurrencyTest {
 
 	@LocalServerPort
@@ -140,30 +139,27 @@ class RefundConcurrencyTest {
 	/** Either the card was chosen first and the correction has to wait, or the amount changed first. Never both. */
 	@Test
 	void choosingACardWhileTheBrokerCorrects() throws Exception {
-		long addOn = story.addHiredAuto(JUN_8);
+		story.addHiredAuto(JUN_8);
 		story.payWith(MASTERCARD);
-		story.correctDate(addOn, JUN_15);
+		story.correctDate(JUN_15);
 		ok(story.approveCredit());
-		String path = "/api/refunds/" + story.refund().id() + "/confirm";
-		AtomicBoolean corrected = new AtomicBoolean();
+		String choose = "/api/refunds/" + story.refund().id() + "/confirm";
+		String correct = story.datePath(RefundStory.AUTO);
+		String newDate = RefundStory.dateBody(story.version(), RefundStory.day(JUN_15 - 1));
 
 		List<HttpResponse<String>> answers = whileThePolicyIsLocked(2,
-				() -> story.customer.post(path, "{\"cardId\":\"" + visa + "\"}", key()), () -> {
-					try {
-						story.correctDate(addOn, JUN_15 - 1);
-						corrected.set(true);
-					}
-					catch (ApiException e) {
-						assertThat(e).hasMessage(RefundTest.BEING_SENT);
-					}
-					return null;
-				});
+				() -> story.customer.post(choose, "{\"cardId\":\"" + visa + "\"}", key()),
+				() -> story.broker.post(correct, newDate, key()));
 
+		boolean corrected = answers.getLast().statusCode() == 200;
+		if (!corrected) {
+			assertThat(error(answers.getLast(), 409, "NOT_POSSIBLE_NOW")).isEqualTo(RefundTest.BEING_SENT);
+		}
 		if (answers.getFirst().statusCode() == 200) {
 			assertThat(stripe.refunded(visa)).isEqualTo(new BigDecimal("35.00"));
 			// The refund can finish before the correction gets its turn. Then the correction is a new charge.
 			assertThat(story.account())
-				.isEqualTo("due " + (corrected.get() ? "5.00" : "0.00") + ", credit 0.00, in progress 0.00");
+				.isEqualTo("due " + (corrected ? "5.00" : "0.00") + ", credit 0.00, in progress 0.00");
 		}
 		else {
 			error(answers.getFirst(), 409, "NOT_POSSIBLE_NOW");

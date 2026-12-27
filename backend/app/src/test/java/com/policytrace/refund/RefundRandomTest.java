@@ -18,24 +18,25 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-import com.policytrace.IntegrationTest;
+import com.policytrace.InJuly2026;
 import com.policytrace.fake.FakeStripe;
 import com.policytrace.fake.FakeStripe.SignedMessage;
 import com.policytrace.payment.PaymentGateway.RefundState;
-import com.policytrace.web.ApiException;
 
 /**
  * Random lives of policies: charges, corrections, payments with three cards, refunds that work, fail or stay
  * pending, messages, stops, and cancelling. After every step, no payment has given back more than it brought in,
  * and the books agree with Stripe. The fake Stripe itself also refuses to give back too much, loudly.
  */
-@IntegrationTest
+@InJuly2026
 class RefundRandomTest {
 
 	/** Policy 1 uses this seed, policy 2 the next one, and so on. To replay one policy, put its seed here. */
 	private static final long FIRST_SEED = 20_261_226;
 
 	private static final int POLICIES = 200;
+
+	private static final String[] ADD_ONS = { RefundStory.AUTO, RefundStory.LIQUOR };
 
 	private static final String[] CARDS = { FakeStripe.VISA, FakeStripe.MASTERCARD, "1881" };
 
@@ -54,8 +55,6 @@ class RefundRandomTest {
 	Random random;
 
 	RefundStory story;
-
-	List<Long> addOns;
 
 	/** Messages that we answered with an error. */
 	List<SignedMessage> undelivered;
@@ -76,12 +75,11 @@ class RefundRandomTest {
 		story = new RefundStory(port, app);
 		for (long seed = FIRST_SEED; seed < FIRST_SEED + POLICIES; seed++) {
 			random = new Random(seed);
-			addOns = new ArrayList<>();
 			undelivered = new ArrayList<>();
 			List<String> steps = new ArrayList<>();
 			try {
-				story.newPolicy();
-				addOns.add(story.addHiredAuto(random.nextInt(365)));
+				story.active();
+				story.addHiredAuto(random.nextInt(365));
 				pay();
 				for (int left = 8 + random.nextInt(8); left > 0; left--) {
 					steps.add(step());
@@ -103,16 +101,22 @@ class RefundRandomTest {
 		stripe.refundsGo(part -> oneOf(RefundState.Status.values()));
 		switch (random.nextInt(11)) {
 			case 0 -> {
-				if (addOns.size() < 2 && story.status().equals("ACTIVE")) {
-					return tried("add", () -> addOns.add(story.addCoverage("LIQUOR_LIABILITY", "Liquor liability",
-							"1200.00", random.nextInt(365))));
+				String date = RefundStory.day(random.nextInt(365));
+				if (answered(story.add(story.version(), RefundStory.LIQUOR, date)) != 201) {
+					return "no add-on";
 				}
-				return "no add-on";
+				story.documentId = story.coverage(RefundStory.LIQUOR).get("documentId").longValue();
+				// Refused while money is being sent. Then it stays unsigned, or is withdrawn by a cancellation.
+				return "add " + answered(story.signOnPaper(story.broker, story.version()));
 			}
-			case 1, 2 -> {
-				int lastDay = story.status().equals("CANCELLED") ? cancelledOn() : 365;
-				return lastDay == 0 ? "nothing to correct"
-						: tried("correct", () -> story.correctDate(oneOf(addOns.toArray(Long[]::new)), random.nextInt(lastDay)));
+			case 1 -> {
+				String code = story.coverage(RefundStory.LIQUOR) == null ? RefundStory.AUTO : oneOf(ADD_ONS);
+				return "correct date "
+						+ answered(story.correctDate(code, story.version(), RefundStory.day(random.nextInt(365))));
+			}
+			case 2 -> {
+				return "correct price "
+						+ answered(story.correctPrice(story.version(), "annualSales", (200 + random.nextInt(100)) + "000.00"));
 			}
 			case 3 -> {
 				return pay();
@@ -257,10 +261,6 @@ class RefundRandomTest {
 		return payments().stream().flatMap(payment -> stripe.refundsOf(payment).stream()).toList();
 	}
 
-	private int cancelledOn() {
-		return number("select cancelled_on - start_date from policies where id = ?", story.policyId).intValue();
-	}
-
 	private List<Long> payments() {
 		return jdbc.sql("select id from payments where policy_id = ? and status = 'SUCCEEDED' order by id")
 			.param(story.policyId)
@@ -276,17 +276,6 @@ class RefundRandomTest {
 	private static int answered(HttpResponse<String> response) {
 		assertThat(response.statusCode()).as(response.body()).isLessThan(500);
 		return response.statusCode();
-	}
-
-	/** Changes are refused while money is being sent, and a date that is no change is refused too. */
-	private static String tried(String name, Runnable change) {
-		try {
-			change.run();
-			return name;
-		}
-		catch (ApiException | IllegalArgumentException refused) {
-			return name + " refused";
-		}
 	}
 
 	private <T> T oneOf(T[] values) {

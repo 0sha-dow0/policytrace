@@ -1,5 +1,6 @@
 package com.policytrace.cancellation;
 
+import static com.policytrace.Story.created;
 import static com.policytrace.Story.error;
 import static com.policytrace.Story.key;
 import static com.policytrace.Story.ok;
@@ -23,7 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
 
-import com.policytrace.IntegrationTest;
+import com.policytrace.InJuly2026;
 import com.policytrace.Story;
 import com.policytrace.fake.FakeDocusign;
 import com.policytrace.fake.FakeStripe;
@@ -31,7 +32,7 @@ import com.policytrace.refund.RefundStory;
 import com.policytrace.signing.SigningGateway.State;
 
 /** Cancelling through the API, up to the money at the fake Stripe (SPEC 4.6). */
-@IntegrationTest
+@InJuly2026
 class CancelPolicyTest {
 
 	@LocalServerPort
@@ -68,7 +69,7 @@ class CancelPolicyTest {
 				{"cancelledOn":"%s","cancelledBy":"INSURER","credits":[\
 				{"coverageName":"General liability","amount":"-920.00","formula":"$3,650.00 x 92 / 365 days = $920.00"},\
 				{"coverageName":"Hired and non-owned auto","amount":"-460.00","formula":"$1,825.00 x 92 / 365 days = $460.00"}],\
-				"fee":null,"unpaid":"0.00","result":"REFUND","amount":"1380.00"}""".formatted(story.day(OCT_1)));
+				"fee":null,"unpaid":"0.00","result":"REFUND","amount":"1380.00"}""".formatted(RefundStory.day(OCT_1)));
 		assertThat(story.status()).as("a preview changes nothing").isEqualTo("ACTIVE");
 
 		JsonNode page = story.cancel(OCT_1, "INSURER");
@@ -102,9 +103,9 @@ class CancelPolicyTest {
 	/** The debrief scenario, not paid, and then cancelled. */
 	@Test
 	void whatIsNotPaidYetIsTakenOffTheRefund() {
-		long addOn = story.addHiredAuto(JUN_15);
+		story.addHiredAuto(JUN_15);
 		story.payWith(MASTERCARD);
-		story.correctDate(addOn, JUN_8);
+		story.correctDate(JUN_8);
 		assertThat(story.account()).isEqualTo("due 35.00, credit 0.00, in progress 0.00");
 
 		JsonNode preview = story.preview(OCT_1, "INSURER");
@@ -177,9 +178,9 @@ class CancelPolicyTest {
 	/** A credit that waits for a card is part of what goes back, once. */
 	@Test
 	void aRefundThatWaitsForACardIsReplaced() {
-		long addOn = story.addHiredAuto(JUN_8);
+		story.addHiredAuto(JUN_8);
 		story.payWith(MASTERCARD);
-		story.correctDate(addOn, JUN_15);
+		story.correctDate(JUN_15);
 		ok(story.approveCredit());
 		assertThat(story.refundInWords()).isEqualTo("WAITING_FOR_CARD 35.00 []");
 		assertThat(story.preview(OCT_1, "INSURER").get("unpaid").stringValue()).isEqualTo("-35.00");
@@ -193,7 +194,7 @@ class CancelPolicyTest {
 
 	@Test
 	void anUnsignedAddOnIsWithdrawnAndCostsNothing() {
-		String envelope = story.addUnsignedCoverage();
+		String envelope = anUnsignedAddOn();
 
 		JsonNode page = story.cancel(OCT_1, "INSURER");
 
@@ -208,7 +209,7 @@ class CancelPolicyTest {
 
 	@Test
 	void theCancellationCountsEvenIfDocusignIsDown() {
-		story.addUnsignedCoverage();
+		anUnsignedAddOn();
 		docusign.setDown(true);
 
 		assertThat(story.cancel(OCT_1, "INSURER").get("status").stringValue()).isEqualTo("CANCELLED");
@@ -216,7 +217,7 @@ class CancelPolicyTest {
 
 	@Test
 	void theDocumentShowsTheSameNumbersAndEscapesTheReason() {
-		String body = "{\"cancelledOn\":\"" + story.day(OCT_1) + "\",\"cancelledBy\":\"CUSTOMER\",\"version\":"
+		String body = "{\"cancelledOn\":\"" + RefundStory.day(OCT_1) + "\",\"cancelledBy\":\"CUSTOMER\",\"version\":"
 				+ story.version() + ",\"reason\":\"<b>Moved</b>\"}";
 		ok(story.broker.post("/api/policies/" + story.policyId + "/cancellation", body, key()));
 
@@ -289,7 +290,7 @@ class CancelPolicyTest {
 
 	@Test
 	void onlyAnActivePolicyCanBeCancelled() {
-		story.issued(story.start);
+		story.issued2026();
 
 		error(story.tryToCancel(story.broker, OCT_1, "INSURER", 0, key()), 409, "NOT_POSSIBLE_NOW");
 	}
@@ -304,6 +305,13 @@ class CancelPolicyTest {
 		assertThat(ok(story.tryToCancel(story.broker, OCT_1, "INSURER", version, key))).isEqualTo(first);
 		assertThat(story.refunds()).hasSize(1);
 		assertThat(story.entries()).isEqualTo(2);
+	}
+
+	/** Opened at DocuSign, but not signed. @return the envelope */
+	private String anUnsignedAddOn() {
+		created(story.add(story.version(), RefundStory.LIQUOR, "2026-06-15"));
+		story.documentId = story.coverage(RefundStory.LIQUOR).get("documentId").longValue();
+		return story.envelope();
 	}
 
 	/** The customer chooses the card, and the money is really there. */

@@ -21,6 +21,7 @@ import com.policytrace.policy.CoverageStatus;
 import com.policytrace.policy.EventType;
 import com.policytrace.policy.Policies;
 import com.policytrace.policy.Policy;
+import com.policytrace.policy.PolicyDocuments;
 import com.policytrace.policy.PolicyEvents;
 import com.policytrace.policy.PolicyPage;
 import com.policytrace.policy.PolicyStatus;
@@ -28,9 +29,6 @@ import com.policytrace.policy.PolicyViews;
 import com.policytrace.policy.Settlement;
 import com.policytrace.pricing.CancelledBy;
 import com.policytrace.refund.RefundRequests;
-import com.policytrace.signing.Document;
-import com.policytrace.signing.DocumentRepository;
-import com.policytrace.signing.DocumentType;
 import com.policytrace.signing.SigningService;
 import com.policytrace.web.ApiException;
 import com.policytrace.web.IdempotencyKeys;
@@ -56,7 +54,7 @@ class PolicyCancellation {
 
 	private final SigningService signing;
 
-	private final DocumentRepository documents;
+	private final PolicyDocuments documents;
 
 	private final PolicyEvents events;
 
@@ -70,7 +68,7 @@ class PolicyCancellation {
 
 	PolicyCancellation(Policies policies, CoverageRepository coverages, CancellationCharges charges, Ledger ledger,
 			Settlement settlement, RefundRequests refunds, PaymentService payments, SigningService signing,
-			DocumentRepository documents, PolicyEvents events, PolicyViews views, IdempotencyKeys keys,
+			PolicyDocuments documents, PolicyEvents events, PolicyViews views, IdempotencyKeys keys,
 			TransactionTemplate transaction, BusinessClock clock) {
 		this.policies = policies;
 		this.coverages = coverages;
@@ -127,8 +125,7 @@ class PolicyCancellation {
 			policy.cancel(request.cancelledOn(), request.cancelledBy());
 			withdrawUnsigned(policyId);
 			envelopes.addAll(signing.closeSignatures(policyId));
-			documents.save(new Document(policyId, event, DocumentType.CANCELLATION, CancellationDocument.title(policy),
-					CancellationDocument.html(policy, money, request.reason())));
+			documents.cancellation(policy, CancellationDocument.html(policy, money, request.reason()), event);
 			policies.flush();
 			settlement.afterChange(policyId, event);
 			return views.page(policy);
@@ -142,7 +139,6 @@ class PolicyCancellation {
 	/** What is reserved by an open payment page or a waiting refund is open again once the policy is cancelled. */
 	private CancellationPreview calculate(Policy policy, LocalDate cancelledOn, CancelledBy cancelledBy) {
 		Map<Long, String> names = charges.charged(policy)
-			.values()
 			.stream()
 			.collect(Collectors.toMap(each -> each.coverage().getId(), each -> each.coverage().getName()));
 		return CancellationPreview.of(cancelledOn, cancelledBy, charges.calculate(policy, cancelledOn, cancelledBy),

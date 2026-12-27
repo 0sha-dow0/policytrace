@@ -10,9 +10,6 @@ import java.time.Instant;
  */
 public interface PaymentGateway {
 
-	/** Stripe takes no smaller payment in US dollars. */
-	BigDecimal SMALLEST_PAYMENT = new BigDecimal("0.50");
-
 	/** Opens Stripe's payment page for one payment. Asking again for the same payment gives the same page. */
 	Page open(PageRequest request);
 

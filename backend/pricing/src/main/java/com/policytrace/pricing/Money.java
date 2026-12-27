@@ -9,6 +9,9 @@ final class Money {
 
 	static final BigDecimal ZERO = new BigDecimal("0.00");
 
+	/** Stripe takes no payment below this. */
+	static final BigDecimal LOWEST_CARD_PAYMENT = new BigDecimal("0.50");
+
 	private Money() {
 	}
 

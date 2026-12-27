@@ -12,7 +12,6 @@ import static com.policytrace.refund.RefundStory.JUN_15;
 import static com.policytrace.refund.RefundStory.JUN_8;
 import static com.policytrace.refund.RefundStory.OCT_1;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.math.BigDecimal;
 
@@ -29,14 +28,13 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-import com.policytrace.IntegrationTest;
+import com.policytrace.InJuly2026;
 import com.policytrace.fake.FakeStripe;
 import com.policytrace.fake.FakeStripe.SignedMessage;
 import com.policytrace.payment.PaymentGateway.RefundState;
-import com.policytrace.web.ApiException;
 
 /** Sending money back, one step after the other (SPEC 4.8). RefundConcurrencyTest has the same at the same moment. */
-@IntegrationTest
+@InJuly2026
 class RefundTest {
 
 	static final String BEING_SENT = "A refund is being sent right now. Please try again when it has finished.";
@@ -260,11 +258,11 @@ class RefundTest {
 
 	@Test
 	void aFailedRefundCannotBeSentAgainAfterTheAmountChanged() {
-		long addOn = aCreditOf35();
+		aCreditOf35();
 		ok(story.approveCredit());
 		stripe.refundsGo(part -> FAILED);
 		story.confirm(VISA);
-		story.correctDate(addOn, JUN_15 - 1);
+		story.correctDate(JUN_15 - 1);
 
 		assertThat(error(story.retry(story.customer, key()), 409, "NOT_POSSIBLE_NOW"))
 			.isEqualTo("The amount changed since this refund failed, so it cannot be sent again.");
@@ -278,11 +276,11 @@ class RefundTest {
 
 	@Test
 	void aNewChargeReplacesARequestThatWaitsForACard() {
-		long addOn = aCreditOf35();
+		aCreditOf35();
 		ok(story.approveCredit());
 		long replaced = story.refund().id();
 
-		story.correctDate(addOn, JUN_15 - 1);
+		story.correctDate(JUN_15 - 1);
 
 		assertThat(story.refunds()).extracting(refund -> refund.status() + " " + refund.amount())
 			.containsExactly("WAITING_FOR_CARD 30.00", "CLOSED 35.00");
@@ -292,15 +290,16 @@ class RefundTest {
 			.isEqualTo("The amount changed, so this refund was replaced. Please go back.");
 	}
 
+	/** Liquor liability: $1,200.00 x 200 / 365 = $657.53, minus the credit of $35.00. */
 	@Test
 	void aNewChargeThatIsMoreThanTheCreditLeavesNoRefund() {
 		aCreditOf35();
 		ok(story.approveCredit());
 
-		story.addCoverage("LIQUOR_LIABILITY", "Liquor liability", "1825.00", JUN_15);
+		story.added(RefundStory.LIQUOR, RefundStory.day(JUN_15));
 
 		assertThat(story.refunds()).extracting(RefundViews.View::status).containsExactly(RefundStatus.CLOSED);
-		assertThat(story.account()).isEqualTo("due 965.00, credit 0.00, in progress 0.00");
+		assertThat(story.account()).isEqualTo("due 622.53, credit 0.00, in progress 0.00");
 		assertThat(story.refundEvents()).as("the customer signed the new coverage").endsWith("REFUND_CLOSED POLICYHOLDER");
 	}
 
@@ -315,14 +314,13 @@ class RefundTest {
 
 	@Test
 	void nothingChangesWhileMoneyIsBeingSent() {
-		long addOn = aCreditOf35();
+		aCreditOf35();
 		ok(story.approveCredit());
 		stripe.refundsGo(part -> PROCESSING);
 		story.confirm(VISA);
 		JsonNode before = story.page();
 
-		assertThatExceptionOfType(ApiException.class).isThrownBy(() -> story.correctDate(addOn, JUN_8))
-			.withMessage(BEING_SENT);
+		assertThat(error(story.tryToCorrectDate(JUN_8), 409, "NOT_POSSIBLE_NOW")).isEqualTo(BEING_SENT);
 		assertThat(error(story.tryToCancel(story.broker, OCT_1, "INSURER", story.version(), key()), 409,
 				"NOT_POSSIBLE_NOW")).isEqualTo(BEING_SENT);
 		assertThat(error(story.approveCredit(), 409, "NOT_POSSIBLE_NOW")).isEqualTo(BEING_SENT);
@@ -330,7 +328,7 @@ class RefundTest {
 		assertThat(story.page()).isEqualTo(before);
 		stripe.refundGoes(stripe.refundsOf(visa).getFirst(), SUCCEEDED);
 		story.openRefund();
-		story.correctDate(addOn, JUN_8);
+		story.correctDate(JUN_8);
 	}
 
 	// Messages and answers in any order
@@ -384,11 +382,11 @@ class RefundTest {
 	/** The credit of the late failure is open beside a request that waits. One new request takes both. */
 	@Test
 	void aRefundThatFailsLateBesideAWaitingOne() {
-		long addOn = aCreditOf35();
+		aCreditOf35();
 		ok(story.approveCredit());
 		story.confirm(VISA);
 		long failedLate = story.refund().id();
-		story.correctDate(addOn, JUN_15 + 1);
+		story.correctDate(JUN_15 + 1);
 		ok(story.approveCredit());
 		String atStripe = stripe.refundsOf(visa).getFirst();
 		stripe.refundGoes(atStripe, FAILED);
@@ -490,12 +488,11 @@ class RefundTest {
 		assertThat(story.confirm(VISA).get("status").stringValue()).isEqualTo(result.name());
 	}
 
-	/** $1,825.00 a year from Jun 8, paid with a Mastercard, really starts Jun 15. @return the coverage */
-	private long aCreditOf35() {
-		long addOn = story.addHiredAuto(JUN_8);
+	/** $1,825.00 a year from Jun 8, paid with a Mastercard, really starts Jun 15. */
+	private void aCreditOf35() {
+		story.addHiredAuto(JUN_8);
 		story.payWith(MASTERCARD);
-		story.correctDate(addOn, JUN_15);
-		return addOn;
+		story.correctDate(JUN_15);
 	}
 
 	/** $3,650.00 was paid with one card and $1,000.00 with the other, and all of it goes back. */

@@ -1,7 +1,6 @@
 package com.policytrace.cancellation;
 
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -44,7 +43,7 @@ public class CancellationCharges {
 
 	/** Changes nothing. The date must be from the start to the end of the policy. */
 	Cancellation calculate(Policy policy, LocalDate cancelledOn, CancelledBy cancelledBy) {
-		return Cancellation.of(policy.term(), cancelledOn, cancelledBy, charged(policy).values()
+		return Cancellation.of(policy.term(), cancelledOn, cancelledBy, charged(policy)
 			.stream()
 			.map(each -> new Covered(each.coverage().getId(), each.coverage().getAnnualPrice(),
 					each.version().getEffectiveDate()))
@@ -66,7 +65,7 @@ public class CancellationCharges {
 			.stream()
 			.collect(Collectors.toMap(each -> each.version().getId(), each -> each.coverage().getId()));
 
-		for (WithVersion each : charged(policy).values()) {
+		for (WithVersion each : charged(policy)) {
 			long coverage = each.coverage().getId();
 			replace(policy, event, EntryType.CANCELLATION_CREDIT, each.version().getId(),
 					find(posted, EntryType.CANCELLATION_CREDIT, coverage, coverageOfVersion), credits.get(coverage));
@@ -103,16 +102,12 @@ public class CancellationCharges {
 		return all.stream().filter(entry -> !reversed.contains(entry.id())).toList();
 	}
 
-	/** Every confirmed coverage with its latest version, by its id. Nothing else was charged. */
-	Map<Long, WithVersion> charged(Policy policy) {
-		Map<Long, WithVersion> latest = new LinkedHashMap<>();
-		for (WithVersion each : coverages.versions(policy.getId())) {
-			if (each.coverage().getStatus() == CoverageStatus.CONFIRMED) {
-				// The versions come in order, so the last one stays.
-				latest.put(each.coverage().getId(), each);
-			}
-		}
-		return latest;
+	/** Every confirmed coverage. Nothing else was charged. */
+	List<WithVersion> charged(Policy policy) {
+		return coverages.current(policy.getId())
+			.stream()
+			.filter(each -> each.coverage().getStatus() == CoverageStatus.CONFIRMED)
+			.toList();
 	}
 
 }

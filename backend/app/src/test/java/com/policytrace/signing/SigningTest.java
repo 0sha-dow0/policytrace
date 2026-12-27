@@ -65,7 +65,7 @@ class SigningTest {
 				+ line.get("coverageName").stringValue() + " " + line.get("amount").stringValue())
 			.containsExactly("PREMIUM General liability 7300.00", "PREMIUM Hired and non-owned auto 1825.00");
 		assertThat(page.get("account").toString())
-			.isEqualTo("{\"amountDue\":\"9125.00\",\"credit\":\"0.00\",\"inProgress\":\"0.00\"}");
+			.isEqualTo("{\"amountDue\":\"9125.00\",\"credit\":\"0.00\",\"inProgress\":\"0.00\",\"tooSmallToPay\":false}");
 		assertThat(signature(page).get("method").stringValue()).isEqualTo("DOCUSIGN");
 		assertThat(Instant.parse(signature(page).get("signedAt").stringValue()))
 			.isEqualTo(docusign.envelope(envelope).state().signedAt());

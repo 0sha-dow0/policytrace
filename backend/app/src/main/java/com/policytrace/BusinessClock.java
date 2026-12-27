@@ -31,7 +31,11 @@ public class BusinessClock {
 	}
 
 	public LocalDate today() {
-		return LocalDate.ofInstant(now(), BUSINESS_ZONE);
+		return dateOf(now());
+	}
+
+	public LocalDate dateOf(Instant time) {
+		return LocalDate.ofInstant(time, BUSINESS_ZONE);
 	}
 
 }

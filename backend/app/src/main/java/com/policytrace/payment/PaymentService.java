@@ -132,9 +132,9 @@ public class PaymentService {
 			throw ApiException.notPossibleNow(policy.getStatus() == PolicyStatus.AWAITING_SIGNATURE
 					? "Please sign the policy first. There is nothing to pay yet." : "There is nothing to pay.");
 		}
-		if (amount.compareTo(PaymentGateway.SMALLEST_PAYMENT) < 0) {
-			throw ApiException.notPossibleNow(
-					"$" + amount + " due, too small to pay by card. It is added to your next payment.");
+		if (ledger.summary(policy.getId()).tooSmallToPay()) {
+			throw ApiException
+				.notPossibleNow("This amount is too small to pay by card. It is added to your next payment.");
 		}
 		return payments.save(new Payment(policy.getId(), amount,
 				lines.stream().map(LedgerEntry::id).collect(Collectors.toSet()), clock.now()));

@@ -12,6 +12,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import { postOnceOnly } from '../api/actionKeys'
 import { useAction } from '../api/useAction'
+import { useLiveAnswer } from '../api/useLiveAnswer'
 import { ActionAlert } from '../components/ActionAlert'
 import { ChoiceGroup } from '../components/ChoiceGroup'
 import { fieldErrors } from '../components/fieldErrors'
@@ -24,7 +25,7 @@ import { shiftDate, today } from '../format/dates'
 import { addOns, coverageHints, type AddOn } from './coverages'
 import { refreshAfterError, showChangedPolicy, type Policy } from './policies'
 import { PricePanel } from './PricePanel'
-import { useLivePrice, type Limit, type Terms } from './quotes'
+import { limits, type Limit, type Quote, type Terms } from './quotes'
 
 const FORM_ID = 'terms'
 const START_DATE_HINT =
@@ -40,7 +41,7 @@ export function NewPolicyPage() {
 
   const terms: Terms | null =
     customer && startDate ? { customerId: customer.id, limit, startDate, addOns: chosenAddOns } : null
-  const price = useLivePrice(terms)
+  const price = useLiveAnswer<Quote>('/quotes', terms)
   const issue = useAction({
     mutationFn: (agreed: Terms) => postOnceOnly<Policy>('/policies', agreed),
     onSuccess: async (policy) => {
@@ -118,10 +119,7 @@ export function NewPolicyPage() {
                   name="limit"
                   hint="The most the policy pays for one claim."
                   error={errors.limit}
-                  options={[
-                    { value: 'ONE_MILLION', label: '$1,000,000' },
-                    { value: 'TWO_MILLION', label: '$2,000,000' },
-                  ]}
+                  options={limits}
                   value={limit}
                   onChange={setLimit}
                 />

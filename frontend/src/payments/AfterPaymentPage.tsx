@@ -115,8 +115,9 @@ function StillWaiting({ payment, onCheckAgain }: { payment: PaymentCheck; onChec
       }
     >
       The payment of {formatMoney(payment.amount)} is not confirmed yet. You do not need to pay again or keep this
-      page open. As soon as Stripe confirms it, the policy becomes active. If Stripe refuses it, you see the reason on
-      the policy and can try again.
+      page open. As soon as Stripe confirms it, the policy{' '}
+      {payment.policyStatus === 'AWAITING_PAYMENT' ? 'becomes active' : 'shows it'}. If Stripe refuses it, you see the
+      reason on the policy and can try again.
     </ResultPage>
   )
 }

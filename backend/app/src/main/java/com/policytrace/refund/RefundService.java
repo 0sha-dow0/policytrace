@@ -125,6 +125,7 @@ public class RefundService {
 			// Only when an older refund failed late, so its credit is open beside a request that waits for a card.
 			requests.closeWaiting(policyId, event);
 			requests.start(policyId, event);
+			policies.newVersion(policy, version);
 			return policyViews.page(policy);
 		});
 	}

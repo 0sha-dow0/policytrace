@@ -7,7 +7,7 @@ test('a policy is issued, signed and paid after one declined card, and both peop
 }) => {
   const customer = newCustomer('Maple Street Diner')
   const brokerPage = await openAs(broker)
-  const number = await issuePolicy(brokerPage, customer, ['Hired and non-owned auto'])
+  const number = await issuePolicy(brokerPage, customer, { addOns: ['Hired and non-owned auto'] })
   await expect(brokerPage.getByText('Waiting for signature', { exact: true })).toBeVisible()
   await expect(brokerPage.getByText('$500,000.00 / 1,000 x $14.60 x 1.0 = $7,300.00')).toBeVisible()
 
@@ -133,9 +133,10 @@ test('the broker records a paper signature, then withdraws the policy', async ({
   await page.getByRole('dialog').getByRole('button', { name: 'Withdraw policy' }).click()
   await expect(page.getByRole('heading', { name: 'This policy was withdrawn' })).toBeFocused()
   await expect(page.getByText(/Signed on paper \(simulated\)/)).toBeVisible()
-  const reversal = page.getByRole('table', { name: 'Amount due' }).getByRole('row').filter({ hasText: 'Reversal' })
+  const reversal = page.getByRole('table', { name: 'Statement' }).getByRole('row').filter({ hasText: 'Reversal' })
   await expect(reversal).toContainText('Reversal: General liability')
-  await expect(reversal).toContainText('Takes back: $7,300.00 x 365 / 365 days = $7,300.00')
+  await expect(reversal).toContainText('$7,300.00 x 365 / 365 days = $7,300.00')
+  await expect(reversal).toContainText('Takes back the charge of')
   await expect(reversal).toContainText('-$7,300.00')
   await page.getByRole('link', { name: 'All policies' }).click()
   await expect(page.getByRole('row').filter({ hasText: number })).toContainText('Withdrawn')
@@ -161,7 +162,9 @@ test('a policyholder cannot open the policy of someone else', async ({ openAs })
 
 test('the pages of a policyholder with something to do fit a phone', async ({ openAs }) => {
   const customer = newCustomer('Maple Street Diner')
-  await issuePolicy(await openAs(broker), customer, ['Hired and non-owned auto', 'Liquor liability'])
+  await issuePolicy(await openAs(broker), customer, {
+    addOns: ['Hired and non-owned auto', 'Liquor liability'],
+  })
   const page = await openAs(customer)
   await page.setViewportSize({ width: 360, height: 740 })
   const fits = async () => {

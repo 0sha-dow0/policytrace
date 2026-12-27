@@ -15,12 +15,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
 
-import com.policytrace.IntegrationTest;
+import com.policytrace.InJuly2026;
 import com.policytrace.Story;
 import com.policytrace.TestBrowser;
 
 /** Who may cancel, choose the card and see a refund. */
-@IntegrationTest
+@InJuly2026
 class RefundAccessTest {
 
 	static final List<String> BROKER_ONLY = List.of("POST /api/policies/{policy}/cancellation/preview",

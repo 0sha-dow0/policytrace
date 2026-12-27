@@ -1,8 +1,12 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { ApiError, apiGet } from '../api/http'
 import { untilAwake } from '../api/untilAwake'
+import type { BusinessType } from '../customers/customers'
 import type { PolicyDocument } from '../documents/documents'
 import type { Payment } from '../payments/payments'
+import type { Refund } from '../refunds/refunds'
+import type { Statement } from '../statement/statement'
+import type { Limit } from './quotes'
 
 export type PolicyStatus =
   | 'AWAITING_SIGNATURE'
@@ -32,6 +36,9 @@ export type Coverage = {
   annualPrice: string
   status: 'AWAITING_SIGNATURE' | 'CONFIRMED' | 'WITHDRAWN'
   effectiveDate: string
+  canCorrectDate: boolean
+  /** The document that waits for its signature, if this coverage has its own. */
+  documentId: number | null
 }
 
 /** A line that is not settled yet. A reversal has the opposite amount and the formula of the charge it takes back. */
@@ -57,14 +64,34 @@ export type Policy = {
   termDays: number
   limitAmount: string
   basePriceFormula: string
+  /** What the main price is calculated from. Belongs to this policy, whatever the customer's record says now. */
+  pricedWith: PriceInputs
   /** The yearly prices of all coverages that are not withdrawn. */
   annualTotal: string
   coverages: Coverage[]
-  account: { amountDue: string; credit: string; inProgress: string }
+  account: {
+    amountDue: string
+    credit: string
+    inProgress: string
+    /** Something is due, but less than a card can pay. */
+    tooSmallToPay: boolean
+  }
   openLines: OpenLine[]
   documents: PolicyDocument[]
   payments: Payment[]
+  /** Newest first. */
+  refunds: Refund[]
+  /** Null for policies that are not cancelled. */
+  cancellation: Cancellation | null
+  /** Newest first. The sentences are written by the server, for the customer. */
+  corrections: { recordedOn: string; sentence: string }[]
 }
+
+export type PriceInputs = { annualSales: string; businessType: BusinessType; limit: Limit }
+
+export type CancelledBy = 'INSURER' | 'CUSTOMER'
+
+export type Cancellation = { cancelledOn: string; cancelledBy: CancelledBy; reason: string }
 
 // Everything about policies sits under one key, so one call can mark all of it as out of date.
 const ALL = ['policies']
@@ -72,16 +99,31 @@ const ALL = ['policies']
 // Money is asked for again each time a page opens or the person returns to the tab.
 const ALWAYS_CHECK = 0
 
+// Someone else can change a policy while it is open here, for example the broker while the customer is
+// looking at it. Never asked for while the tab is hidden, because server time is limited.
+const LOOK_AGAIN_MS = 15_000
+
 export const policyListQuery = queryOptions({
   queryKey: [...ALL, 'list'],
   queryFn: ({ signal }) => untilAwake((attempt) => apiGet<PolicySummary[]>('/policies', attempt), signal),
   staleTime: ALWAYS_CHECK,
+  refetchInterval: LOOK_AGAIN_MS,
 })
 
 export function policyQuery(id: number) {
   return queryOptions({
     queryKey: [...ALL, 'policy', id],
     queryFn: ({ signal }) => untilAwake((attempt) => apiGet<Policy>(`/policies/${id}`, attempt), signal),
+    staleTime: ALWAYS_CHECK,
+    refetchInterval: LOOK_AGAIN_MS,
+  })
+}
+
+export function statementQuery(policyId: number) {
+  return queryOptions({
+    queryKey: [...ALL, 'statement', policyId],
+    queryFn: ({ signal }) =>
+      untilAwake((attempt) => apiGet<Statement>(`/policies/${policyId}/statement`, attempt), signal),
     staleTime: ALWAYS_CHECK,
   })
 }
