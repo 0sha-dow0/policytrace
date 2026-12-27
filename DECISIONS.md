@@ -2,6 +2,18 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Preview of a correction after cancelling (SPEC 4.7)
+
+- **Decision:** The preview shows each part: what was open before, the corrected charge, and the change in the cancellation credit and fee.
+- **Options considered:** Show each part; show only the total.
+- **Reason:** The broker must be able to explain the total before confirming.
+
+## 2026-12-26: A few cents left on a cancelled policy (SPEC 4.6)
+
+- **Decision:** An amount under $0.50 stays open. The page says that it is too small to pay by card and that the customer does not need to do anything.
+- **Options considered:** Keep it open; show it as not collected.
+- **Reason:** The books stay exact, and no new status is needed.
+
 ## 2026-12-26: Correcting a policy that has ended (SPEC 4.4)
 
 - **Decision:** The broker can still correct it.
