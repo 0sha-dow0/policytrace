@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 
 import tools.jackson.databind.JsonNode;
 
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
@@ -20,6 +21,8 @@ final class DocusignAnswers {
 	/** For example ENVELOPE_CANNOT_VOID_INVALID_STATE, or consent_required while logging in. */
 	private static final Pattern ERROR_CODE = Pattern.compile("\"(?:errorCode|error)\"\\s*:\\s*\"(\\w+)\"");
 
+	private static final String UNKNOWN_ENVELOPE = "ENVELOPE_DOES_NOT_EXIST";
+
 	private DocusignAnswers() {
 	}
 
@@ -29,6 +32,11 @@ final class DocusignAnswers {
 			throw new Problem("The answer has no " + field + ".");
 		}
 		return text;
+	}
+
+	/** Only this one error code says so. A bare "not found" can also be a mistake on our side. */
+	static boolean saysUnknownEnvelope(RestClientException e) {
+		return e instanceof HttpClientErrorException refused && errorCode(refused).equals(UNKNOWN_ENVELOPE);
 	}
 
 	/** Leaves out DocuSign's own words, because they can repeat what we sent, such as an email. */

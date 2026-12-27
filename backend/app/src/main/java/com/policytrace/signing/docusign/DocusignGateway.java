@@ -127,6 +127,11 @@ class DocusignGateway implements SigningGateway {
 			return state;
 		}
 		catch (RestClientException e) {
+			if (DocusignAnswers.saysUnknownEnvelope(e)) {
+				// The sandbox deletes documents after 30 days. The customer needs a new one.
+				log.sent(DOCUSIGN, CHECK, envelopeId, true, "DocuSign does not have the document any more.");
+				return new State(State.Status.CANCELLED, null);
+			}
 			throw DocusignAnswers.failed(log, CHECK, envelopeId, e);
 		}
 	}
