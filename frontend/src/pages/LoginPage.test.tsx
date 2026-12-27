@@ -56,6 +56,25 @@ describe('logging in', () => {
     ])
   })
 
+  it('gives the heading of the start page the focus in the same moment it appears', async () => {
+    fakeApi({ [ME]: [loggedOut], [LOGIN]: [json(200, policyholder)] })
+    renderApp('/login')
+    await screen.findByRole('heading', { name: 'Log in' })
+    let focusedAtFirst: Element | null = null
+    const watcher = new MutationObserver(() => {
+      if (!focusedAtFirst && screen.queryByRole('heading', { name: 'Rosewood Bakery' })) {
+        focusedAtFirst = document.activeElement
+      }
+    })
+    watcher.observe(document.body, { childList: true, subtree: true })
+
+    submitLogin('owner@rosewoodbakery.example', 'made-up')
+
+    const heading = await screen.findByRole('heading', { name: 'Rosewood Bakery' })
+    watcher.disconnect()
+    expect(focusedAtFirst).toBe(heading)
+  })
+
   it('shows the message for a wrong password and selects the password', async () => {
     fakeApi({ [ME]: [loggedOut], [LOGIN]: [wrongPassword] })
     renderApp('/login')

@@ -122,6 +122,12 @@ test('the broker records a paper signature, then withdraws the policy', async ({
   await expect(customerPage.getByRole('button', { name: 'Pay $7,300.00' })).toBeVisible()
   await expect(customerPage.getByRole('button', { name: /Withdraw|paper|Refresh/ })).toBeHidden()
 
+  // A server that is further away. While the dialog waits, it moves the focus to its own frame, and the new
+  // heading must still get it in the end.
+  await page.route('**/api/policies/*/withdraw', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await route.continue()
+  })
   await page.getByRole('button', { name: 'Withdraw policy' }).click()
   await page.getByLabel('Reason').fill('Wrong start date.')
   await page.getByRole('dialog').getByRole('button', { name: 'Withdraw policy' }).click()

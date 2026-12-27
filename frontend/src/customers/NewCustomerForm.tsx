@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import { ActionAlert } from '../components/ActionAlert'
@@ -12,12 +12,14 @@ type Props = {
   onCreated: (customer: Customer) => void
   /** Missing when there is no customer to go back to. */
   onCancel?: () => void
+  /** On when someone asked for the form. Not when it is simply part of a new page, whose heading has the focus. */
+  autoFocus: boolean
 }
 
 // The same limit as on the server. Said in words, because an input that cuts a pasted address off hides the mistake.
 const LONGEST_EMAIL = 100
 
-export function NewCustomerForm({ onCreated, onCancel }: Props) {
+export function NewCustomerForm({ onCreated, onCancel, autoFocus }: Props) {
   const form = useRef<HTMLFormElement>(null)
   const [businessType, setBusinessType] = useState<BusinessType | null>(null)
   /** Mistakes found here, so nothing was sent. */
@@ -26,7 +28,7 @@ export function NewCustomerForm({ onCreated, onCancel }: Props) {
   const errors = { ...fieldErrors(create.error), ...ownErrors }
   const busy = create.isPending
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (Object.keys(errors).length > 0) {
       form.current?.querySelector<HTMLElement>('[aria-invalid=true]')?.focus()
     }
@@ -77,7 +79,7 @@ export function NewCustomerForm({ onCreated, onCancel }: Props) {
         label="Business name"
         name="businessName"
         error={errors.businessName}
-        inputProps={{ autoFocus: true, autoComplete: 'off', readOnly: busy }}
+        inputProps={{ autoFocus, autoComplete: 'off', readOnly: busy }}
       />
       <ChoiceGroup
         label="Business type"

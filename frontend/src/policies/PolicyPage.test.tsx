@@ -520,9 +520,11 @@ describe('the policyholder', () => {
     })
     await nextStep('Pay to make your policy active')
 
+    button('Pay $9,125.00').focus()
     press('Pay $9,125.00')
 
-    expect(await nextStep('You are covered')).toBeTruthy()
+    const heading = await nextStep('You are covered')
+    await waitFor(() => expect(document.activeElement).toBe(heading))
   })
 })
 

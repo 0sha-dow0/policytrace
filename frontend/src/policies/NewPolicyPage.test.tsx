@@ -339,6 +339,6 @@ describe('creating a customer on the way', () => {
 
     press('Choose an existing customer')
 
-    expect(screen.getByRole('combobox', { name: 'Customer' })).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Customer' }))
   })
 })
