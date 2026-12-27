@@ -133,7 +133,7 @@ Java 21, Spring Boot, Flyway, React, TypeScript and Material UI. One application
 - **Save, ask, save.** The app saves its intention, asks Stripe without holding the database, then saves the answer. If it stops in between, the next visit or Stripe's next message finishes the job.
 - **Gateways with fakes.** Stripe and DocuSign sit behind two interfaces. The tests use fakes, which can never be part of the deployed app.
 
-**Tests:** 920 backend tests, 333 frontend tests and 19 browser tests, which pass in Chromium, Firefox and WebKit. They cover fixed money examples, 2,000 random policy histories for each main money rule, a real Postgres, clicks at the same moment, and the whole debrief in a browser. GitHub runs them on each push, and only a green version goes live.
+**Tests:** 920 backend tests, 337 frontend tests and 19 browser tests, which pass in Chromium, Firefox and WebKit. They cover fixed money examples, 2,000 random policy histories for each main money rule, a real Postgres, clicks at the same moment, and the whole debrief in a browser. GitHub runs them on each push, and only a green version goes live.
 
 ## Run it on a Mac
 
