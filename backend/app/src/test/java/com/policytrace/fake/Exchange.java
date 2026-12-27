@@ -56,6 +56,11 @@ class Exchange {
 		log.sent(service, action, externalId, true, summary);
 	}
 
+	/** For a call that the app logs itself. */
+	void answerWithoutLog(String action) {
+		beforeAnswer.accept(action);
+	}
+
 	ServiceUnavailableException refuse(String action, String externalId, String summary) {
 		log.sent(service, action, externalId, false, summary);
 		return new ServiceUnavailableException(service, summary, null);

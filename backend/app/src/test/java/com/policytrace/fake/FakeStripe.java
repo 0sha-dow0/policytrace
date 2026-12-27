@@ -6,15 +6,19 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -59,6 +63,8 @@ public class FakeStripe implements PaymentGateway {
 
 		final RefundRequest request;
 
+		final Instant createdAt = Instant.now();
+
 		volatile RefundState.Status status;
 
 		private MadeRefund(RefundRequest request, RefundState.Status status) {
@@ -82,6 +88,9 @@ public class FakeStripe implements PaymentGateway {
 
 	/** In the order they were made. Guarded by itself. */
 	private final List<MadeRefund> refunds = new ArrayList<>();
+
+	/** Ids that Stripe does not know any more, until the reset. */
+	private final Set<String> forgotten = ConcurrentHashMap.newKeySet();
 
 	private volatile BigDecimal tooMuch = BigDecimal.ZERO;
 
@@ -147,6 +156,12 @@ public class FakeStripe implements PaymentGateway {
 	public void sendBack(String paymentIntentId) {
 		exchange.start("sendBack");
 		sentBack.add(paymentIntentId);
+		synchronized (refunds) {
+			BigDecimal left = received(paymentIntentId).subtract(onItsWay(paymentIntentId));
+			if (left.signum() > 0) {
+				refunds.add(withoutNotes(paymentIntentId, left, RefundState.Status.SUCCEEDED));
+			}
+		}
 		exchange.answer("sendBack", paymentIntentId, "Money sent back");
 	}
 
@@ -189,8 +204,7 @@ public class FakeStripe implements PaymentGateway {
 
 	@Override
 	public RefundState refundDemo(String paymentIntentId, BigDecimal amount) {
-		MadeRefund refund = new MadeRefund(new RefundRequest(0, Instant.EPOCH, paymentIntentId, amount),
-				refundResult.apply(null));
+		MadeRefund refund = withoutNotes(paymentIntentId, amount, refundResult.apply(null));
 		exchange.start("refundDemo");
 		synchronized (refunds) {
 			refunds.add(refund);
@@ -205,6 +219,43 @@ public class FakeStripe implements PaymentGateway {
 		RefundState state = state(refund(refundId));
 		exchange.answer("checkRefund", refundId, "The refund is " + state.status());
 		return state;
+	}
+
+	/** Like the real one, it writes no line to the log. */
+	@Override
+	public Map<String, Facts> lookUp(Collection<String> paymentIntentIds, Collection<String> sessionIds) {
+		exchange.start("lookUp");
+		Map<String, Facts> facts = new HashMap<>();
+		paymentIntentIds.stream()
+			.filter(id -> !forgotten.contains(id))
+			.forEach(id -> receipts().filter(receipt -> receipt.paymentIntentId().equals(id))
+				.forEach(receipt -> facts.put(id, facts(PageState.Status.PAID, receipt))));
+		sessionIds.stream().filter(id -> !forgotten.contains(id) && sessions.containsKey(id)).forEach(id -> {
+			PageState page = state(id);
+			facts.put(id, facts(page.status(), page.receipt()));
+		});
+		exchange.answerWithoutLog("lookUp");
+		return facts;
+	}
+
+	private Facts facts(PageState.Status status, Receipt receipt) {
+		if (status != PageState.Status.PAID) {
+			return new Facts(status, new BigDecimal("0.00"), "usd", List.of());
+		}
+		synchronized (refunds) {
+			return new Facts(status, receipt.amount(), "usd",
+					refunds.stream()
+						.filter(made -> made.request.paymentIntentId().equals(receipt.paymentIntentId())
+								&& !forgotten.contains(made.id))
+						.map(FakeStripe::facts)
+						.toList());
+		}
+	}
+
+	private static RefundFacts facts(MadeRefund made) {
+		boolean ofPart = made.request.partId() != 0;
+		return new RefundFacts(made.id, made.request.amount(), made.status, made.createdAt,
+				ofPart ? made.request.partId() : null, ofPart ? made.request.attempt() : null);
 	}
 
 	@Override
@@ -259,6 +310,24 @@ public class FakeStripe implements PaymentGateway {
 		Receipt right = session.receipt;
 		session.receipt = new Receipt(right.paymentIntentId(), new BigDecimal(amount), right.cardBrand(),
 				right.cardLast4(), right.cardFingerprint());
+	}
+
+	/** Someone refunds a payment on Stripe's own website. */
+	public String refundedByHand(String paymentIntentId, String amount) {
+		MadeRefund refund = withoutNotes(paymentIntentId, new BigDecimal(amount), RefundState.Status.SUCCEEDED);
+		synchronized (refunds) {
+			refunds.add(refund);
+		}
+		return refund.id;
+	}
+
+	private static MadeRefund withoutNotes(String paymentIntentId, BigDecimal amount, RefundState.Status status) {
+		return new MadeRefund(new RefundRequest(0, Instant.EPOCH, paymentIntentId, amount), status);
+	}
+
+	/** Makes Stripe say that it does not know a page, a payment or a refund, until the reset. */
+	public void forget(String id) {
+		forgotten.add(id);
 	}
 
 	// Messages
@@ -316,6 +385,7 @@ public class FakeStripe implements PaymentGateway {
 		exchange.reset();
 		refundResult = request -> RefundState.Status.SUCCEEDED;
 		tooMuch = BigDecimal.ZERO;
+		forgotten.clear();
 	}
 
 	/** Makes Stripe take more for demo data than we asked for, until the reset. */
@@ -374,10 +444,19 @@ public class FakeStripe implements PaymentGateway {
 
 	Session session(String sessionId) {
 		Session session = sessions.get(sessionId);
-		if (session == null) {
-			throw exchange.refuse("find", sessionId, "There is no such page");
+		if (session == null || forgotten.contains(sessionId)) {
+			throw unknown("find", sessionId, "There is no such page");
 		}
 		return session;
+	}
+
+	private UnknownIdException unknown(String action, String id, String problem) {
+		return new UnknownIdException(IntegrationLog.STRIPE, problem, exchange.refuse(action, id, problem));
+	}
+
+	private Stream<Receipt> receipts() {
+		return Stream.concat(demoPayments.values().stream(),
+				sessions.values().stream().map(session -> session.receipt).filter(Objects::nonNull));
 	}
 
 	private BigDecimal received(String paymentIntentId) {
@@ -401,9 +480,9 @@ public class FakeStripe implements PaymentGateway {
 	private MadeRefund refund(String refundId) {
 		synchronized (refunds) {
 			return refunds.stream()
-				.filter(made -> made.id.equals(refundId))
+				.filter(made -> made.id.equals(refundId) && !forgotten.contains(refundId))
 				.findFirst()
-				.orElseThrow(() -> exchange.refuse("checkRefund", refundId, "There is no such refund"));
+				.orElseThrow(() -> unknown("checkRefund", refundId, "There is no such refund"));
 		}
 	}
 
