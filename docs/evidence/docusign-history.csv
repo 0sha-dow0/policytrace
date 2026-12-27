@@ -1,0 +1,11 @@
+Time (UTC),Document,What happened at DocuSign,Status,Envelope id
+2026-12-27T18:41:05Z,General liability policy GL-100007,Registered,created,858522c8-b58f-8be3-805f-e34892c21b89
+2026-12-27T18:41:08Z,General liability policy GL-100007,Opened,sent,858522c8-b58f-8be3-805f-e34892c21b89
+2026-12-27T18:41:11Z,General liability policy GL-100007,Viewed In-Session,delivered,858522c8-b58f-8be3-805f-e34892c21b89
+2026-12-27T18:41:18Z,General liability policy GL-100007,Signed,completed,858522c8-b58f-8be3-805f-e34892c21b89
+2026-12-27T18:41:20Z,General liability policy GL-100007,Printable Copy Attached to Email,completed,858522c8-b58f-8be3-805f-e34892c21b89
+2026-12-27T18:41:34Z,"Added coverage: Hired and non-owned auto, policy GL-100007",Registered,created,d89327b5-3802-83d0-80e5-a30f16cd1b74
+2026-12-27T18:41:37Z,"Added coverage: Hired and non-owned auto, policy GL-100007",Opened,sent,d89327b5-3802-83d0-80e5-a30f16cd1b74
+2026-12-27T18:41:39Z,"Added coverage: Hired and non-owned auto, policy GL-100007",Viewed In-Session,delivered,d89327b5-3802-83d0-80e5-a30f16cd1b74
+2026-12-27T18:41:45Z,"Added coverage: Hired and non-owned auto, policy GL-100007",Signed,completed,d89327b5-3802-83d0-80e5-a30f16cd1b74
+2026-12-27T18:41:49Z,"Added coverage: Hired and non-owned auto, policy GL-100007",Printable Copy Attached to Email,completed,d89327b5-3802-83d0-80e5-a30f16cd1b74

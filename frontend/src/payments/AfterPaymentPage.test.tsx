@@ -123,7 +123,7 @@ describe('coming back from Stripe', () => {
     await title('The customer has not finished paying')
     expect(result()).toContain('They have started a payment of $9,125.00. Nothing was charged so far.')
     expect(await screen.findByRole('heading', { name: 'Waiting for the customer to pay' })).toBeTruthy()
-    expect(document.body.textContent).not.toMatch(/Stripe|You came back|Try again/)
+    expect(screen.getByRole('main').textContent).not.toMatch(/Stripe|You came back|Try again/)
     expect(screen.queryByRole('button', { name: /Pay|paying|Check/ })).toBeNull()
     expect(api.count(PAYMENT)).toBe(1)
   })

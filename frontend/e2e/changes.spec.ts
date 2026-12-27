@@ -43,7 +43,7 @@ async function paidWithTwoCards(
 ) {
   const customer = newCustomer('Harbor Books')
   const brokerPage = await openAs(broker)
-  await issuePolicy(brokerPage, customer, { ...TERMS, startDate })
+  const number = await issuePolicy(brokerPage, customer, { ...TERMS, startDate })
   const page = await openAs(customer)
   await signAndPay(page, '$3,650.00', 'Pay')
   await expect(brokerPage.getByRole('heading', { name: 'This policy is active' })).toBeVisible(WITHOUT_RELOAD)
@@ -52,7 +52,28 @@ async function paidWithTwoCards(
   // Back on the policy page, which stays open from here on.
   await page.goto(new URL(brokerPage.url()).pathname)
   await expect(brokerPage.getByRole('heading', { name: 'This policy is active' })).toBeVisible(WITHOUT_RELOAD)
-  return { page, brokerPage }
+  return { page, brokerPage, number }
+}
+
+/** The payments and refunds of one policy are the same at Stripe, and then those of everybody else too. */
+async function compareWithStripe(page: Page, number: string, expected: RegExp[]) {
+  await page.getByRole('link', { name: 'Compare with Stripe' }).click()
+  const rows = page.getByRole('table', { name: 'All payments and refunds' }).getByRole('row').filter({ hasText: number })
+  await expect(rows).toHaveText(expected)
+  await expect(rows.filter({ hasText: 'Does not match' })).toHaveCount(0)
+
+  // In another test, somebody may have paid a moment ago, and the message about it is still on its way to the
+  // app. Then that row really does not match yet. It does in a later comparison, or this fails.
+  const everythingMatches = page.getByText('Everything matches.')
+  await expect(async () => {
+    if (!(await everythingMatches.isVisible())) {
+      await page.getByRole('button', { name: 'Compare again' }).click()
+    }
+    await expect(everythingMatches).toBeVisible({ timeout: 5_000 })
+  }).toPass({ timeout: 60_000 })
+  await expect(page.getByRole('table', { name: 'Totals' }).getByRole('row', { name: /^Difference/ })).toHaveText(
+    'Difference$0.00$0.00',
+  )
 }
 
 test('debrief: added coverage is corrected twice, by one week each, and the customer pays both differences', async ({
@@ -118,7 +139,7 @@ test('debrief: added coverage is corrected twice, by one week each, and the cust
 test('a cancelled policy is refunded to the card that the customer chooses', async ({ openAs }) => {
   test.slow()
   const startDate = shiftDate(today(), { days: -273 })
-  const { page, brokerPage } = await paidWithTwoCards(openAs, {
+  const { page, brokerPage, number } = await paidWithTwoCards(openAs, {
     startDate,
     addedFrom: startDate,
     charge: '$1,825.00',
@@ -157,4 +178,11 @@ test('a cancelled policy is refunded to the card that the customer chooses', asy
     )
     await expect(statement.getByRole('row', { name: /^Nothing is due/ })).toContainText('$0.00')
   }
+
+  // Newest first: what each row is, our amount and status, Stripe's amount and status, and the difference.
+  await compareWithStripe(brokerPage, number, [
+    /^Refund.*\$1,242\.00Refunded\$1,242\.00Refunded\$0\.00/,
+    /^Payment.*\$1,825\.00Paid\$1,825\.00Paid\$0\.00/,
+    /^Payment.*\$3,650\.00Paid\$3,650\.00Paid\$0\.00/,
+  ])
 })

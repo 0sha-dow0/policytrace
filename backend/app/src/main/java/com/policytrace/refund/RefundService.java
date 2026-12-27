@@ -49,8 +49,8 @@ public class RefundService {
 
 	private static final Logger logger = LoggerFactory.getLogger(RefundService.class);
 
-	/** A part that has no final answer yet. The refund id is null when we never heard Stripe's answer. */
-	private record UnderWay(RefundRequest request, String stripeRefundId) {
+	/** A part to ask Stripe about. The refund id is null when we never heard Stripe's answer. */
+	private record ToAsk(RefundRequest request, String stripeRefundId) {
 	}
 
 	private final PaymentGateway gateway;
@@ -222,6 +222,22 @@ public class RefundService {
 		return views.one(refundId);
 	}
 
+	/**
+	 * For the comparison with Stripe: the same as opening the refund, but for one part. It also asks about a part that
+	 * has succeeded, because that can still fail days later, and the message about it can get lost.
+	 */
+	public void checkAtStripe(long partId) {
+		long policyId = parts.findPolicyId(partId).orElseThrow(ApiException::notFound);
+		oneAtATime.run(policyId, () -> {
+			RefundPart part = parts.findById(partId).orElseThrow();
+			// Nothing comes after a failure at Stripe.
+			if (part.getStatus() != RefundPartStatus.FAILED) {
+				askStripe(toAsk(part));
+			}
+			return null;
+		});
+	}
+
 	/** Handles a message whose signature was checked. After an error nothing is saved, so Stripe sends it again. */
 	public void receive(Message message) {
 		Message.RefundRef about = message.refund();
@@ -246,24 +262,28 @@ public class RefundService {
 
 	/** Sends what Stripe may not have yet and asks about the rest. Can stop anywhere and be repeated. */
 	private void askStripe(long refundId) {
-		for (UnderWay part : underWay(refundId)) {
-			RefundRequest request = part.request();
-			RefundState state = part.stripeRefundId() == null ? gateway.refund(request)
-					: gateway.checkRefund(part.stripeRefundId());
-			answers.save(request.partId(), request.attempt(), state, null);
-		}
+		underWay(refundId).forEach(this::askStripe);
 	}
 
-	private List<UnderWay> underWay(long refundId) {
+	private void askStripe(ToAsk part) {
+		RefundRequest request = part.request();
+		RefundState state = part.stripeRefundId() == null ? gateway.refund(request)
+				: gateway.checkRefund(part.stripeRefundId());
+		answers.save(request.partId(), request.attempt(), state, null);
+	}
+
+	private List<ToAsk> underWay(long refundId) {
 		return transaction.execute(status -> parts.findByRefundIdOrderById(refundId)
 			.stream()
 			.filter(part -> part.getStatus() == RefundPartStatus.PROCESSING)
-			.map(part -> new UnderWay(
-					new RefundRequest(part.getId(), part.getCreatedAt(),
-							payments.findById(part.getPaymentId()).orElseThrow().getStripePaymentIntentId(),
-							part.getAmount()),
-					part.getStripeRefundId()))
+			.map(this::toAsk)
 			.toList());
+	}
+
+	private ToAsk toAsk(RefundPart part) {
+		return new ToAsk(new RefundRequest(part.getId(), part.getCreatedAt(),
+				payments.findById(part.getPaymentId()).orElseThrow().getStripePaymentIntentId(), part.getAmount()),
+				part.getStripeRefundId());
 	}
 
 	private void follow(Refund refund, List<RefundPart> all) {

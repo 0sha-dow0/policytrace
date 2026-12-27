@@ -11,16 +11,23 @@ test('the corrected charge of Rosewood Bakery leads to the original charge and i
   const statement = page.getByRole('table', { name: 'Statement' })
   await expect(statement).toBeVisible()
 
-  // An earlier run may have corrected it already. The reset at the very end puts it back.
+  // Every browser runs this test on the same customer, maybe at the same moment. Only one of them can correct it.
+  // The others are told to reload, and then find it corrected. The reset at the very end puts it back.
   const corrected = statement.getByRole('button', { name: /^Explain \$[\d,.]+, corrected charge$/ })
-  if (!(await corrected.isVisible())) {
-    await page.getByRole('button', { name: `Correct date of ${HIRED_AUTO}` }).click()
+  await expect(async () => {
+    await page.reload()
+    await expect(statement).toBeVisible()
+    if (await corrected.isVisible()) {
+      return
+    }
+    const soon = { timeout: 5_000 }
+    await page.getByRole('button', { name: `Correct date of ${HIRED_AUTO}` }).click(soon)
     const dialog = page.getByRole('dialog')
-    await dialog.getByLabel('Right start date').fill(shiftDate(today(), { days: -28 }))
-    await dialog.getByLabel('Reason').fill('The car was rented a week earlier.')
-    await dialog.getByRole('button', { name: 'Correct date' }).click()
-    await expect(dialog).toBeHidden()
-  }
+    await dialog.getByLabel('Right start date').fill(shiftDate(today(), { days: -28 }), soon)
+    await dialog.getByLabel('Reason').fill('The car was rented a week earlier.', soon)
+    await dialog.getByRole('button', { name: 'Correct date' }).click(soon)
+    await expect(corrected).toBeVisible(soon)
+  }).toPass({ timeout: 45_000 })
 
   await corrected.click()
   const panel = page.getByRole('dialog')

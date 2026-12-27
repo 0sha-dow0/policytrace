@@ -58,7 +58,8 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.HEAD, "/api/health", "/api/health/**").permitAll()
 				.requestMatchers(HttpMethod.POST, STRIPE_WEBHOOK).permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/docs", "/api/docs/**", "/api/swagger-ui/**").permitAll()
-				.requestMatchers("/api/metrics", "/api/metrics/**", "/api/integration-events", "/api/demo/**")
+				.requestMatchers("/api/metrics", "/api/metrics/**", "/api/integration-events", "/api/reconciliation/**",
+						"/api/demo/**")
 				.hasRole(broker)
 				.requestMatchers("/api/customers/**", "/api/quotes").hasRole(broker)
 				.requestMatchers("/api/coverages/**", "/api/policies/*/coverages/**",

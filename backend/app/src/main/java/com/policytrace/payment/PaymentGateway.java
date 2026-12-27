@@ -2,11 +2,17 @@ package com.policytrace.payment;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+
+import com.policytrace.integrationlog.ServiceUnavailableException;
 
 /**
  * Everything the app asks of Stripe. No Stripe class appears outside the implementation. Tests use a fake.
  *
- * <p>Each call may throw a ServiceUnavailableException.
+ * <p>Each call may throw a ServiceUnavailableException. {@link #check} and {@link #checkRefund} throw an
+ * {@link UnknownIdException} for an id that Stripe does not know.
  */
 public interface PaymentGateway {
 
@@ -27,6 +33,16 @@ public interface PaymentGateway {
 
 	/** Asks Stripe for the real state of a refund. */
 	RefundState checkRefund(String refundId);
+
+	/**
+	 * Asks Stripe about many payments at once, for the comparison. It writes no log line, except one when it fails. Then
+	 * there is no answer at all.
+	 *
+	 * @param paymentIntentIds of payments whose money arrived
+	 * @param sessionIds of pages that nobody has paid yet, as far as we know
+	 * @return by the same ids. Stripe does not know an id that is missing here
+	 */
+	Map<String, Facts> lookUp(Collection<String> paymentIntentIds, Collection<String> sessionIds);
 
 	/** For demo data: pays with a test card, without the page. Messages about it are OTHER. */
 	Receipt payDemo(BigDecimal amount, TestCard card, String description);
@@ -98,6 +114,24 @@ public interface PaymentGateway {
 	}
 
 	/**
+	 * What Stripe knows about one payment.
+	 *
+	 * @param received what arrived. Zero until it is PAID
+	 * @param currency Stripe's code, for example usd. It is also the currency of the refunds
+	 * @param refunds all of them, also those that failed or that were made at Stripe itself
+	 */
+	record Facts(PageState.Status status, BigDecimal received, String currency, List<RefundFacts> refunds) {
+	}
+
+	/**
+	 * @param partId our id, or null when this app did not make the refund for a part, for example for demo data
+	 * @param attempt null like the partId
+	 */
+	record RefundFacts(String refundId, BigDecimal amount, RefundState.Status status, Instant createdAt, Long partId,
+			Instant attempt) {
+	}
+
+	/**
 	 * A message from Stripe. For PAGE_PAID and PAGE_CLOSED, ask {@link #check} for the details. CARD_DECLINED has
 	 * only the payment id, not the session id. REFUND_CHANGED has only the refund, ask {@link #checkRefund}.
 	 * Messages about pages and refunds made under another APP_URL are OTHER.
@@ -120,6 +154,15 @@ public interface PaymentGateway {
 
 		public Message(String id, RefundRef refund) {
 			this(id, Type.REFUND_CHANGED, null, null, null, refund);
+		}
+
+	}
+
+	/** Stripe did answer, but it has nothing with this id. Asking again does not help. */
+	class UnknownIdException extends ServiceUnavailableException {
+
+		public UnknownIdException(String service, String message, Throwable cause) {
+			super(service, message, cause);
 		}
 
 	}

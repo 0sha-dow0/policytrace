@@ -2,6 +2,18 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-27: What is added after the core milestones (SPEC 18, M8)
+
+- **Decision:** Only the page that compares our payments and refunds with Stripe. Renewals, claims, commissions and removing a coverage are not built.
+- **Options considered:** Only this page; also some of the extensions; nothing.
+- **Reason:** Owner's decision. It is small, SPEC asks for it, and it proves on the live site that the money is right.
+
+## 2026-12-27: Browser tests before submission
+
+- **Decision:** The full run in Chromium, Firefox and WebKit happens now, together with one full run against the real Stripe and DocuSign sandboxes.
+- **Options considered:** Now; later.
+- **Reason:** Owner's decision.
+
 ## 2026-12-27: How reviewers get the passwords
 
 - **Decision:** Only in the submission form. The README says so and holds no password.

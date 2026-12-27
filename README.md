@@ -15,7 +15,7 @@ All customers and amounts are made up. Only sandbox keys are used, and no real m
 
 | Role | Email | What you find |
 |---|---|---|
-| Broker | `broker@policytrace.example` | All policies, the integration log, the demo reset |
+| Broker | `broker@policytrace.example` | All policies, the integration log, the comparison with Stripe, the demo reset |
 | Policyholder | `owner@rosewoodbakery.example` | **The debrief scenario** |
 | Policyholder | `owner@harborbooks.example` | A policy that ends about 30 days after the data was loaded |
 | Policyholder | `owner@maplestreet.example` | A new policy to sign in DocuSign, then pay $7,300.00 |
@@ -54,6 +54,12 @@ Any other date works too. From the starting point above:
 | First day of the policy | 365 | $1,825.00 | $825.00 due |
 | Before the policy starts | | | Refused, with the allowed dates |
 | The same date | | | Cannot be confirmed, since nothing would change |
+
+## See that the money is right
+
+As the broker, open **Compare with Stripe** in the header. The app asks Stripe about each payment and refund by its id, and shows both amounts next to each other. The difference should be $0.00. If a message from Stripe got lost, the row does not match, and **Check with Stripe** asks again and saves the answer. A refund that Stripe never received is sent then. The button never changes a charge.
+
+**Integration log**, next to it, lists the messages to and from Stripe and DocuSign, and one line for each comparison. Logs from both services are also in [`docs/evidence/`](docs/evidence/README.md).
 
 ## What is live and what is simulated
 
@@ -127,7 +133,7 @@ Java 21, Spring Boot, Flyway, React, TypeScript and Material UI. One application
 - **Save, ask, save.** The app saves its intention, asks Stripe without holding the database, then saves the answer. If it stops in between, the next visit or Stripe's next message finishes the job.
 - **Gateways with fakes.** Stripe and DocuSign sit behind two interfaces. The tests use fakes, which can never be part of the deployed app.
 
-**Tests:** 839 backend tests, 320 frontend tests and 19 browser tests. They cover fixed money examples, 2,000 random policy histories for each main money rule, a real Postgres, clicks at the same moment, and the whole debrief in a browser. GitHub runs them on each push, and only a green version goes live.
+**Tests:** 920 backend tests, 337 frontend tests and 19 browser tests, which pass in Chromium, Firefox and WebKit. They cover fixed money examples, 2,000 random policy histories for each main money rule, a real Postgres, clicks at the same moment, and the whole debrief in a browser. GitHub runs them on each push, and only a green version goes live.
 
 ## Run it on a Mac
 
@@ -185,7 +191,7 @@ The browser tests need the version with fakes running. The last command tests th
 - Logins are kept in the server's memory, so a restart logs everyone out.
 - DocuSign sends the app no messages. The app asks when the customer comes back or presses Sign, or when the broker presses **Refresh signature**.
 
-**What comes next:** a page that compares every payment and refund with Stripe (so far a script did it once, see [evidence](docs/evidence/README.md)), then renewals, broker commissions, claims, and removing a coverage midway. For real use: a password for each customer, and a database user for the app that cannot touch the ledger's protection.
+**What comes next:** renewals, broker commissions, claims, and removing a coverage midway. For real use: a password for each customer, and a database user for the app that cannot touch the ledger's protection.
 
 ## API
 
@@ -207,6 +213,7 @@ Nearly all calls are described at [`/api/docs`](https://policytrace-web.onrender
 | `GET /refunds/{id}`, `GET /refunds/{id}/cards`, `POST /refunds/{id}/confirm`, `/retry` | Refund to a card |
 | `POST /webhooks/stripe` | Messages from Stripe, checked by signature |
 | `GET /integration-events`, `POST /demo/reset` | Broker: log and reset |
+| `GET /reconciliation`, `POST /reconciliation/check` | Broker: compare with Stripe, ask again about one record |
 | `GET /health` | Health, with a database check |
 
 Adding coverage, correcting and cancelling each have a `/preview` that changes nothing. Changes to a policy or its money need an `Idempotency-Key` header, so a repeated request does nothing twice. Another customer's record answers 404.

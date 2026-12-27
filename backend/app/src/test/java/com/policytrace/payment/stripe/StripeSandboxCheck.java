@@ -2,6 +2,7 @@ package com.policytrace.payment.stripe;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -11,6 +12,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
@@ -37,12 +39,15 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import com.policytrace.AppProperties;
 import com.policytrace.integrationlog.ServiceUnavailableException;
+import com.policytrace.payment.PaymentGateway.Facts;
 import com.policytrace.payment.PaymentGateway.Message;
 import com.policytrace.payment.PaymentGateway.Page;
 import com.policytrace.payment.PaymentGateway.PageRequest;
 import com.policytrace.payment.PaymentGateway.PageState;
+import com.policytrace.payment.PaymentGateway.RefundFacts;
 import com.policytrace.payment.PaymentGateway.RefundRequest;
 import com.policytrace.payment.PaymentGateway.RefundState;
+import com.policytrace.payment.PaymentGateway.TestCard;
 
 /**
  * Talks to the real Stripe sandbox. Its name does not end in Test, so the normal build never runs it. To run it,
@@ -225,6 +230,37 @@ class StripeSandboxCheck {
 			}
 		}
 		messages.forEach(System.out::println);
+	}
+
+	/** For the comparison. More than ten refunds, because a payment brings only its 10 newest along. */
+	@Test
+	void looksUpAPaymentWithAllItsRefunds() {
+		String paid = gateway.payDemo(new BigDecimal("35.00"), TestCard.VISA, "Comparison (test)").paymentIntentId();
+		List<String> refunds = new ArrayList<>();
+		for (int i = 0; i < 12; i++) {
+			refunds.add(gateway.refundDemo(paid, new BigDecimal("0.01")).refundId());
+		}
+		Instant attempt = Instant.ofEpochMilli(paymentId);
+		String part = gateway.refund(new RefundRequest(paymentId, attempt, paid, new BigDecimal("12.42"))).refundId();
+		refunds.add(part);
+		String page = gateway.open(request("3650.00")).sessionId();
+
+		Map<String, Facts> facts = gateway.lookUp(List.of(paid, "pi_made_up"), List.of(page, "cs_test_made_up"));
+
+		assertThat(facts).as("without the ids that Stripe does not know").containsOnlyKeys(paid, page);
+		assertThat(facts.get(paid).status()).isEqualTo(PageState.Status.PAID);
+		assertThat(facts.get(paid).received()).isEqualTo(new BigDecimal("35.00"));
+		assertThat(facts.get(paid).currency()).isEqualTo("usd");
+		assertThat(facts.get(paid).refunds()).extracting(RefundFacts::refundId)
+			.containsExactlyInAnyOrderElementsOf(refunds);
+		assertThat(facts.get(paid).refunds()).filteredOn(refund -> refund.refundId().equals(part))
+			.extracting(RefundFacts::amount, RefundFacts::partId, RefundFacts::attempt)
+			.containsExactly(tuple(new BigDecimal("12.42"), paymentId, attempt));
+		assertThat(facts.get(page))
+			.isEqualTo(new Facts(PageState.Status.OPEN, new BigDecimal("0.00"), "usd", List.of()));
+
+		gateway.close(page);
+		assertThat(gateway.lookUp(List.of(), List.of(page)).get(page).status()).isEqualTo(PageState.Status.CLOSED);
 	}
 
 	private static <T> List<T> atTheSameMoment(int people, Callable<T> action) throws Exception {

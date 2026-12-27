@@ -6,9 +6,19 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 
 import com.stripe.Stripe;
 import com.stripe.StripeClient;
@@ -20,9 +30,11 @@ import com.stripe.model.Charge;
 import com.stripe.model.Event;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.Refund;
+import com.stripe.model.StripeCollection;
 import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.PaymentIntentCreateParams;
+import com.stripe.param.PaymentIntentRetrieveParams;
 import com.stripe.param.RefundCreateParams;
 import com.stripe.param.RefundListParams;
 import com.stripe.param.checkout.SessionCreateParams;
@@ -81,9 +93,14 @@ class StripeGateway implements PaymentGateway {
 
 	private static final String CHECK_REFUND = "Check refund";
 
+	private static final String COMPARE = "Compare with Stripe";
+
 	private static final String DEMO_PAYMENT = "Demo payment";
 
 	private static final String DEMO_REFUND = "Demo refund";
+
+	/** The server is small, and Stripe limits the pace. */
+	private static final int AT_THE_SAME_TIME = 4;
 
 	private final StripeClient stripe;
 
@@ -92,6 +109,9 @@ class StripeGateway implements PaymentGateway {
 	private final String appUrl;
 
 	private final IntegrationLog log;
+
+	/** One for all comparisons, so two people who compare at the same moment do not ask twice as fast. */
+	private final Semaphore turns = new Semaphore(AT_THE_SAME_TIME);
 
 	/** Stripe has one address for the sandbox and for real money. The key decides which one it is. */
 	@Autowired
@@ -313,6 +333,119 @@ class StripeGateway implements PaymentGateway {
 	}
 
 	@Override
+	public Map<String, Facts> lookUp(Collection<String> paymentIntentIds, Collection<String> sessionIds) {
+		Map<String, Question<Found>> questions = new LinkedHashMap<>();
+		paymentIntentIds.forEach(id -> questions.put(id, () -> findPayment(id)));
+		sessionIds.forEach(id -> questions.put(id, () -> findPage(id)));
+		Map<String, Facts> facts = new HashMap<>();
+		askAll(questions).forEach((id, found) -> facts.put(id, facts(found)));
+		return facts;
+	}
+
+	/** @param payment null while nobody has tried to pay on the page */
+	private record Found(PageState.Status status, String currency, PaymentIntent payment, List<Refund> refunds) {
+	}
+
+	private Found findPayment(String paymentIntentId) throws StripeException {
+		// Brings the refunds along, so one call is enough.
+		PaymentIntent payment = stripe.v1().paymentIntents().retrieve(paymentIntentId,
+				PaymentIntentRetrieveParams.builder().addExpand("latest_charge.refunds").build());
+		PageState.Status status = switch (payment.getStatus()) {
+			case "succeeded" -> PageState.Status.PAID;
+			case "canceled" -> PageState.Status.CLOSED;
+			default -> PageState.Status.OPEN;
+		};
+		return new Found(status, payment.getCurrency(), payment, refundsOf(payment));
+	}
+
+	private Found findPage(String sessionId) throws StripeException {
+		Session session = sessions().retrieve(sessionId,
+				SessionRetrieveParams.builder().addExpand("payment_intent.latest_charge.refunds").build());
+		PageState.Status status = "paid".equals(session.getPaymentStatus()) ? PageState.Status.PAID
+				: "expired".equals(session.getStatus()) ? PageState.Status.CLOSED : PageState.Status.OPEN;
+		PaymentIntent payment = session.getPaymentIntentObject();
+		return new Found(status, session.getCurrency(), payment, payment == null ? List.of() : refundsOf(payment));
+	}
+
+	/** A payment brings only its 10 newest refunds along. When there are more, Stripe is asked for the older ones. */
+	private List<Refund> refundsOf(PaymentIntent payment) throws StripeException {
+		if (payment.getLatestChargeObject() == null) {
+			return List.of();
+		}
+		StripeCollection<Refund> page = payment.getLatestChargeObject().getRefunds();
+		List<Refund> refunds = new ArrayList<>(page.getData());
+		while (page.getHasMore()) {
+			page = stripe.v1()
+				.refunds()
+				.list(RefundListParams.builder()
+					.setPaymentIntent(payment.getId())
+					.setLimit(100L)
+					.setStartingAfter(refunds.getLast().getId())
+					.build());
+			refunds.addAll(page.getData());
+		}
+		return refunds;
+	}
+
+	/** The answers by id, without the ids that Stripe does not know. Stops at the first question that fails. */
+	private <T> Map<String, T> askAll(Map<String, Question<T>> questions) {
+		Map<String, T> answers = new HashMap<>();
+		Map<String, Future<Optional<T>>> asked = new LinkedHashMap<>();
+		// Closing waits for the questions that are still running.
+		try (ExecutorService threads = Executors.newFixedThreadPool(AT_THE_SAME_TIME)) {
+			questions.forEach((id, question) -> asked.put(id, threads.submit(() -> askInTurn(question))));
+			for (Map.Entry<String, Future<Optional<T>>> each : asked.entrySet()) {
+				try {
+					each.getValue().get().ifPresent(answer -> answers.put(each.getKey(), answer));
+				}
+				catch (ExecutionException e) {
+					asked.values().forEach(other -> other.cancel(true));
+					if (e.getCause() instanceof StripeException problem) {
+						throw failed(COMPARE, each.getKey(), problem);
+					}
+					throw new IllegalStateException(e.getCause());
+				}
+				catch (InterruptedException e) {
+					asked.values().forEach(other -> other.cancel(true));
+					Thread.currentThread().interrupt();
+					throw new IllegalStateException("Stopped while waiting for Stripe", e);
+				}
+			}
+		}
+		return answers;
+	}
+
+	private <T> Optional<T> askInTurn(Question<T> question) throws StripeException, InterruptedException {
+		turns.acquire();
+		try {
+			return Optional.of(question.ask());
+		}
+		catch (InvalidRequestException e) {
+			if (isUnknownId(e)) {
+				return Optional.empty();
+			}
+			throw e;
+		}
+		finally {
+			turns.release();
+		}
+	}
+
+	private Facts facts(Found found) {
+		boolean paid = found.status() == PageState.Status.PAID;
+		return new Facts(found.status(), dollars(paid ? found.payment().getAmountReceived() : 0), found.currency(),
+				found.refunds().stream().map(this::facts).toList());
+	}
+
+	private RefundFacts facts(Refund refund) {
+		Map<String, String> notes = refund.getMetadata() == null ? Map.of() : refund.getMetadata();
+		boolean ofPart = notes.containsKey(REFUND_PART_ID) && notes.containsKey(REFUND_ATTEMPT);
+		return new RefundFacts(refund.getId(), dollars(refund.getAmount()), status(COMPARE, refund),
+				Instant.ofEpochSecond(refund.getCreated()), ofPart ? Long.valueOf(notes.get(REFUND_PART_ID)) : null,
+				ofPart ? Instant.parse(notes.get(REFUND_ATTEMPT)) : null);
+	}
+
+	@Override
 	public Receipt payDemo(BigDecimal amount, TestCard card, String description) {
 		PaymentIntentCreateParams payment = PaymentIntentCreateParams.builder()
 			.setAmount(amount.movePointRight(2).longValueExact())
@@ -350,7 +483,15 @@ class StripeGateway implements PaymentGateway {
 	}
 
 	private RefundState state(String action, Refund refund) {
-		RefundState.Status status = switch (refund.getStatus()) {
+		RefundState.Status status = status(action, refund);
+		log.sent(STRIPE, action, refund.getId(), true,
+				"Refund of %s: %s.".formatted(text(dollars(refund.getAmount())), refund.getStatus()));
+		return new RefundState(refund.getId(), status,
+				status == RefundState.Status.FAILED ? failureReason(refund.getFailureReason()) : null);
+	}
+
+	private RefundState.Status status(String action, Refund refund) {
+		return switch (refund.getStatus()) {
 			case "succeeded" -> RefundState.Status.SUCCEEDED;
 			// Pending: for example, the money we received is not available yet. Stripe sends it later.
 			case "pending", "requires_action" -> RefundState.Status.PROCESSING;
@@ -358,10 +499,6 @@ class StripeGateway implements PaymentGateway {
 			default -> throw failed(action, refund.getId(),
 					"Stripe gave an unexpected state: " + refund.getStatus() + ".", null);
 		};
-		log.sent(STRIPE, action, refund.getId(), true,
-				"Refund of %s: %s.".formatted(text(dollars(refund.getAmount())), refund.getStatus()));
-		return new RefundState(refund.getId(), status,
-				status == RefundState.Status.FAILED ? failureReason(refund.getFailureReason()) : null);
 	}
 
 	private static String failureReason(String code) {
@@ -468,7 +605,12 @@ class StripeGateway implements PaymentGateway {
 		String problem = e instanceof ApiConnectionException ? "Stripe did not answer."
 				: "Stripe answered with an error: status %s, code %s, request %s.".formatted(e.getStatusCode(),
 						e.getCode(), e.getRequestId());
-		return failed(action, id, problem, e.getCause());
+		ServiceUnavailableException failed = failed(action, id, problem, e.getCause());
+		return isUnknownId(e) ? new UnknownIdException(STRIPE, failed.getMessage(), failed.getCause()) : failed;
+	}
+
+	private static boolean isUnknownId(StripeException e) {
+		return "resource_missing".equals(e.getCode());
 	}
 
 	private ServiceUnavailableException failed(String action, String id, String problem, Throwable cause) {

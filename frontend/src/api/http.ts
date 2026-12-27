@@ -29,8 +29,8 @@ const POST_TIME_LIMIT_MS = 90_000
 const CSRF_COOKIE = 'XSRF-TOKEN'
 const CSRF_HEADER = 'X-XSRF-TOKEN'
 
-export function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return send<T>(path, { method: 'GET' }, GET_TIME_LIMIT_MS, signal)
+export function apiGet<T>(path: string, signal?: AbortSignal, timeLimitMs = GET_TIME_LIMIT_MS): Promise<T> {
+  return send<T>(path, { method: 'GET' }, timeLimitMs, signal)
 }
 
 export async function apiPost<T>(path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {

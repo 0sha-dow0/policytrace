@@ -39,15 +39,32 @@ export function SignedInLayout({ children }: { children: ReactNode }) {
     <Box ref={page} sx={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <Box component="header" sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Container
-          sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2, rowGap: 1, py: 1.5 }}
+          sx={{
+            display: 'flex',
+            // On a laptop everything stays on one line, and a long email address breaks instead.
+            flexWrap: { xs: 'wrap', md: 'nowrap' },
+            alignItems: 'center',
+            columnGap: 2,
+            rowGap: 1,
+            py: 1.5,
+          }}
         >
           <MuiLink component={Link} to="/" underline="none" aria-label="PolicyTrace, start page">
             <Logo />
           </MuiLink>
           {user.role === 'BROKER' && (
-            <MuiLink component={Link} to="/activity" sx={{ py: 0.5, order: { xs: 2, md: 0 }, ml: { md: 2 } }}>
-              Integration log
-            </MuiLink>
+            <Box
+              component="nav"
+              aria-label="Broker pages"
+              sx={{ order: { xs: 2, md: 0 }, ml: { md: 1 }, flexShrink: 0, display: 'flex', columnGap: 2 }}
+            >
+              <MuiLink component={Link} to="/activity" sx={{ py: 0.5 }}>
+                Integration log
+              </MuiLink>
+              <MuiLink component={Link} to="/reconciliation" sx={{ py: 0.5 }}>
+                Compare with Stripe
+              </MuiLink>
+            </Box>
           )}
           <Box
             sx={{
@@ -63,7 +80,7 @@ export function SignedInLayout({ children }: { children: ReactNode }) {
           >
             <Chip size="small" label={role.name} sx={{ bgcolor: role.color, color: colors.ink, fontWeight: 600 }} />
             <Typography variant="body2" color="textSecondary" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-              <Box component="span" sx={(theme) => ({ [theme.breakpoints.down('md')]: visuallyHidden })}>
+              <Box component="span" sx={(theme) => ({ [theme.breakpoints.down('lg')]: visuallyHidden })}>
                 Signed in as{' '}
               </Box>
               {user.email}
@@ -73,7 +90,7 @@ export function SignedInLayout({ children }: { children: ReactNode }) {
             variant="outlined"
             loading={logOut.isPending}
             onClick={() => logOut.mutate()}
-            sx={{ ml: { xs: 'auto', md: 1 } }}
+            sx={{ ml: { xs: 'auto', md: 0 } }}
           >
             Log out
           </Button>
