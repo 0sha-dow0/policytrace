@@ -2,8 +2,9 @@ import MuiLink from '@mui/material/Link'
 import { Link } from 'react-router'
 import { AmountTable } from '../components/AmountTable'
 import { Section } from '../components/Section'
+import { Amount } from '../explain/Amount'
 import { formatTime } from '../format/dates'
-import { formatMoney } from '../format/money'
+import { DemoTag } from '../payments/DemoTag'
 import { cardText } from '../payments/payments'
 import { partStatusWords, refundStatusWords, type Refund } from './refunds'
 
@@ -19,6 +20,7 @@ export function RefundsSection({ refunds }: { refunds: Refund[] }) {
         headings={['Refund', 'Amount']}
         lines={refunds.map((refund) => ({
           key: refund.id,
+          topic: refundTopic(refund),
           label: <strong>{refundStatusWords[refund.status]}</strong>,
           details: (
             <>
@@ -26,10 +28,11 @@ export function RefundsSection({ refunds }: { refunds: Refund[] }) {
               {refund.status === 'CLOSED' && <div>The amount changed before it was sent.</div>}
               {refund.parts.map((part, index) => (
                 <div key={index}>
-                  {formatMoney(part.amount)} to {cardText(part)}: {partStatusWords[part.status]}
+                  <Amount {...refundTopic(refund)} amount={part.amount} /> to {cardText(part)}: {partStatusWords[part.status]}
                   {part.reason && `. ${part.reason}`}
                 </div>
               ))}
+              {refund.demo && <DemoTag kind="refund" />}
               {refund.status !== 'CLOSED' && (
                 <div>
                   <MuiLink component={Link} to={`/refunds/${refund.id}`} sx={{ display: 'inline-block', py: 0.5 }}>
@@ -45,3 +48,5 @@ export function RefundsSection({ refunds }: { refunds: Refund[] }) {
     </Section>
   )
 }
+
+const refundTopic = ({ id }: Refund) => ({ subject: { kind: 'REFUND', id }, title: 'Refund' }) as const

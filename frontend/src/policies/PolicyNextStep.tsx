@@ -3,6 +3,7 @@ import MuiLink from '@mui/material/Link'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { QueryContent } from '../components/QueryContent'
+import { ExplainArea } from '../explain/ExplainArea'
 import { NextStepPanel } from './NextStepPanel'
 import { policyQuery } from './policies'
 
@@ -14,7 +15,9 @@ export function PolicyNextStep({ policyId }: { policyId: number }) {
       <QueryContent query={policy}>
         {(policy) => (
           <Box sx={{ display: 'grid', gap: 3, justifyItems: 'start', '& > section': { width: '100%' } }}>
-            <NextStepPanel policy={policy} explainFailure={false} />
+            <ExplainArea policy={policy}>
+              <NextStepPanel policy={policy} explainFailure={false} />
+            </ExplainArea>
             <MuiLink component={Link} to={`/policies/${policy.id}`} sx={{ py: 0.5 }}>
               See policy {policy.number}
             </MuiLink>

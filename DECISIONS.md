@@ -2,6 +2,18 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-27: How reviewers get the passwords
+
+- **Decision:** Only in the submission form. The README says so and holds no password.
+- **Options considered:** In the README; only in the submission form.
+- **Reason:** Owner's decision. The repository becomes public, and only reviewers should get in.
+
+## 2026-12-27: The choice to leave out partial payments
+
+- **Decision:** No partial payments and no monthly installments. This is the choice to explain in the debrief.
+- **Options considered:** Partial payments; double-entry accounting; a minimum premium. All three are left out.
+- **Reason:** A payment settles everything that is open, so each line is settled by exactly one payment or refund. That keeps every amount easy to trace and to explain.
+
 ## 2026-12-27: Milestones 6 and 7 together
 
 - **Decision:** Explanations, history, demo data, integration log, README and evidence are built together, with one review and one deploy.

@@ -6,6 +6,7 @@ import { Link } from 'react-router'
 import { PageHeading } from '../components/PageHeading'
 import { QueryContent } from '../components/QueryContent'
 import { Section } from '../components/Section'
+import { ExplainArea } from '../explain/ExplainArea'
 import { isZero } from '../format/money'
 import { useUser } from '../session/UserContext'
 import { CoverageSection } from './CoverageSection'
@@ -73,15 +74,17 @@ function PolicyAtAGlance({ policy: { id, number, status, startDate } }: { policy
       </Box>
       <QueryContent query={policy}>
         {(details) => (
-          <Box sx={{ display: 'grid', gap: 5 }}>
-            <NextStepPanel policy={details} />
-            <Box>
-              <CoverageSection policy={details} />
-              <MuiLink component={Link} to={`/policies/${id}`} sx={{ display: 'inline-block', mt: 2, py: 0.5 }}>
-                See all charges, payments and documents
-              </MuiLink>
+          <ExplainArea policy={details}>
+            <Box sx={{ display: 'grid', gap: 5 }}>
+              <NextStepPanel policy={details} />
+              <Box>
+                <CoverageSection policy={details} />
+                <MuiLink component={Link} to={`/policies/${id}`} sx={{ display: 'inline-block', mt: 2, py: 0.5 }}>
+                  See all charges, payments and documents
+                </MuiLink>
+              </Box>
             </Box>
-          </Box>
+          </ExplainArea>
         )}
       </QueryContent>
     </Box>

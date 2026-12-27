@@ -4,6 +4,8 @@ import { defineConfig, devices } from '@playwright/test'
 // e2e/support.ts removes a second copy that this setting does not cover.
 process.env.PLAYWRIGHT_NO_COPY_PROMPT = '1'
 
+const RESET = /reset\.spec\.ts$/
+
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/wakeServer.ts',
@@ -18,8 +20,15 @@ export default defineConfig({
     screenshot: 'off',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] }, testIgnore: RESET },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testIgnore: RESET },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testIgnore: RESET },
+    // Deletes everything, so it waits for all other tests. After only Chromium: --project=reset --no-deps
+    {
+      name: 'reset',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: RESET,
+      dependencies: ['chromium', 'firefox', 'webkit'],
+    },
   ],
 })
