@@ -11,6 +11,12 @@ const STATUS_NOTE: Record<Coverage['status'], string | null> = {
   WITHDRAWN: 'withdrawn',
 }
 
+/** The price of a coverage for a full year, and what to open for it. */
+export function yearlyPrice({ id, name, annualPrice }: Coverage) {
+  const title = `Yearly price of ${name}`
+  return { amount: annualPrice, topic: { subject: { kind: 'YEARLY_PRICE', coverageId: id }, title } } as const
+}
+
 type Props = {
   policy: Policy
   /** Buttons for one coverage. */
@@ -40,12 +46,13 @@ export function CoverageSection({ policy, actions }: Props) {
             </>
           ),
           actions: actions?.(coverage),
-          amount: coverage.annualPrice,
+          ...yearlyPrice(coverage),
         }))}
         total={{
           label: 'Total per year',
           details: someWithdrawn ? 'Without withdrawn coverage' : undefined,
           amount: policy.annualTotal,
+          topic: { subject: { kind: 'YEARLY_TOTAL' }, title: 'Total per year' },
         }}
       />
     </Section>

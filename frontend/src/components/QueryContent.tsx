@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import Box from '@mui/material/Box'
-import type { UseQueryResult } from '@tanstack/react-query'
 import { ApiError } from '../api/http'
 import { LoadingText } from './LoadingText'
 import { NotFoundMessage } from './NotFoundMessage'
@@ -8,7 +7,7 @@ import { RetryAlert } from './RetryAlert'
 import { WakingMessage } from './WakingMessage'
 
 type Props<T> = {
-  query: UseQueryResult<T>
+  query: { data: T | undefined; error: Error | null; refetch: () => Promise<unknown> }
   children: (data: T) => ReactNode
 }
 

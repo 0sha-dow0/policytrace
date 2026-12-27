@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { useTheme } from '@mui/material/styles'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
@@ -8,25 +7,21 @@ import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Formula } from '../components/Formula'
 import { QueryContent } from '../components/QueryContent'
 import { Section } from '../components/Section'
+import { Amount } from '../explain/Amount'
 import { formatDate } from '../format/dates'
-import { formatMoney, isNegative, isZero } from '../format/money'
-import { statementQuery, type Policy } from '../policies/policies'
+import { isNegative, isZero } from '../format/money'
+import { statementQuery, useFollowPolicy, type Policy } from '../policies/policies'
 import { amountStyle, colors } from '../theme'
-import { entryKind, type EntryLine, type Statement, type StatementLine } from './statement'
+import { entryKind, isCharge, lineTopic, type EntryLine, type Statement, type StatementLine } from './statement'
 
 /** Every charge, payment and refund in order, with what was owed after each. */
 export function StatementSection({ policy }: { policy: Policy }) {
-  const client = useQueryClient()
   const statement = useQuery(statementQuery(policy.id))
-
-  // The policy object only changes when something in it did. Then there may be new lines.
-  useEffect(() => {
-    void client.invalidateQueries(statementQuery(policy.id))
-  }, [client, policy])
+  useFollowPolicy(policy, statementQuery)
 
   return (
     <Section
@@ -65,6 +60,7 @@ function StatementTable({ statement: { lines, balance } }: { statement: Statemen
   const reversedBy = new Map(
     lines.filter((line) => line.kind === 'ENTRY').map((entry) => [entry.reversesId, entry] as const),
   )
+  const result = isZero(balance) ? 'Nothing is due' : isNegative(balance) ? 'Credit of the customer' : 'Still to pay'
   return (
     <Table aria-labelledby="statement">
       <TableHead>
@@ -79,6 +75,14 @@ function StatementTable({ statement: { lines, balance } }: { statement: Statemen
         {lines.map((line) => {
           const reversal = line.kind === 'ENTRY' ? reversedBy.get(line.id) : undefined
           const isCorrection = reversal || line.type === 'REVERSAL' || line.type === 'REBILL'
+          const topic = lineTopic(line, reversal !== undefined)
+          const balanceAfter = (
+            <Amount
+              subject={{ kind: 'BALANCE', after: { kind: line.kind, id: line.id } }}
+              title={`Balance after the ${topic.title.toLowerCase()}`}
+              amount={line.balance}
+            />
+          )
           return (
             <TableRow key={`${line.kind}-${line.id}`} sx={isCorrection ? correctionRow : undefined}>
               {!narrow && <TableCell sx={amountCell}>{formatDate(line.date)}</TableCell>}
@@ -91,16 +95,16 @@ function StatementTable({ statement: { lines, balance } }: { statement: Statemen
                 <LineText line={line} lines={lines} reversedBy={reversal} />
               </TableCell>
               <TableCell align="right" sx={amountCell}>
-                {formatMoney(line.amount)}
+                <Amount {...topic} />
                 {narrow && (
                   <Typography variant="body2" color="textSecondary">
-                    Balance {formatMoney(line.balance)}
+                    Balance {balanceAfter}
                   </Typography>
                 )}
               </TableCell>
               {!narrow && (
                 <TableCell align="right" sx={amountCell}>
-                  {formatMoney(line.balance)}
+                  {balanceAfter}
                 </TableCell>
               )}
             </TableRow>
@@ -109,11 +113,9 @@ function StatementTable({ statement: { lines, balance } }: { statement: Statemen
       </TableBody>
       <TableFooter>
         <TableRow sx={{ '& td': { border: 0, borderTop: `2px solid ${colors.ink}`, color: colors.ink, fontWeight: 700 } }}>
-          <TableCell colSpan={narrow ? 1 : 3}>
-            {isZero(balance) ? 'Nothing is due' : isNegative(balance) ? 'Credit of the customer' : 'Still to pay'}
-          </TableCell>
+          <TableCell colSpan={narrow ? 1 : 3}>{result}</TableCell>
           <TableCell align="right" sx={amountCell}>
-            {formatMoney(balance)}
+            <Amount subject={{ kind: 'BALANCE', after: null }} title={result} amount={balance} />
           </TableCell>
         </TableRow>
       </TableFooter>
@@ -130,9 +132,7 @@ function LineText({ line, lines, reversedBy }: LineProps) {
   const reversed = lines.find((other) => other.kind === 'ENTRY' && other.id === line.reversesId)
   const notes = [
     reversed && `Takes back the ${isNegative(reversed.amount) ? 'credit' : 'charge'} of ${formatDate(reversed.date)}.`,
-    ['PREMIUM', 'ENDORSEMENT', 'REBILL'].includes(line.type) &&
-      line.effectiveDate &&
-      `Covered from ${formatDate(line.effectiveDate)}.`,
+    isCharge(line.type) && line.effectiveDate && `Covered from ${formatDate(line.effectiveDate)}.`,
     reversedBy && `Taken back on ${formatDate(reversedBy.date)}.`,
     line.reason && `Reason: ${line.reason}`,
   ].filter(Boolean)

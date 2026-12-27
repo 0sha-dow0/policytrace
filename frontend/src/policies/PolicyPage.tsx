@@ -11,7 +11,9 @@ import { NotFoundMessage } from '../components/NotFoundMessage'
 import { PageHeading } from '../components/PageHeading'
 import { QueryContent } from '../components/QueryContent'
 import { WithNumber } from '../components/WithNumber'
+import { ExplainArea } from '../explain/ExplainArea'
 import { DocumentsSection } from '../documents/DocumentsSection'
+import { HistorySection } from '../history/HistorySection'
 import { PaymentsSection } from '../payments/PaymentsSection'
 import { RefundsSection } from '../refunds/RefundsSection'
 import { useUser } from '../session/UserContext'
@@ -73,7 +75,7 @@ function PolicyContent({ policy }: { policy: Policy }) {
   const isBroker = useUser().role === 'BROKER'
   const nextStepHeading = useRef<HTMLHeadingElement>(null)
   return (
-    <>
+    <ExplainArea policy={policy}>
       <NextStepPanel policy={policy} headingRef={nextStepHeading}>
         {isBroker && <BrokerActions policy={policy} focusAfterChange={nextStepHeading} />}
       </NextStepPanel>
@@ -103,9 +105,10 @@ function PolicyContent({ policy }: { policy: Policy }) {
           <PaymentsSection payments={policy.payments} />
           <RefundsSection refunds={policy.refunds} />
           <DocumentsSection policyId={policy.id} documents={policy.documents} />
+          <HistorySection policy={policy} />
         </Box>
         <PolicyDetails policy={policy} />
       </Box>
-    </>
+    </ExplainArea>
   )
 }

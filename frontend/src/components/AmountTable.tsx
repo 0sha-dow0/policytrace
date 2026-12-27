@@ -7,6 +7,8 @@ import TableFooter from '@mui/material/TableFooter'
 import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
+import { Amount } from '../explain/Amount'
+import type { Topic } from '../explain/explanations'
 import { formatMoney } from '../format/money'
 import { amountStyle, colors } from '../theme'
 
@@ -16,8 +18,10 @@ export type AmountLine = {
   details?: ReactNode
   /** Buttons for this line. */
   actions?: ReactNode
-  amount: string
-}
+} & TableAmount
+
+/** With a topic, the amount opens its explanation. */
+type TableAmount = { amount: string; topic?: Omit<Topic, 'amount'> }
 
 type Props = {
   /** Id of the heading that names the table. */
@@ -25,7 +29,7 @@ type Props = {
   headings: [what: string, amount: string]
   lines: AmountLine[]
   /** Comes from the server. The browser never adds amounts up. */
-  total?: { label: string; details?: string; amount: string }
+  total?: { label: string; details?: string } & TableAmount
 }
 
 /** Reads like a statement: what it is and why on the left, the amount on the right. Fits any width. */
@@ -40,7 +44,7 @@ export function AmountTable({ labelledBy, headings, lines, total }: Props) {
         </TableRow>
       </TableHead>
       <TableBody>
-        {lines.map(({ key, label, details, actions, amount }) => (
+        {lines.map(({ key, label, details, actions, ...amount }) => (
           <TableRow key={key}>
             <TableCell sx={{ overflowWrap: 'anywhere' }}>
               {label}
@@ -56,7 +60,7 @@ export function AmountTable({ labelledBy, headings, lines, total }: Props) {
               )}
             </TableCell>
             <TableCell align="right" sx={amountCell}>
-              {formatMoney(amount)}
+              <ShownAmount {...amount} />
             </TableCell>
           </TableRow>
         ))}
@@ -75,11 +79,15 @@ export function AmountTable({ labelledBy, headings, lines, total }: Props) {
               )}
             </TableCell>
             <TableCell align="right" sx={amountCell}>
-              {formatMoney(total.amount)}
+              <ShownAmount {...total} />
             </TableCell>
           </TableRow>
         </TableFooter>
       )}
     </Table>
   )
+}
+
+function ShownAmount({ amount, topic }: TableAmount) {
+  return topic ? <Amount {...topic} amount={amount} /> : formatMoney(amount)
 }
