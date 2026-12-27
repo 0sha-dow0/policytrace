@@ -7,11 +7,7 @@ import java.time.LocalDate;
 public record DateCorrection(Charge reversal, Charge rebill, BigDecimal difference) {
 
 	public DateCorrection {
-		Money.required(reversal, "The reversal");
-		Money.required(rebill, "The rebill");
-		if (!reversal.amount().add(rebill.amount()).equals(difference)) {
-			throw new IllegalArgumentException("The difference is not the reversal plus the rebill.");
-		}
+		checkDifference(reversal, rebill, difference);
 	}
 
 	/**
@@ -19,12 +15,9 @@ public record DateCorrection(Charge reversal, Charge rebill, BigDecimal differen
 	 * @throws IllegalArgumentException when the new date is outside the term, or is not a change
 	 */
 	public static DateCorrection of(Charge latestCharge, BigDecimal yearlyPrice, Term term, LocalDate newDate) {
-		Money.required(latestCharge, "The latest charge");
-		if (latestCharge.amount().signum() <= 0 || !(latestCharge.calculation() instanceof Proration before)) {
-			throw new IllegalArgumentException("Only a charge for a number of days can be corrected.");
-		}
+		Proration before = daysOf(latestCharge);
 		Proration after = Proration.of(yearlyPrice, term, newDate);
-		// The yearly price is fixed when the policy is issued. Only the date may change.
+		// Only the date may change here. Another price is a PriceCorrection.
 		if (!before.yearlyPrice().equals(after.yearlyPrice()) || before.termDays() != after.termDays()
 				|| !before.to().equals(after.to())) {
 			throw new IllegalArgumentException(
@@ -36,6 +29,23 @@ public record DateCorrection(Charge reversal, Charge rebill, BigDecimal differen
 		Charge reversal = latestCharge.reversed();
 		Charge rebill = Charge.charge(after);
 		return new DateCorrection(reversal, rebill, reversal.amount().add(rebill.amount()));
+	}
+
+	static void checkDifference(Charge reversal, Charge rebill, BigDecimal difference) {
+		Money.required(reversal, "The reversal");
+		Money.required(rebill, "The rebill");
+		if (!reversal.amount().add(rebill.amount()).equals(difference)) {
+			throw new IllegalArgumentException("The difference is not the reversal plus the rebill.");
+		}
+	}
+
+	/** The days and the price behind a charge. A credit or a fee has none that can be corrected. */
+	static Proration daysOf(Charge latestCharge) {
+		Money.required(latestCharge, "The latest charge");
+		if (latestCharge.amount().signum() <= 0 || !(latestCharge.calculation() instanceof Proration days)) {
+			throw new IllegalArgumentException("Only a charge for a number of days can be corrected.");
+		}
+		return days;
 	}
 
 }
