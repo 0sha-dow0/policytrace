@@ -431,6 +431,13 @@ class PaymentTest {
 				.query(String.class)
 				.list()).containsExactly("IGNORED");
 		}
+		// The first one can also be about a demo payment, which is one of ours.
+		assertThat(messages).extracting(message -> jdbc.sql("select summary from integration_events where external_id = ?")
+			.param(id(message))
+			.query(String.class)
+			.single())
+			.startsWith("Nothing to do for this message", "Nothing to do for this message",
+					"Not about one of our payments");
 		expectAccount("0.00", "9125.00");
 	}
 
