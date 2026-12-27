@@ -57,6 +57,12 @@ public class PolicyDocuments {
 				PolicyDocument.correction(policy, correction, reason)));
 	}
 
+	/** @param content about the money, made by the cancellation package. Needs no signature */
+	public void cancellation(Policy policy, String content, long event) {
+		documents.save(new Document(policy.getId(), event, DocumentType.CANCELLATION,
+				"Cancellation of policy " + policy.getNumber(), content));
+	}
+
 	/**
 	 * Replaces every document that still waits for its signature, because the name on it was wrong.
 	 *

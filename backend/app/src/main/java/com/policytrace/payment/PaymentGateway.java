@@ -22,6 +22,12 @@ public interface PaymentGateway {
 	/** Sends a whole payment back, for a customer who paid twice. Safe to repeat. */
 	void sendBack(String paymentIntentId);
 
+	/** Sends a part of a payment back. Asking again for the same attempt gives the same refund. */
+	RefundState refund(RefundRequest request);
+
+	/** Asks Stripe for the real state of a refund. */
+	RefundState checkRefund(String refundId);
+
 	/**
 	 * Reads a message from Stripe after checking its signature.
 	 *
@@ -58,15 +64,49 @@ public interface PaymentGateway {
 	}
 
 	/**
-	 * A message from Stripe. For PAGE_PAID and PAGE_CLOSED, ask {@link #check} for the details. CARD_DECLINED has
-	 * only the payment id, not the session id. Messages about pages opened under another APP_URL are OTHER.
+	 * @param partId our id, given to Stripe so its messages can be matched
+	 * @param attempt when this attempt was saved. Sending a failed part again is a new attempt, so a new refund
 	 */
-	record Message(String id, Type type, String sessionId, Long paymentId, String declineReason) {
+	record RefundRequest(long partId, Instant attempt, String paymentIntentId, BigDecimal amount) {
+	}
+
+	/**
+	 * @param refundId Stripe's id, or null when Stripe refused, so there is no refund
+	 * @param failureReason for the customer, only when FAILED
+	 */
+	record RefundState(String refundId, Status status, String failureReason) {
+
+		public enum Status {
+
+			PROCESSING, SUCCEEDED, FAILED
+
+		}
+
+	}
+
+	/**
+	 * A message from Stripe. For PAGE_PAID and PAGE_CLOSED, ask {@link #check} for the details. CARD_DECLINED has
+	 * only the payment id, not the session id. REFUND_CHANGED has only the refund, ask {@link #checkRefund}.
+	 * Messages about pages and refunds made under another APP_URL are OTHER.
+	 */
+	record Message(String id, Type type, String sessionId, Long paymentId, String declineReason, RefundRef refund) {
 
 		public enum Type {
 
-			PAGE_PAID, PAGE_CLOSED, CARD_DECLINED, OTHER
+			PAGE_PAID, PAGE_CLOSED, CARD_DECLINED, REFUND_CHANGED, OTHER
 
+		}
+
+		/** Which refund at Stripe, and which attempt to send which part it was. */
+		public record RefundRef(String refundId, long partId, Instant attempt) {
+		}
+
+		public Message(String id, Type type, String sessionId, Long paymentId, String declineReason) {
+			this(id, type, sessionId, paymentId, declineReason, null);
+		}
+
+		public Message(String id, RefundRef refund) {
+			this(id, Type.REFUND_CHANGED, null, null, null, refund);
 		}
 
 	}

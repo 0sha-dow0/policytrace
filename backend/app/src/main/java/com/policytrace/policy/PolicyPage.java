@@ -9,6 +9,7 @@ import com.policytrace.ledger.EntryType;
 import com.policytrace.payment.PaymentStatus;
 import com.policytrace.pricing.BusinessType;
 import com.policytrace.pricing.CoverageLimit;
+import com.policytrace.refund.RefundViews;
 import com.policytrace.signing.DocumentType;
 import com.policytrace.signing.SignatureStatus;
 import com.policytrace.signing.SigningMethod;
@@ -18,14 +19,15 @@ import com.policytrace.signing.SigningMethod;
  *
  * @param pricedWith what the main price is calculated from, as saved on this policy
  * @param annualTotal the yearly prices of all coverages that are not withdrawn
- * @param refunds always empty until the refund package fills it
- * @param cancellation always null until then
+ * @param refunds newest first
+ * @param cancellation null when the policy is not cancelled
  * @param corrections of dates and prices, newest first
  */
 public record PolicyPage(long id, String number, long version, PolicyStatus status, CustomerPart customer,
 		LocalDate startDate, LocalDate endDate, int termDays, BigDecimal limitAmount, String basePriceFormula,
 		PricedWith pricedWith, BigDecimal annualTotal, List<CoveragePart> coverages, AccountPart account, List<LinePart> openLines,
-		List<DocumentPart> documents, List<PaymentPart> payments, List<Object> refunds, Object cancellation,
+		List<DocumentPart> documents, List<PaymentPart> payments, List<RefundViews.View> refunds,
+		RefundViews.CancellationPart cancellation,
 		List<PolicyEvents.Corrected> corrections) {
 
 	public record CustomerPart(long id, String businessName, String contactEmail) {
@@ -41,7 +43,7 @@ public record PolicyPage(long id, String number, long version, PolicyStatus stat
 	}
 
 	/**
-	 * @param inProgress what a payment under way will settle
+	 * @param inProgress what a payment or a refund under way will settle. Below zero for a refund
 	 * @param tooSmallToPay true when the amount due is less than a card payment can be
 	 */
 	public record AccountPart(BigDecimal amountDue, BigDecimal credit, BigDecimal inProgress,

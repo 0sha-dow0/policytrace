@@ -23,6 +23,7 @@ import com.policytrace.payment.PaymentRepository;
 import com.policytrace.policy.CoverageRepository.WithVersion;
 import com.policytrace.pricing.AccountSummary;
 import com.policytrace.pricing.Total;
+import com.policytrace.refund.RefundViews;
 import com.policytrace.signing.Document;
 import com.policytrace.signing.DocumentRepository;
 import com.policytrace.signing.DocumentRepository.WithSignature;
@@ -59,18 +60,22 @@ public class PolicyViews {
 
 	private final PaymentRepository payments;
 
+	private final RefundViews refunds;
+
 	private final PolicyEvents events;
 
 	private final BusinessClock clock;
 
 	PolicyViews(Policies policies, PolicyRepository repository, CoverageRepository coverages, Ledger ledger,
-			DocumentRepository documents, PaymentRepository payments, PolicyEvents events, BusinessClock clock) {
+			DocumentRepository documents, PaymentRepository payments, RefundViews refunds, PolicyEvents events,
+			BusinessClock clock) {
 		this.policies = policies;
 		this.repository = repository;
 		this.coverages = coverages;
 		this.ledger = ledger;
 		this.documents = documents;
 		this.payments = payments;
+		this.refunds = refunds;
 		this.events = events;
 		this.clock = clock;
 	}
@@ -111,6 +116,7 @@ public class PolicyViews {
 			}
 		}
 		AccountSummary account = ledger.summary(id);
+		RefundViews.OfPolicy refundsAndCancellation = refunds.of(id);
 		Customer customer = policy.getCustomer();
 		return new PolicyPage(id, policy.getNumber(), policy.getVersion(), policy.statusOn(clock.today()),
 				new PolicyPage.CustomerPart(customer.getId(), customer.getBusinessName(), customer.getContactEmail()),
@@ -123,8 +129,8 @@ public class PolicyViews {
 						account.tooSmallToPay()),
 				ledger.openLines(id).stream().map(line -> line(line, namesByVersion)).toList(),
 				allDocuments.stream().map(each -> document(each, coverageName(each.document(), current))).toList(),
-				payments.findByPolicyIdOrderByIdDesc(id).stream().map(PolicyViews::payment).toList(), List.of(), null,
-				events.corrections(id));
+				payments.findByPolicyIdOrderByIdDesc(id).stream().map(PolicyViews::payment).toList(),
+				refundsAndCancellation.refunds(), refundsAndCancellation.cancellation(), events.corrections(id));
 	}
 
 	List<DocumentWithContent> documents(AppUser user, long policyId) {

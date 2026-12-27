@@ -21,7 +21,11 @@ public class ChangeStory extends Story {
 	private final FakeStripe stripe;
 
 	public ChangeStory(int port, FakeDocusign docusign, FakeStripe stripe) {
-		super(port);
+		this(port, docusign, stripe, "500000.00");
+	}
+
+	public ChangeStory(int port, FakeDocusign docusign, FakeStripe stripe, String annualSales) {
+		super(port, "Maple Street Diner", annualSales);
 		this.docusign = docusign;
 		this.stripe = stripe;
 	}

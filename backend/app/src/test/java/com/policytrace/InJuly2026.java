@@ -17,8 +17,7 @@ import com.policytrace.policy.RecordingSettlement;
 
 /**
  * The whole app, on July 6, 2026. So tests can use the dates and amounts of SPEC, whatever day it really is. Time
- * goes on from there, so entries keep their order. The settlement of cancelled policies and refunds is replaced by
- * one that only writes down when it was called.
+ * goes on from there, so entries keep their order. It also writes down when the settlement was called.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)

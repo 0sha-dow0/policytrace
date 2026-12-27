@@ -13,14 +13,14 @@ import com.policytrace.integrationlog.IntegrationLog;
 import com.policytrace.integrationlog.ServiceUnavailableException;
 
 /**
- * Opening and closing the payment page of a policy happens one after the other. A second click waits here, without
- * a database connection, and then finds the page that the first one opened.
+ * Asking Stripe to do something for a policy happens one after the other: opening and closing its payment page, and
+ * sending a refund. A second click waits here, without a database connection, and then finds what the first one did.
  *
  * <p>This lives in the memory of one server, which is all we have. It is only about good answers, not about
  * safety: with two servers, the database would still allow just one payment under way.
  */
 @Component
-class OneAtATime {
+public class OneAtATime {
 
 	/** A fixed number, so nothing has to be cleaned up. Policies that share a lock only wait a little longer. */
 	private final ReentrantLock[] locks = Stream.generate(ReentrantLock::new).limit(64).toArray(ReentrantLock[]::new);
@@ -38,7 +38,7 @@ class OneAtATime {
 	}
 
 	/** @throws ServiceUnavailableException when the others take too long. Then nothing was done */
-	<T> T run(long policyId, Supplier<T> work) {
+	public <T> T run(long policyId, Supplier<T> work) {
 		ReentrantLock lock = lockOf(policyId);
 		if (!acquire(lock)) {
 			throw new ServiceUnavailableException(IntegrationLog.STRIPE,
@@ -53,7 +53,7 @@ class OneAtATime {
 	}
 
 	/** For tests, which must know that the second request has arrived. */
-	boolean someoneIsWaiting(long policyId) {
+	public boolean someoneIsWaiting(long policyId) {
 		return lockOf(policyId).hasQueuedThreads();
 	}
 

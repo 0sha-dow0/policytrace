@@ -58,9 +58,12 @@ class SecurityConfig {
 				.requestMatchers("/api/metrics", "/api/metrics/**").hasRole(broker)
 				.requestMatchers("/api/customers/**", "/api/quotes").hasRole(broker)
 				.requestMatchers("/api/coverages/**", "/api/policies/*/coverages/**",
-						"/api/policies/*/price-corrections/**").hasRole(broker)
+						"/api/policies/*/price-corrections/**", "/api/policies/*/cancellation/**",
+						"/api/policies/*/credit-refund").hasRole(broker)
 				.requestMatchers(HttpMethod.POST, "/api/policies", "/api/policies/*/withdraw",
 						"/api/documents/*/paper-signature").hasRole(broker)
+				// Only the customer says which card gets the money.
+				.requestMatchers("/api/refunds/*/cards", "/api/refunds/*/confirm").hasRole(policyholder)
 				// Nobody signs or pays for a customer.
 				.requestMatchers(HttpMethod.POST, "/api/documents/*/sign", "/api/policies/*/payments")
 				.hasRole(policyholder)

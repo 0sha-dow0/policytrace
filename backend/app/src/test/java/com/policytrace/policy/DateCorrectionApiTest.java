@@ -351,12 +351,16 @@ class DateCorrectionApiTest {
 		assertThat(story.page()).isEqualTo(before);
 	}
 
-	/** The numbers of the cancellation itself are the job of the settlement. */
+	/** The money of the cancellation has already gone back. CorrectionSettlesEverythingTest has the other cases. */
 	@Test
 	void onACancelledPolicyTheDateMustBeBeforeTheCancellation() {
 		ChangeStory story = new ChangeStory(port, docusign, stripe).active().added(AUTO, "2026-06-15").allPaid();
-		jdbc.sql("update policies set status = 'CANCELLED', cancelled_on = '2026-07-01', cancelled_by = 'INSURER'"
-				+ " where id = ?").param(story.policyId).update();
+		JsonNode cancelled = ok(story.broker.post("/api/policies/" + story.policyId + "/cancellation",
+				"{\"version\":" + story.version()
+						+ ",\"cancelledOn\":\"2026-07-01\",\"cancelledBy\":\"INSURER\",\"reason\":\"Test\"}",
+				Story.key()));
+		ok(story.customer.post("/api/refunds/" + cancelled.get("refunds").get(0).get("id") + "/confirm",
+				"{\"cardId\":\"" + cancelled.get("payments").get(1).get("id") + "\"}", Story.key()));
 
 		assertThat(body(story.correctDate(AUTO, story.version(), "2026-07-01"), 400).get("fields").toString())
 			.isEqualTo("{\"effectiveDate\":\"Choose a date before the cancellation on Jul 1, 2026.\"}");

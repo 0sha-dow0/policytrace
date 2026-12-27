@@ -22,6 +22,7 @@ import org.springframework.http.HttpStatus;
 import com.policytrace.customer.Customer;
 import com.policytrace.pricing.BasePremium;
 import com.policytrace.pricing.BusinessType;
+import com.policytrace.pricing.CancelledBy;
 import com.policytrace.pricing.CoverageLimit;
 import com.policytrace.pricing.Term;
 import com.policytrace.web.ApiException;
@@ -73,6 +74,9 @@ public class Policy {
 
 	/** Only on a cancelled policy. */
 	private LocalDate cancelledOn;
+
+	@Enumerated(EnumType.STRING)
+	private CancelledBy cancelledBy;
 
 	/** Goes up by itself with every change to this row. See {@link Policies#newVersion} for all other changes. */
 	@Version
@@ -137,6 +141,12 @@ public class Policy {
 		status = PolicyStatus.WITHDRAWN;
 	}
 
+	public void cancel(LocalDate on, CancelledBy by) {
+		status = PolicyStatus.CANCELLED;
+		cancelledOn = on;
+		cancelledBy = by;
+	}
+
 	public Long getId() {
 		return id;
 	}
@@ -199,6 +209,10 @@ public class Policy {
 	/** Null as long as the policy is not cancelled. */
 	public LocalDate getCancelledOn() {
 		return cancelledOn;
+	}
+
+	public CancelledBy getCancelledBy() {
+		return cancelledBy;
 	}
 
 	public long getVersion() {

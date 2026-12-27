@@ -56,7 +56,7 @@ public class Coverage {
 		this.annualPrice = annualPrice;
 	}
 
-	void withdraw() {
+	public void withdraw() {
 		status = CoverageStatus.WITHDRAWN;
 	}
 

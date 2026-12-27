@@ -15,7 +15,7 @@ import com.policytrace.signing.SigningGateway;
  * through {@link #text}, so a name can never become HTML. DocuSign puts its button on the white text at the end, and
  * covers the empty space above it.
  */
-final class PolicyDocument {
+public final class PolicyDocument {
 
 	private PolicyDocument() {
 	}
@@ -59,7 +59,7 @@ final class PolicyDocument {
 								+ row("Now", correction.newCharge().calculation().formula())));
 	}
 
-	private static String page(String title, String heading, Policy policy, String content) {
+	public static String page(String title, String heading, Policy policy, String content) {
 		return """
 				<!DOCTYPE html>
 				<html lang="en">
@@ -84,7 +84,7 @@ final class PolicyDocument {
 				""".formatted(text(title), text(heading), text(policy.getNumber()), content);
 	}
 
-	private static String section(String heading, String rows) {
+	public static String section(String heading, String rows) {
 		return "<h2>" + text(heading) + "</h2>\n<table>\n" + rows + "</table>\n";
 	}
 
@@ -97,7 +97,7 @@ final class PolicyDocument {
 		return row("Ends on (this day is not covered)", Wording.date(policy.getEndDate()));
 	}
 
-	private static String row(String name, String value) {
+	public static String row(String name, String value) {
 		return "<tr><td>" + text(name) + "</td><td class=\"amount\">" + text(value) + "</td></tr>\n";
 	}
 

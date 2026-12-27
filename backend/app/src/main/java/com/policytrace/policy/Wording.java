@@ -10,18 +10,19 @@ import com.policytrace.pricing.DateCorrection;
 import com.policytrace.pricing.Proration;
 
 /** How money, dates and corrections are written for people. The amounts all come from the pricing module. */
-final class Wording {
+public final class Wording {
 
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
 
 	private Wording() {
 	}
 
-	static String money(BigDecimal amount) {
-		return String.format(Locale.US, "$%,.2f", amount);
+	/** Like $1,825.00 or, for a credit, -$920.00. */
+	public static String money(BigDecimal amount) {
+		return (amount.signum() < 0 ? "-" : "") + String.format(Locale.US, "$%,.2f", amount.abs());
 	}
 
-	static String date(LocalDate date) {
+	public static String date(LocalDate date) {
 		return DATE.format(date);
 	}
 

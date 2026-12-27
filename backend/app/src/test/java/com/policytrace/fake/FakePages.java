@@ -69,8 +69,18 @@ public class FakePages {
 
 		@PostMapping("/pay")
 		ResponseEntity<String> pay(@PathVariable String sessionId) {
+			return pay(sessionId, FakeStripe.VISA);
+		}
+
+		/** A second card, to choose between when money goes back. */
+		@PostMapping("/pay-with-mastercard")
+		ResponseEntity<String> payWithMastercard(@PathVariable String sessionId) {
+			return pay(sessionId, FakeStripe.MASTERCARD);
+		}
+
+		private ResponseEntity<String> pay(String sessionId, String card) {
 			if (stripe.state(sessionId).status() == PageState.Status.OPEN) {
-				stripe.customerPays(sessionId, FakeStripe.VISA);
+				stripe.customerPays(sessionId, card);
 				send(stripe.paid(sessionId));
 			}
 			return redirect(stripe.session(sessionId).request.returnUrl());
@@ -94,7 +104,8 @@ public class FakePages {
 				return html("FAKE STRIPE", "<p>This page is closed.</p>" + button(path + "/back", "Go back"));
 			}
 			return html("FAKE STRIPE", notice + "<p>$" + stripe.session(sessionId).request.amount() + "</p>"
-					+ button(path + "/pay", "Pay") + button(path + "/decline", "Decline card")
+					+ button(path + "/pay", "Pay") + button(path + "/pay-with-mastercard", "Pay with Mastercard")
+					+ button(path + "/decline", "Decline card")
 					+ button(path + "/back", "Go back"));
 		}
 
