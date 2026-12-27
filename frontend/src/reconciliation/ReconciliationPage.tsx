@@ -16,20 +16,25 @@ import { formatMoney } from '../format/money'
 import { refreshPolicies } from '../policies/policies'
 import { amountStyle, colors } from '../theme'
 import { ComparedRows } from './ComparedRows'
-import { checkWithStripe, comparisonQuery, type ComparedRow, type Comparison } from './reconciliation'
+import { checkWithStripe, comparisonQuery, NotComparedError, type Comparison, type KeyedRow } from './reconciliation'
 
 /** Every payment and refund next to what Stripe says about it. Only for the broker. */
 export function ReconciliationPage() {
   const client = useQueryClient()
   const { data, error, isFetching, refetch } = useQuery(comparisonQuery)
   const check = useAction({
-    mutationFn: async (row: ComparedRow) => {
-      // A refund that only Stripe knows is no record of ours, so there is nothing to save.
-      if (row.id !== null) {
-        await checkWithStripe(row)
-        void refreshPolicies(client)
+    mutationFn: async ({ row }: KeyedRow) => {
+      // Without an id it is no record of ours, so there is nothing to check.
+      if (row.id === null) {
+        await refetch({ throwOnError: true })
+        return
       }
-      await refetch({ throwOnError: true })
+      await checkWithStripe(row)
+      void refreshPolicies(client)
+      const { isError } = await refetch()
+      if (isError) {
+        throw new NotComparedError()
+      }
     },
   })
   const compareAgain = () => {
@@ -80,7 +85,7 @@ export function ReconciliationPage() {
             title="All payments and refunds"
             note={
               data.notMatching > 0 &&
-              'The button asks Stripe about that one again and saves the answer. If it still does not match, somebody has to look at it.'
+              'The button asks Stripe about that one again and saves the answer. If Stripe never received a refund, the button sends it. If the row still does not match, somebody has to look at it.'
             }
           >
             <ComparedRows rows={data.rows} check={check} busy={isFetching || check.isPending} />
@@ -120,7 +125,9 @@ function TotalsTable({ payments, refunds }: Comparison) {
       aria-labelledby="totals"
       sx={{
         maxWidth: 520,
-        '& tr > :not(:last-child)': { pr: { xs: 1.5, sm: 3 } },
+        // On a small phone, millions still fit.
+        '& tbody tr > *': { fontSize: { xs: '0.9375rem', sm: '1rem' } },
+        '& tr > :not(:last-child)': { pr: { xs: 0.75, sm: 3 } },
         '& tbody tr:last-of-type > *': { border: 0, borderTop: `2px solid ${colors.ink}`, fontWeight: 700 },
       }}
     >

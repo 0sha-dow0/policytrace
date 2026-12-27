@@ -61,7 +61,18 @@ export function checkWithStripe({ kind, id }: ComparedRow): Promise<void> {
   return apiPost('/reconciliation/check', { kind, id })
 }
 
-/** Ours and Stripe's id together, because either one can be missing. */
-export function rowKey({ kind, id, stripeId }: ComparedRow): string {
-  return [kind, id, stripeId].join(' ')
+/** The check itself worked, so what the server says about the comparison after it would be wrong here. */
+export class NotComparedError extends Error {}
+
+export type KeyedRow = { key: string; row: ComparedRow }
+
+/** Rows can be without any id. Then two of them can even be equal in everything, so equal ones are counted. */
+export function withKeys(rows: ComparedRow[]): KeyedRow[] {
+  const seen = new Map<string, number>()
+  return rows.map((row) => {
+    const name = [row.kind, row.id, row.stripeId, row.policyId, row.date].join(' ')
+    const count = (seen.get(name) ?? 0) + 1
+    seen.set(name, count)
+    return { key: `${name} ${count}`, row }
+  })
 }
