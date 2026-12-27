@@ -33,6 +33,11 @@ public class TestPolicy {
 		return coverage("HIRED_AUTO", new BigDecimal("1825.00"));
 	}
 
+	/** Another add-on of the same price, since a policy cannot have the same one twice. */
+	public long secondAddOn() {
+		return coverage("LIQUOR_LIABILITY", new BigDecimal("1825.00"));
+	}
+
 	public long coverage(String code, BigDecimal yearlyPrice) {
 		return insert("""
 				insert into coverages (policy_id, code, name, annual_price, status)
@@ -40,11 +45,14 @@ public class TestPolicy {
 				""", id, code, yearlyPrice);
 	}
 
+	/** Replaces the latest version, if there is one. */
 	public long version(long coverageId, LocalDate effectiveDate) {
 		return insert("""
-				insert into coverage_versions (coverage_id, effective_date, recorded_on, recorded_at, recorded_by)
-				values (?, ?, '2026-07-06', '2026-07-06T17:00:00Z', (select min(id) from users))
-				""", coverageId, effectiveDate);
+				insert into coverage_versions (coverage_id, effective_date, recorded_on, recorded_at, recorded_by,
+					replaces_id)
+				values (?, ?, '2026-07-06', '2026-07-06T17:00:00Z', (select min(id) from users),
+					(select max(id) from coverage_versions where coverage_id = ?))
+				""", coverageId, effectiveDate, coverageId);
 	}
 
 	public long event(String type) {

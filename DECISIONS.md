@@ -2,6 +2,24 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Faster pace
+
+- **Decision:** Milestones 4 and 5 are built together: one contract, one round of questions, one review, one deploy. The reviewer still checks fixes for real defects. Firefox and WebKit are tested once before submission.
+- **Options considered:** Combine 4 and 5; combine 4, 5 and 6; keep each milestone with one review.
+- **Reason:** Owner's decision. Most of the time went into separate rounds.
+
+## 2026-12-26: Amounts too small for a card (SPEC 4.3 and 9)
+
+- **Decision:** An amount due under $0.50 is added to the next payment. The page says that it is too small to pay by card.
+- **Options considered:** Add it to the next bill; let the broker write it off.
+- **Reason:** Stripe refuses payments under $0.50. Nothing is lost and no new entry type is needed.
+
+## 2026-12-26: Refund to one card, split only when unavoidable (SPEC 4.8)
+
+- **Decision:** The customer picks one card for the full amount. Only when no single card can take it, because Stripe never returns more than that card paid, the refund is split. If one part fails, the refund stays in progress and only that part is sent again.
+- **Options considered:** Split only when unavoidable; never split.
+- **Reason:** Owner's decision, as in SPEC 4.8.
+
 ## 2026-12-26: A correction puts payments and refunds right too (SPEC 4.4)
 
 - **Decision:** When the broker corrects a charge, everything that depends on it follows in the same step: what is due, credits, open payment pages, waiting refunds, and a cancellation's credit and fee. Payments and refunds that really happened stay as they are. Each case is a test in Milestone 4 or 5.

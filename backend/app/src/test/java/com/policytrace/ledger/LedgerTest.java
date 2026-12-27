@@ -193,7 +193,7 @@ class LedgerTest {
 	@Test
 	void aCoverageWithoutAChargeCannotBeCorrected() {
 		addedFromJun15();
-		long uncharged = policy.addOn();
+		long uncharged = policy.secondAddOn();
 		long version = policy.version(uncharged, JUN_8);
 		long event = policy.event("DATE_CORRECTED");
 
@@ -238,7 +238,7 @@ class LedgerTest {
 
 	@Test
 	void aCoverageWithoutAValidChargeCannotBeCredited() {
-		long uncharged = policy.version(policy.addOn(), JUN_15);
+		long uncharged = policy.version(policy.secondAddOn(), JUN_15);
 		LedgerEntry charge = addedFromJun15();
 		reverse(policy, charge);
 
@@ -530,7 +530,7 @@ class LedgerTest {
 		correct(correction(FROM_JUN_15, JUN_8), JUN_8);
 		policy.payment("PENDING", "35.00", ledger.openLines(policy.id).toArray(LedgerEntry[]::new));
 		Calculation fullYear = proration(365, JAN_1, "1825.0000000000", "1825.00");
-		post(policy.version(policy.addOn(), JAN_1), PREMIUM, Charge.charge(fullYear));
+		post(policy.version(policy.secondAddOn(), JAN_1), PREMIUM, Charge.charge(fullYear));
 
 		AccountSummary summary = ledger.summary(policy.id);
 

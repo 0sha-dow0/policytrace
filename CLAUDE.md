@@ -71,6 +71,8 @@ The main session is the orchestrator. It and every subagent use Opus 5.6. Check 
 
 Subagents never make decisions. The orchestrator collects their questions and asks me in one message.
 
+**Pace, since 2026-12-26:** Milestones 4 and 5 are built together, with one contract, one review and one deploy. All questions come once, before building. Browser tests run in Chromium only while building, and in all three browsers once before submission. Money tests are never cut. Read the real result of every GitHub job before pushing to `main`.
+
 ## Stack
 
 - Backend: Java 21, Spring Boot, Maven, Spring Data JPA, Flyway
