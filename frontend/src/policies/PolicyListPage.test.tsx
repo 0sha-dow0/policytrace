@@ -42,9 +42,13 @@ describe("the broker's policy list", () => {
     renderApp('/')
 
     expect((await screen.findByRole('alert')).textContent).toContain('Something went wrong on our side.')
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    const tryAgain = screen.getByRole('button', { name: 'Try again' })
+    tryAgain.focus()
+    fireEvent.click(tryAgain)
 
     expect(await screen.findByText(/There are no policies yet/)).toBeTruthy()
+    // The button is gone, so the focus goes to the nearest heading and not to the top of the page.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Policies' }))
     expect(screen.queryByRole('alert')).toBeNull()
   })
 

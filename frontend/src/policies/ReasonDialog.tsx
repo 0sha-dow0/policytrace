@@ -25,12 +25,14 @@ type Props = {
   confirm: string
   /** False once the policy has moved on, for example because the customer has just paid. */
   stillPossible: boolean
+  /** The button that opened this. It gets the focus back, unless the change removed it. */
+  openedBy: HTMLElement
   focusAfterChange: RefObject<HTMLElement | null>
 }
 
 /** Asks for a reason before a change that cannot be undone. The answer is the changed policy. */
 export function ReasonDialog(props: Props) {
-  const { open, onClose, path, version, title, children, confirm, stillPossible, focusAfterChange } = props
+  const { open, onClose, path, version, title, children, confirm, stillPossible, openedBy, focusAfterChange } = props
   const client = useQueryClient()
   const titleId = useId()
   const formId = useId()
@@ -57,17 +59,16 @@ export function ReasonDialog(props: Props) {
   }
   const afterClosing = () => {
     change.reset()
-    // Usually the focus is back on the button that opened this. If a change removed it, nothing outside has it.
-    const focused = document.activeElement
-    if (!focused || focused === document.body || focused.closest('[role=dialog]')) {
-      focusAfterChange.current?.focus()
-    }
+    // The dialog has let go of the focus and the page is readable again, so this is the only move.
+    const target = openedBy.isConnected ? openedBy : focusAfterChange.current
+    target?.focus()
   }
 
   return (
     <Dialog
       open={open}
       onClose={close}
+      disableRestoreFocus
       fullWidth
       maxWidth="sm"
       aria-labelledby={titleId}
