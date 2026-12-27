@@ -1,31 +1,27 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { useLiveAnswer } from '../api/useLiveAnswer'
 import { ChoiceGroup } from '../components/ChoiceGroup'
 import { fieldErrors } from '../components/fieldErrors'
 import { TextInput } from '../components/TextInput'
-import { businessTypes, customersQuery, type BusinessType } from '../customers/customers'
+import { businessTypes } from '../customers/customers'
 import { formatMoney, parseMoneyInput } from '../format/money'
-import type { Policy } from '../policies/policies'
-import { limits, type Limit } from '../policies/quotes'
+import type { PriceInputs } from '../policies/policies'
+import { limits } from '../policies/quotes'
 import { ChangeDialog, type DialogControls } from './ChangeDialog'
 import { CorrectionPanel } from './CorrectionPanel'
-import type { CorrectionPreview, PriceInputs } from './previews'
+import type { CorrectionPreview } from './previews'
 
 export function CorrectPriceDialog(controls: DialogControls) {
   const { policy } = controls
-  const before = usePriceInputs(policy)
-  const [typedSales, setTypedSales] = useState<string | null>(null)
-  const [newType, setNewType] = useState<BusinessType | null>(null)
-  const [newLimit, setNewLimit] = useState<Limit | null>(null)
+  const before = policy.pricedWith
+  const [sales, setSales] = useState(() => formatMoney(before.annualSales).slice(1))
+  const [businessType, setBusinessType] = useState(before.businessType)
+  const [limit, setLimit] = useState(before.limit)
 
-  const sales = typedSales ?? (before ? formatMoney(before.annualSales).slice(1) : '')
   const annualSales = parseMoneyInput(sales)
-  const after: PriceInputs | null =
-    before && annualSales !== null
-      ? { annualSales, businessType: newType ?? before.businessType, limit: newLimit ?? before.limit }
-      : null
-  const changed = after !== null && JSON.stringify(after) !== JSON.stringify(before)
+  const after: PriceInputs | null = annualSales === null ? null : { annualSales, businessType, limit }
+  const changed =
+    annualSales !== before.annualSales || businessType !== before.businessType || limit !== before.limit
   const preview = useLiveAnswer<CorrectionPreview>(
     `/policies/${policy.id}/price-corrections/preview`,
     changed ? after : null,
@@ -57,7 +53,7 @@ export function CorrectPriceDialog(controls: DialogControls) {
               autoComplete: 'off',
               autoFocus: true,
               value: sales,
-              onChange: (event) => setTypedSales(event.target.value),
+              onChange: (event) => setSales(event.target.value),
             }}
           />
           <ChoiceGroup
@@ -65,16 +61,16 @@ export function CorrectPriceDialog(controls: DialogControls) {
             name="businessType"
             error={previewErrors.businessType ?? errors.businessType}
             options={businessTypes}
-            value={newType ?? before?.businessType ?? null}
-            onChange={setNewType}
+            value={businessType}
+            onChange={setBusinessType}
           />
           <ChoiceGroup
             label="Coverage limit"
             name="limit"
             error={previewErrors.limit ?? errors.limit}
             options={limits}
-            value={newLimit ?? before?.limit ?? null}
-            onChange={setNewLimit}
+            value={limit}
+            onChange={setLimit}
           />
         </>
       )}
@@ -84,23 +80,4 @@ export function CorrectPriceDialog(controls: DialogControls) {
       The price of the main coverage is calculated again for the whole policy period.
     </ChangeDialog>
   )
-}
-
-/**
- * What the price of this policy depends on today. The policy page has no field for the sales and the business
- * type. The sales are the first amount in its price formula, which is right even when the customer's record has
- * changed since. The type is only in the customer's record.
- */
-function usePriceInputs(policy: Policy): PriceInputs | null {
-  const customers = useQuery(customersQuery)
-  const customer = customers.data?.find((one) => one.id === policy.customer.id)
-  if (!customer) {
-    return null
-  }
-  const [firstAmount] = policy.basePriceFormula.split(' ')
-  return {
-    annualSales: parseMoneyInput(firstAmount ?? '') ?? customer.annualSales,
-    businessType: customer.businessType,
-    limit: policy.limitAmount === '2000000.00' ? 'TWO_MILLION' : 'ONE_MILLION',
-  }
 }

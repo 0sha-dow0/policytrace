@@ -9,6 +9,9 @@ const HIRED_AUTO = 'Hired and non-owned auto'
 /** A shop with $1,000,000.00 in sales pays $3,650.00 a year for the main cover. */
 const TERMS = { businessType: 'Shop', annualSales: '1000000' }
 
+/** An open page looks for changes by someone else every 15 seconds. */
+const WITHOUT_RELOAD = { timeout: 30_000 }
+
 async function signAndPay(page: Page, amount: string, button: 'Pay' | 'Pay with Mastercard') {
   await page.goto('/')
   await page.getByRole('button', { name: 'Sign in DocuSign' }).click()
@@ -43,12 +46,12 @@ async function paidWithTwoCards(
   await issuePolicy(brokerPage, customer, { ...TERMS, startDate })
   const page = await openAs(customer)
   await signAndPay(page, '$3,650.00', 'Pay')
-  await expect(brokerPage.getByRole('heading', { name: 'This policy is active' })).toBeVisible()
+  await expect(brokerPage.getByRole('heading', { name: 'This policy is active' })).toBeVisible(WITHOUT_RELOAD)
   await addHiredAuto(brokerPage, addedFrom, charge)
   await signAndPay(page, charge, 'Pay with Mastercard')
   // Back on the policy page, which stays open from here on.
   await page.goto(new URL(brokerPage.url()).pathname)
-  await expect(brokerPage.getByRole('heading', { name: 'This policy is active' })).toBeVisible()
+  await expect(brokerPage.getByRole('heading', { name: 'This policy is active' })).toBeVisible(WITHOUT_RELOAD)
   return { page, brokerPage }
 }
 
@@ -75,7 +78,7 @@ test('debrief: added coverage is corrected to one week earlier, and the customer
 
   // Both see it. The page of the customer was open the whole time and is not reloaded.
   for (const person of [brokerPage, page]) {
-    await expect(person.getByText(`started ${formatDate(rightDate)}, not ${formatDate(wrongDate)}`)).toBeVisible()
+    await expect(person.getByText(`started ${formatDate(rightDate)}, not ${formatDate(wrongDate)}`)).toBeVisible(WITHOUT_RELOAD)
     await expect(person.getByText('Amount due', { exact: true }).locator('..')).toContainText('$35.00')
     const statement = person.getByRole('table', { name: 'Statement' })
     const row = (name: string) => statement.getByRole('row').filter({ hasText: `${name}: ${HIRED_AUTO}` })
@@ -116,7 +119,7 @@ test('a cancelled policy is refunded to the card that the customer chooses', asy
   await expect(brokerPage.getByRole('heading', { name: 'Waiting for the customer to choose a card' })).toBeVisible()
   await expect(brokerPage.getByText('Cancelled', { exact: true })).toBeVisible()
 
-  await expect(page.getByText(/^You asked to cancel this policy\..*Reason: Business closed\.$/)).toBeVisible()
+  await expect(page.getByText(/^You asked to cancel this policy\..*Reason: Business closed\.$/)).toBeVisible(WITHOUT_RELOAD)
   await page.getByRole('link', { name: 'Choose a card' }).click()
   await expect(page.getByLabel(/Visa ending in 4242/)).toBeEnabled()
   await page.getByLabel(/Mastercard ending in 4444/).check()
@@ -128,7 +131,10 @@ test('a cancelled policy is refunded to the card that the customer chooses', asy
   for (const person of [page, brokerPage]) {
     const statement = person.getByRole('table', { name: 'Statement' })
     await expect(statement.getByRole('row').filter({ hasText: 'Early cancellation fee' })).toContainText('$138.00')
-    await expect(statement.getByRole('row').filter({ hasText: 'Refund, Mastercard' })).toContainText('$1,242.00')
+    await expect(statement.getByRole('row').filter({ hasText: 'Refund, Mastercard' })).toContainText(
+      '$1,242.00',
+      WITHOUT_RELOAD,
+    )
     await expect(statement.getByRole('row', { name: /^Nothing is due/ })).toContainText('$0.00')
   }
 })

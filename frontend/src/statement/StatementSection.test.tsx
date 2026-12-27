@@ -68,13 +68,30 @@ it('shows a change by someone else without a reload', async () => {
   renderApp('/policies/1')
   await screen.findByText('Nothing is due')
 
-  await vi.advanceTimersByTimeAsync(5_000)
+  await vi.advanceTimersByTimeAsync(15_000)
 
   expect(await screen.findByRole('button', { name: 'Pay $35.00' })).toBeTruthy()
   await waitFor(() => expect(screen.getByText('Still to pay')).toBeTruthy())
   // Asked again because the policy changed, not every few seconds.
-  await vi.advanceTimersByTimeAsync(20_000)
+  await vi.advanceTimersByTimeAsync(45_000)
   expect(api.count(STATEMENT)).toBe(2)
+})
+
+it('asks nothing while the tab is hidden, and at once on return', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const api = fakeApi({ [ME]: [json(200, policyholder)], [POLICY]: [json(200, correctedPolicy)] })
+  renderApp('/policies/1')
+  await screen.findByRole('button', { name: 'Pay $35.00' })
+  const asked = api.count(POLICY)
+
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  window.dispatchEvent(new Event('visibilitychange'))
+  await vi.advanceTimersByTimeAsync(120_000)
+  expect(api.count(POLICY)).toBe(asked)
+
+  visibility.mockReturnValue('visible')
+  window.dispatchEvent(new Event('visibilitychange'))
+  await waitFor(() => expect(api.count(POLICY)).toBe(asked + 1))
 })
 
 it('can try again when the statement did not load', async () => {

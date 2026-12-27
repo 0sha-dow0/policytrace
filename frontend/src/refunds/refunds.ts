@@ -61,7 +61,8 @@ export const partStatusWords: Record<RefundPart['status'], string> = {
   FAILED: 'Failed',
 }
 
-const LOOK_AGAIN_MS = 3_000
+const WHILE_SENDING_MS = 3_000
+const WHILE_WAITING_MS = 15_000
 
 /** While money is on its way, the server asks Stripe before it answers. */
 export function refundQuery(id: number) {
@@ -69,8 +70,13 @@ export function refundQuery(id: number) {
     queryKey: ['refunds', id],
     queryFn: ({ signal }) => untilAwake((attempt) => apiGet<Refund>(`/refunds/${id}`, attempt), signal),
     staleTime: 0,
-    refetchInterval: ({ state }) =>
-      state.data && ['WAITING_FOR_CARD', 'PROCESSING'].includes(state.data.status) ? LOOK_AGAIN_MS : false,
+    refetchInterval: ({ state }) => {
+      const { status, parts } = state.data ?? {}
+      if (parts?.some((part) => part.status === 'PROCESSING')) {
+        return WHILE_SENDING_MS
+      }
+      return status === 'WAITING_FOR_CARD' || status === 'PROCESSING' ? WHILE_WAITING_MS : false
+    },
   })
 }
 

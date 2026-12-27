@@ -1,10 +1,12 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { ApiError, apiGet } from '../api/http'
 import { untilAwake } from '../api/untilAwake'
+import type { BusinessType } from '../customers/customers'
 import type { PolicyDocument } from '../documents/documents'
 import type { Payment } from '../payments/payments'
 import type { Refund } from '../refunds/refunds'
 import type { Statement } from '../statement/statement'
+import type { Limit } from './quotes'
 
 export type PolicyStatus =
   | 'AWAITING_SIGNATURE'
@@ -62,6 +64,8 @@ export type Policy = {
   termDays: number
   limitAmount: string
   basePriceFormula: string
+  /** What the main price is calculated from. Belongs to this policy, whatever the customer's record says now. */
+  pricedWith: PriceInputs
   /** The yearly prices of all coverages that are not withdrawn. */
   annualTotal: string
   coverages: Coverage[]
@@ -83,6 +87,8 @@ export type Policy = {
   corrections: { recordedOn: string; sentence: string }[]
 }
 
+export type PriceInputs = { annualSales: string; businessType: BusinessType; limit: Limit }
+
 export type CancelledBy = 'INSURER' | 'CUSTOMER'
 
 export type Cancellation = { cancelledOn: string; cancelledBy: CancelledBy; reason: string }
@@ -94,8 +100,8 @@ const ALL = ['policies']
 const ALWAYS_CHECK = 0
 
 // Someone else can change a policy while it is open here, for example the broker while the customer is
-// looking at it. Only asked for while the page can be seen.
-const LOOK_AGAIN_MS = 5_000
+// looking at it. Never asked for while the tab is hidden, because server time is limited.
+const LOOK_AGAIN_MS = 15_000
 
 export const policyListQuery = queryOptions({
   queryKey: [...ALL, 'list'],

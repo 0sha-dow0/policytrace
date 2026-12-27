@@ -229,26 +229,25 @@ describe('adding coverage', () => {
 describe('correcting the price inputs', () => {
   const PREVIEW = 'POST /api/policies/1/price-corrections/preview'
   const CORRECT = 'POST /api/policies/1/price-corrections'
-  const customers = { 'GET /api/customers': [json(200, [diner])] }
 
-  it('starts with the sales of this policy, and sends all three inputs', async () => {
+  it('starts with what this policy was priced with, and sends all three inputs', async () => {
     const price: CorrectionPreview = {
       ...correction,
       coverageName: 'General liability',
       basePriceFormula: '$1,200,000.00 / 1,000 x $3.65 x 1.0 = $4,380.00',
     }
     const api = await openPolicy({
-      ...customers,
       [POLICY]: [json(200, paidPolicy)],
       [PREVIEW]: [json(200, price)],
       [CORRECT]: [json(200, correctedPolicy)],
     })
 
     press('Correct sales, type or limit')
-    // The customer's record says $500,000.00, but this policy was priced with $1,000,000.00.
-    const sales = await dialog().findByLabelText<HTMLInputElement>('Yearly sales')
-    await waitFor(() => expect(sales.value).toBe('1,000,000.00'))
-    expect(dialog().getByLabelText<HTMLInputElement>('Restaurant').checked).toBe(true)
+    expect(dialog().getByLabelText<HTMLInputElement>('Yearly sales').value).toBe('1,000,000.00')
+    expect(dialog().getByLabelText<HTMLInputElement>('Shop').checked).toBe(true)
+    expect(dialog().getByLabelText<HTMLInputElement>('$1,000,000').checked).toBe(true)
+    // The customer's record can differ, so nobody asks for it.
+    expect(api.count('GET /api/customers')).toBe(0)
     type('Yearly sales', '1,200,000')
     type('Reason', 'Sales were too low.')
     await waitFor(() => expect(confirmButton('Correct price').disabled).toBe(false))
@@ -259,14 +258,14 @@ describe('correcting the price inputs', () => {
     expect(api.calls.find((call) => call.path.endsWith('/price-corrections'))?.body).toEqual({
       version: 5,
       annualSales: '1200000.00',
-      businessType: 'RESTAURANT',
+      businessType: 'SHOP',
       limit: 'ONE_MILLION',
       reason: 'Sales were too low.',
     })
   })
 
   it('says that text is not an amount, and asks the server nothing', async () => {
-    const api = await openPolicy({ ...customers, [POLICY]: [json(200, paidPolicy)] })
+    const api = await openPolicy({ [POLICY]: [json(200, paidPolicy)] })
 
     press('Correct sales, type or limit')
     type('Yearly sales', 'a lot')

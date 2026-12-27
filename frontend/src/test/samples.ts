@@ -87,6 +87,7 @@ export const unsignedPolicy: Policy = {
   termDays: 365,
   limitAmount: '1000000.00',
   basePriceFormula: '$500,000.00 / 1,000 x $14.60 x 1.0 = $7,300.00',
+  pricedWith: { annualSales: '500000.00', businessType: 'RESTAURANT', limit: 'ONE_MILLION' },
   annualTotal: '9125.00',
   coverages: [
     {
@@ -228,6 +229,7 @@ export const correctedPolicy: Policy = {
   endDate: '2027-01-01',
   annualTotal: '5475.00',
   basePriceFormula: '$1,000,000.00 / 1,000 x $3.65 x 1.0 = $3,650.00',
+  pricedWith: { annualSales: '1000000.00', businessType: 'SHOP', limit: 'ONE_MILLION' },
   coverages: activePolicy.coverages.map((coverage) =>
     coverage.code === 'HIRED_AUTO'
       ? { ...coverage, effectiveDate: '2026-06-08' }

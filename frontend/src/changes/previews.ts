@@ -1,12 +1,4 @@
-import type { BusinessType } from '../customers/customers'
 import type { CancelledBy, CoverageCode } from '../policies/policies'
-import type { Limit } from '../policies/quotes'
-
-export type NewCoverage = { code: CoverageCode | null; effectiveDate: string }
-
-export type PriceInputs = { annualSales: string; businessType: BusinessType; limit: Limit }
-
-export type CancellationTerms = { cancelledOn: string; cancelledBy: CancelledBy }
 
 /** What is open after the change, with everything that was open before. One of the two is zero. */
 type After = { amountDueAfter: string; creditAfter: string }
@@ -33,7 +25,9 @@ export type CorrectionPreview = After & {
   basePriceFormula: string | null
 }
 
-export type CancellationPreview = CancellationTerms & {
+export type CancellationPreview = {
+  cancelledOn: string
+  cancelledBy: CancelledBy
   credits: { coverageName: string; amount: string; formula: string }[]
   fee: { amount: string; formula: string } | null
   /** What was still open before cancelling. */
