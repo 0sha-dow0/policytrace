@@ -2,6 +2,12 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: A correction puts payments and refunds right too (SPEC 4.4)
+
+- **Decision:** When the broker corrects a charge, everything that depends on it follows in the same step: what is due, credits, open payment pages, waiting refunds, and a cancellation's credit and fee. Payments and refunds that really happened stay as they are. Each case is a test in Milestone 4 or 5.
+- **Options considered:** Everything follows automatically; the broker adjusts payments and refunds by hand.
+- **Reason:** Owner's requirement. All records about one charge must always agree.
+
 ## 2026-12-26: Fixing wrong entries (extends SPEC 4.4, 8 and 12)
 
 - **Decision:** On a signed or active policy, the broker can fix the start date of an added coverage, the yearly sales or business type, the coverage limit, and the customer's name or email. The broker types the right value in a form. The old charge is never overwritten: the app reverses it and charges the right amount, and both stay visible. Name and email involve no money, and signed documents keep the old name.

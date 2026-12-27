@@ -97,6 +97,19 @@ Positive means the customer owes. Negative means the customer has a credit.
 4. The new date must be inside the policy term. The same date is refused as "no change".
 5. The broker can also correct the yearly sales, the business type and the coverage limit. The main price is calculated again with the rates saved on the policy's issue day, the latest valid charge is reversed, and the right amount is charged.
 6. The customer's name and email can be corrected too. This changes no money, and signed documents keep the old name.
+7. A correction puts everything that depends on the charge right, in the same step. Nothing is left for the broker to fix by hand:
+
+| When the broker corrects | What happens |
+|---|---|
+| The charge is not paid yet | The customer owes the right amount |
+| The charge is paid, and the right one is higher | Only the difference is due |
+| The charge is paid, and the right one is lower | The difference is a credit. It reduces the next bill, or the broker refunds it to the card |
+| A payment page is open | The page is closed first, and the customer pays the new amount. If they were faster, the payment is recorded first, then the difference is due or a credit |
+| A refund waits for a card | The request is closed and calculated again |
+| A refund was already sent | It stays, and counts in the new balance |
+| The policy is cancelled | The cancellation credit and the fee are calculated again (4.7) |
+
+Payments and refunds that really happened are never changed. The statement shows the old charge, its reversal, the new charge, and every payment and refund, and they always add up to the balance.
 
 Reference case, term Jan 1, 2026 to Jan 1, 2027, $1,825 add-on, already paid:
 
