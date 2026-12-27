@@ -2,6 +2,24 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-26: Correcting a policy that has ended (SPEC 4.4)
+
+- **Decision:** The broker can still correct it.
+- **Options considered:** Yes; no.
+- **Reason:** Mistakes are often found late, and the money must still be right.
+
+## 2026-12-26: A refund that failed on a cancelled policy (SPEC 4.5 and 4.8)
+
+- **Decision:** The broker can start a new refund, and the customer can choose another card.
+- **Options considered:** Yes; only try again on the same card.
+- **Reason:** Otherwise the customer's money is stuck.
+
+## 2026-12-26: A split refund with one part that keeps failing (SPEC 4.8)
+
+- **Decision:** Other changes to that policy's charges wait until it is solved. This is a known limit and goes into the README.
+- **Options considered:** Accept it for now; allow changes meanwhile.
+- **Reason:** Very rare, and it keeps the money safe.
+
 ## 2026-12-26: Faster pace
 
 - **Decision:** Milestones 4 and 5 are built together: one contract, one round of questions, one review, one deploy. The reviewer still checks fixes for real defects. Firefox and WebKit are tested once before submission.
