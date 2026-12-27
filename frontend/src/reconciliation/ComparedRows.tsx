@@ -13,18 +13,19 @@ import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { Link } from 'react-router'
 import { ActionAlert } from '../components/ActionAlert'
+import { FocusedAlert } from '../components/FocusedAlert'
 import { Tag } from '../components/Tag'
 import { formatTime } from '../format/dates'
 import { formatMoney } from '../format/money'
 import { amountStyle, colors } from '../theme'
-import { rowKey, type ComparedRow } from './reconciliation'
+import { NotComparedError, withKeys, type ComparedRow, type KeyedRow } from './reconciliation'
 
 type Check = {
   /** The row whose button was pressed last. */
-  variables?: ComparedRow
+  variables?: KeyedRow
   isPending: boolean
   error: Error | null
-  start: (row: ComparedRow) => void
+  start: (row: KeyedRow) => void
 }
 
 type Props = {
@@ -34,8 +35,7 @@ type Props = {
   busy: boolean
 }
 
-type RowProps = {
-  row: ComparedRow
+type RowProps = KeyedRow & {
   /** Only for a row that does not match. */
   button: ReactNode
   /** Why the button of this row did not work. */
@@ -45,26 +45,36 @@ type RowProps = {
 /** A table on a laptop, and one block for each payment or refund on anything smaller, because there are many columns. */
 export function ComparedRows({ rows, check, busy }: Props) {
   const narrow = useMediaQuery(useTheme().breakpoints.down('lg'))
-  const withButtons = rows.map((row): RowProps => {
-    const wasPressed = check.variables !== undefined && rowKey(check.variables) === rowKey(row)
+  const withButtons = withKeys(rows).map((keyed): RowProps => {
+    const wasPressed = check.variables?.key === keyed.key
     const isChecking = wasPressed && check.isPending
     return {
-      row,
-      button: !row.matches && (
+      ...keyed,
+      button: !keyed.row.matches && (
         <Button
           variant="outlined"
           loading={isChecking}
           disabled={busy && !isChecking}
-          onClick={() => check.start(row)}
+          onClick={() => check.start(keyed)}
           sx={{ mt: 1, bgcolor: 'background.paper' }}
         >
           Check with Stripe
         </Button>
       ),
-      problem: wasPressed && check.error && <ActionAlert error={check.error} onTryAgain={() => check.start(row)} />,
+      problem: wasPressed && check.error && <Problem error={check.error} onTryAgain={() => check.start(keyed)} />,
     }
   })
   return narrow ? <Blocks rows={withButtons} /> : <RowTable rows={withButtons} />
+}
+
+function Problem({ error, onTryAgain }: { error: Error; onTryAgain: () => void }) {
+  return error instanceof NotComparedError ? (
+    <FocusedAlert severity="warning">
+      The check with Stripe worked, but comparing again did not. Please press Compare again.
+    </FocusedAlert>
+  ) : (
+    <ActionAlert error={error} onTryAgain={onTryAgain} />
+  )
 }
 
 /** The same background as everything else that waits for somebody, a little wider than the text. */
@@ -89,8 +99,8 @@ function RowTable({ rows }: { rows: RowProps[] }) {
         </TableRow>
       </TableHead>
       <TableBody>
-        {rows.map(({ row, button, problem }) => (
-          <Fragment key={rowKey(row)}>
+        {rows.map(({ key, row, button, problem }) => (
+          <Fragment key={key}>
             <TableRow sx={row.matches ? undefined : notMatching}>
               <TableCell>
                 <What {...row} />
@@ -148,10 +158,10 @@ function Blocks({ rows }: { rows: RowProps[] }) {
       aria-labelledby="compared"
       sx={{ listStyle: 'none', m: 0, p: 0, borderTop: `1px solid ${colors.line}` }}
     >
-      {rows.map(({ row, button, problem }) => (
+      {rows.map(({ key, row, button, problem }) => (
         <Box
           component="li"
-          key={rowKey(row)}
+          key={key}
           sx={{
             py: 1.75,
             borderBottom: `1px solid ${colors.line}`,

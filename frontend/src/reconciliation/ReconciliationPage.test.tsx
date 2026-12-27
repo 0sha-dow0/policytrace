@@ -58,7 +58,9 @@ const comparison = (rows: ComparedRow[], changes: Partial<Comparison> = {}): Ans
     ...changes,
   } satisfies Comparison)
 
-const stripeDown = apiError(502, 'STRIPE_UNAVAILABLE', 'Stripe did not answer. Please try again.')
+/** As the server says it, in GlobalExceptionHandler.java. */
+const NO_ANSWER = 'Stripe did not answer. Nothing was changed. Please try again.'
+const stripeDown = apiError(502, 'STRIPE_UNAVAILABLE', NO_ANSWER)
 
 /** An answer that arrives when the test says so. */
 function later(answer: Answer): { answer: Answer; arrive: () => void } {
@@ -179,6 +181,10 @@ describe('a row that does not match', () => {
     )
 
     expect(await screen.findByText('2 rows do not match.')).toBeTruthy()
+    expect(screen.getByText(/^The button asks Stripe/).textContent).toBe(
+      'The button asks Stripe about that one again and saves the answer. If Stripe never received a refund, the ' +
+        'button sends it. If the row still does not match, somebody has to look at it.',
+    )
     expect(rowsOf('Totals').at(-1)).toBe('Difference-$35.00$0.00')
     expect(compared().slice(1)).toEqual([
       'RefundDoes not matchRosewood BakeryGL-100001Dec 27, 2026, 10:02 AM PT' +
@@ -234,18 +240,15 @@ describe('a row that does not match', () => {
     expect(api.count(CHECK)).toBe(0)
   })
 
-  it.each([
-    ['the check', [comparison([notPaid]), comparison([payment])], [stripeDown, noContent]],
-    ['the comparison after it', [comparison([notPaid]), stripeDown, comparison([payment])], [noContent]],
-  ])('shows below the row that %s did not work, and can try again', async (_what, answers, checks) => {
-    open(answers, checks)
+  it('shows below the row that the check did not work, and can try again', async () => {
+    open([comparison([notPaid]), comparison([payment])], [stripeDown, noContent])
     await screen.findByText('1 row does not match.')
 
     fireEvent.click(button('Check with Stripe'))
 
-    // Only one message, and everything else stays.
+    // Everything else stays.
     const problem = await screen.findByRole('alert')
-    expect(problem.textContent).toContain('Stripe did not answer. Please try again.')
+    expect(problem.textContent).toContain(NO_ANSWER)
     expect(document.activeElement).toBe(problem)
     expect(compared()).toHaveLength(3)
     expect(compared()[2]).toBe(problem.textContent)
@@ -255,13 +258,67 @@ describe('a row that does not match', () => {
     expect(await screen.findByText('Everything matches.')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
+
+  it('does not say that nothing was changed when only the comparison after the check did not work', async () => {
+    const api = open([comparison([notPaid]), stripeDown, comparison([payment])])
+    await screen.findByText('1 row does not match.')
+
+    fireEvent.click(button('Check with Stripe'))
+
+    // Only one message, and it is at the row.
+    const problem = await screen.findByRole('alert')
+    expect(problem.textContent).toBe(
+      'The check with Stripe worked, but comparing again did not. Please press Compare again.',
+    )
+    expect(document.activeElement).toBe(problem)
+    expect(compared()[2]).toBe(problem.textContent)
+
+    fireEvent.click(button('Compare again'))
+    expect(await screen.findByText('Everything matches.')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(api.count(CHECK)).toBe(1)
+  })
+
+  it('shows what the server says when nothing was checked before the comparison', async () => {
+    open([comparison([{ ...refund, id: null, matches: false }]), stripeDown])
+    await screen.findByText('1 row does not match.')
+
+    fireEvent.click(button('Check with Stripe'))
+
+    expect((await screen.findByRole('alert')).textContent).toContain(NO_ANSWER)
+  })
+
+  it.each([
+    ['two rows of different policies', [{}, { policyId: 2, policyNumber: 'GL-100002' }]],
+    ['two rows with different dates', [{}, { date: '2026-12-27T18:03:00Z' }]],
+    ['three rows that are equal in everything', [{}, {}, {}]],
+  ])('is never mixed up with another one: %s without any id', async (_name, changes: Partial<ComparedRow>[]) => {
+    const warnings = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const sentBack = { ...notPaid, kind: 'REFUND', id: null, stripeId: null, ourStatus: 'Sent back' } as const
+    const rows = changes.map((change) => ({ ...sentBack, ...change }))
+    const checked = later(comparison(rows))
+    open([comparison(rows), checked.answer, comparison([payment])])
+    await screen.findByText(`${rows.length} rows do not match.`)
+
+    await press(checkButtons()[1]!)
+    const busy = checkButtons().map((one) => within(one).queryByRole('progressbar') !== null)
+    expect(busy).toEqual(rows.map((_row, index) => index === 1))
+    checked.arrive()
+    await waitFor(() => expect(button('Compare again').disabled).toBe(false))
+
+    fireEvent.click(button('Compare again'))
+    expect(await screen.findByText('Everything matches.')).toBeTruthy()
+    expect(compared()).toHaveLength(2)
+    expect(screen.queryByText('Does not match')).toBeNull()
+    expect(warnings).not.toHaveBeenCalled()
+  })
 })
 
 describe('when Stripe does not answer', () => {
   it('can try the first comparison again', async () => {
     open([stripeDown, comparison([payment])])
 
-    expect((await screen.findByRole('alert')).textContent).toContain('Stripe did not answer. Please try again.')
+    expect((await screen.findByRole('alert')).textContent).toContain(NO_ANSWER)
     expect(result()).toBe('')
     fireEvent.click(button('Try again'))
 
@@ -275,7 +332,7 @@ describe('when Stripe does not answer', () => {
 
     fireEvent.click(button('Compare again'))
 
-    expect((await screen.findByRole('alert')).textContent).toContain('Stripe did not answer. Please try again.')
+    expect((await screen.findByRole('alert')).textContent).toContain(NO_ANSWER)
     expect(result()).toBe('Everything matches. Compared on Dec 27, 2026, 12:04 PM PT.')
     expect(compared()).toHaveLength(2)
   })
