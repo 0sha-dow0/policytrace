@@ -47,5 +47,5 @@ Then the messages from Stripe were switched off on purpose, and a customer paid 
 | ![Payment received](05-payment-received.png) **5.** The payment, confirmed by Stripe | ![Both attempts](06-declined-and-successful-payment.png) **6.** The payments in the app, with the reason of the declined one |
 | ![Correction](07-correction-customer-page.png) **7.** The debrief scenario: what the customer sees after the correction | ![Explanation](08-explanation-of-an-amount.png) **8.** The explanation behind the corrected charge |
 | ![Choose a card](09-refund-choose-card.png) **9.** Choosing the card for a refund | ![Refund done](10-refund-done.png) **10.** The refund, done at Stripe |
-| ![Integration log](11-integration-log.png) **11.** The broker's log of every message to and from Stripe and DocuSign | ![Compare with Stripe](12-compare-with-stripe.png) **12.** Every payment and refund next to Stripe's record |
+| ![Integration log](11-integration-log.png) **11.** The broker's log of messages to and from Stripe and DocuSign | ![Compare with Stripe](12-compare-with-stripe.png) **12.** Every payment and refund next to Stripe's record |
 | ![Lost message](13-lost-message-found.png) **13.** A payment whose message got lost, found by the comparison | |
