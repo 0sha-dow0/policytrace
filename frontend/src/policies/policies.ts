@@ -1,4 +1,5 @@
-import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { queryOptions, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { ApiError, apiGet } from '../api/http'
 import { untilAwake } from '../api/untilAwake'
 import type { BusinessType } from '../customers/customers'
@@ -138,6 +139,23 @@ export function documentsQuery(policyId: number) {
       ),
     staleTime: ALWAYS_CHECK,
   })
+}
+
+/**
+ * Asks again for a part of a policy that has its own address, whenever the policy changes. The policy object
+ * is a new one only when something in it changed.
+ */
+export function useFollowPolicy(
+  policy: Policy,
+  partQuery: (policyId: number) => { queryKey: QueryKey },
+  needed = true,
+): void {
+  const client = useQueryClient()
+  useEffect(() => {
+    if (needed) {
+      void client.invalidateQueries({ queryKey: partQuery(policy.id).queryKey })
+    }
+  }, [client, needed, partQuery, policy])
 }
 
 /** After any change: every list and page that shows a policy asks the server again. */

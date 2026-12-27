@@ -5,6 +5,7 @@ import type { Payment, PaymentCheck } from '../payments/payments'
 import type { Policy, PolicySummary } from '../policies/policies'
 import type { Quote } from '../policies/quotes'
 import type { Refund } from '../refunds/refunds'
+import type { Explanation } from '../explain/explanations'
 import type { Statement } from '../statement/statement'
 
 /** Answers as docs/contracts/m3.md and m4-5.md describe them. All made up. */
@@ -283,7 +284,15 @@ export const correctedTwice: Policy = {
   ],
 }
 
-const payment = { kind: 'PAYMENT', type: null, effectiveDate: null, formula: null, reversesId: null } as const
+const payment = {
+  kind: 'PAYMENT',
+  type: null,
+  effectiveDate: null,
+  formula: null,
+  reversesId: null,
+  stripeId: 'pi_made_up',
+  demo: true,
+} as const
 
 export const correctedStatement: Statement = {
   lines: [
@@ -425,6 +434,45 @@ export const refundAfterCorrectionStatement: Statement = {
     { ...corrected, id: 14, type: 'CANCELLATION_CREDIT', amount: '-950.00' },
   ],
   balance: '-15.00',
+}
+
+const link = ({ id, title, amount, date }: Statement['lines'][number]) => ({ id, title, amount, recordedOn: date })
+
+/** What the server says about one entry of a statement. */
+export function explanationOf({ lines }: Statement, entryId: number, changes: Partial<Explanation> = {}): Explanation {
+  const entries = lines.filter((line) => line.kind === 'ENTRY')
+  const entry = entries.find(({ id }) => id === entryId)!
+  const reverses = entries.find(({ id }) => id === entry.reversesId)
+  const reversedBy = entries.find(({ reversesId }) => reversesId === entryId)
+  const paidBy = lines.find((line) => line.kind === 'PAYMENT' && line.id === entry.settledBy?.id)
+  return {
+    id: entry.id,
+    type: entry.type,
+    title: `${entry.type}: ${entry.title}`,
+    amount: entry.amount,
+    words: `This is about ${entry.title}.`,
+    formula: entry.formula,
+    unrounded: `${entry.amount}00000000`,
+    effectiveDate: entry.effectiveDate,
+    recordedOn: entry.date,
+    recordedAt: `${entry.date}T18:00:00Z`,
+    who: 'Broker',
+    why: entry.reason,
+    reverses: reverses ? link(reverses) : null,
+    reversedBy: reversedBy ? link(reversedBy) : null,
+    settledBy: paidBy
+      ? {
+          kind: 'PAYMENT',
+          id: paidBy.id,
+          label: paidBy.title.replace('Payment, ', ''),
+          date: paidBy.date,
+          amount: paidBy.amount.replace('-', ''),
+          stripeId: 'pi_made_up',
+          demo: true,
+        }
+      : null,
+    ...changes,
+  }
 }
 
 /** As in the list, where a payment under way still counts as unpaid. */

@@ -184,7 +184,10 @@ describe('the broker', () => {
     openAs(broker, { [POLICY]: [json(200, policy)] })
     await screen.findByRole('heading', { name: 'Coverage' })
 
-    const names = screen.getAllByRole('button').map((one) => one.textContent)
+    const names = screen
+      .getAllByRole('button')
+      .filter((one) => !one.getAttribute('aria-label')?.startsWith('Explain'))
+      .map((one) => one.textContent)
     expect(names).toEqual(['Log out', ...actions, 'Read General liability policy GL-100001'])
   })
 

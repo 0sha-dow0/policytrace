@@ -7,6 +7,6 @@ import { createQueryClient } from '../session/session'
 export function renderApp(address: string, routes: RouteObject[] = appRoutes) {
   const router = createMemoryRouter(routes, { initialEntries: [address] })
   const queryClient = createQueryClient()
-  render(<App router={router} queryClient={queryClient} />)
-  return { router, queryClient }
+  const { unmount } = render(<App router={router} queryClient={queryClient} />)
+  return { router, queryClient, unmount }
 }

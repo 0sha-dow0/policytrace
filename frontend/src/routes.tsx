@@ -12,8 +12,9 @@ import { BrokerOnly } from './session/BrokerOnly'
 import { RequireLogin } from './session/RequireLogin'
 import { SessionGate } from './session/SessionGate'
 
-// Only brokers need this page, and it brings the largest inputs with it.
+// Only brokers need these pages, and the first one brings the largest inputs with it.
 const newPolicyPage = async () => ({ Component: (await import('./policies/NewPolicyPage')).NewPolicyPage })
+const activityPage = async () => ({ Component: (await import('./activity/ActivityPage')).ActivityPage })
 
 export const routes: RouteObject[] = [
   {
@@ -28,7 +29,13 @@ export const routes: RouteObject[] = [
             element: <RequireLogin />,
             children: [
               { path: '/', element: <HomePage /> },
-              { element: <BrokerOnly />, children: [{ path: '/policies/new', lazy: newPolicyPage }] },
+              {
+                element: <BrokerOnly />,
+                children: [
+                  { path: '/policies/new', lazy: newPolicyPage },
+                  { path: '/activity', lazy: activityPage },
+                ],
+              },
               { path: '/policies/:id', element: <PolicyPage /> },
               { path: '/documents/:id/signed', element: <AfterSigningPage /> },
               { path: '/payments/:id', element: <AfterPaymentPage /> },

@@ -15,6 +15,8 @@ export type Payment = {
   cardBrand: string | null
   cardLast4: string | null
   reason: string | null
+  /** Made while the demo data was loaded. Only on the policy page. */
+  demo?: boolean
 }
 
 /** `url` is only there while the payment page is still open. */

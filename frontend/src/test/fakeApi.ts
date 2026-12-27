@@ -7,6 +7,7 @@ export const broker: User = {
   role: 'BROKER',
   customerId: null,
   customerName: null,
+  demoMode: true,
 }
 
 export const policyholder: User = {
@@ -15,6 +16,7 @@ export const policyholder: User = {
   role: 'POLICYHOLDER',
   customerId: 1,
   customerName: 'Rosewood Bakery',
+  demoMode: true,
 }
 
 export type Call = { method: string; path: string; csrf: string | null; body: unknown; idempotencyKey?: string }
@@ -46,10 +48,11 @@ export const hang: Answer = (_call, signal) =>
 
 export const loggedOut = apiError(401, 'UNAUTHENTICATED', 'Please log in.')
 
-/** For tests about something else: some start page after login, and a policy without any charges. */
+/** For tests about something else: some start page after login, and a policy without charges or history. */
 const DEFAULT_ROUTES: Record<string, Answer[]> = {
   'GET /api/policies': [json(200, [])],
   'GET /api/policies/1/statement': [json(200, { lines: [], balance: '0.00' })],
+  'GET /api/policies/1/history': [json(200, [])],
 }
 
 /**

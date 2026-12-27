@@ -20,6 +20,7 @@ import { QueryContent } from '../components/QueryContent'
 import { ResultPage } from '../components/ResultPage'
 import { RetryAlert } from '../components/RetryAlert'
 import { Section } from '../components/Section'
+import { ExplainArea } from '../explain/ExplainArea'
 import { formatMoney, isZero } from '../format/money'
 import { cardText } from '../payments/payments'
 import { CorrectionSummary, useOpenCorrection } from '../policies/CorrectionSummary'
@@ -100,7 +101,13 @@ function RefundReason({ refund }: { refund: Refund }) {
 
 function KnownReason({ policy, refund }: { policy: Policy; refund: Refund }) {
   const correction = useOpenCorrection(policy, refund.amount, { ask: false })
-  return correction && <CorrectionSummary {...correction} />
+  return (
+    correction && (
+      <ExplainArea policy={policy}>
+        <CorrectionSummary {...correction} />
+      </ExplainArea>
+    )
+  )
 }
 
 function ChooseCard({ refund }: { refund: Refund }) {
