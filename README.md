@@ -23,8 +23,7 @@ All customers and amounts are made up. Only sandbox keys are used, and no real m
 | Policyholder | `owner@cornerflowers.example` | A $25.00 credit that the broker can refund |
 | Policyholder | `owner@sunnysidebakery.example` | A cancelled policy, with $1,242.00 refunded |
 
-Broker password: `<ask the owner, or see the submission form>`
-Password of every policyholder: `<ask the owner, or see the submission form>`
+The two passwords, one for the broker and one for all policyholders, are in the submission form.
 
 To see both roles at once, use a private window for the second one. Everyone shares this demo. **Reset demo data** on the broker's policy list brings the ready-made customers back. It deletes everything that people added.
 
