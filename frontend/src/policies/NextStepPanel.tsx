@@ -60,9 +60,11 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
         </Box>
       )}
       {correction && amount && (
-        <CorrectionSummary {...correction}>
-          <BigAmount {...amount} />
-        </CorrectionSummary>
+        <Box sx={{ mb: 3 }}>
+          <CorrectionSummary {...correction}>
+            <BigAmount {...amount} />
+          </CorrectionSummary>
+        </Box>
       )}
       <Box
         sx={{

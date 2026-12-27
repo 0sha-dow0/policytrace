@@ -10,6 +10,8 @@ import {
   correctedPolicy,
   correctedStatement,
   correctedTwice,
+  refundAfterCorrection,
+  refundAfterCorrectionStatement,
 } from '../test/samples'
 import type { Statement } from '../statement/statement'
 import type { Policy } from './policies'
@@ -30,9 +32,9 @@ const openLines = async () =>
     .map((line) => line.textContent)
 
 const BOTH_CORRECTIONS = [
-  'Reversal: Hired and non-owned auto-$1,000.00',
+  'Reversal of the charge: Hired and non-owned auto-$1,000.00',
   'Corrected charge: Hired and non-owned auto$1,035.00',
-  'Reversal: Hired and non-owned auto-$1,035.00',
+  'Reversal of the charge: Hired and non-owned auto-$1,035.00',
   'Corrected charge: Hired and non-owned auto$1,070.00',
 ]
 
@@ -81,6 +83,22 @@ it('names the fee and the credits of a cancellation that was calculated again', 
 
   expect((await openLines()).at(-1)).toBe('Early cancellation fee$1.00')
   expect(screen.getByRole('button', { name: 'Pay $36.00' })).toBeTruthy()
+})
+
+it.each([
+  ['broker', broker, 'Waiting for the customer to choose a card'],
+  ['policyholder', policyholder, 'Choose the card for your refund'],
+])('explains to the %s a refund that comes from a correction', async (_name, user, title) => {
+  open(refundAfterCorrection, user, refundAfterCorrectionStatement)
+
+  // A reversal of a charge and one of a credit are told apart.
+  expect(await openLines()).toEqual([
+    'Reversal of the charge: Hired and non-owned auto-$1,000.00',
+    'Corrected charge: Hired and non-owned auto$985.00',
+    'Reversal of the credit: Hired and non-owned auto$950.00',
+    'Credit for unused days: Hired and non-owned auto-$950.00',
+  ])
+  expect((await panel(title)).textContent).toMatch(/^Your Hired and non-owned auto coverage started Jun 18, 2026.*Refund\$15\.00/)
 })
 
 it('keeps one simple correction short', async () => {

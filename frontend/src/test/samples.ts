@@ -391,6 +391,42 @@ export const cancelledPolicy: Policy = {
   refunds: [aRefund()],
 }
 
+/** Cancelled and refunded, then the added coverage was corrected to a later day. The difference is a new refund. */
+export const refundAfterCorrection: Policy = {
+  ...cancelledPolicy,
+  version: 8,
+  refunds: [aRefund({ id: 2, amount: '15.00' })],
+  corrections: [
+    {
+      recordedOn: '2026-12-26',
+      sentence: `Your ${HIRED_AUTO} coverage started Jun 18, 2026, not Jun 15, 2026. That is 3 fewer days: $15.00 less.`,
+    },
+  ],
+}
+
+const corrected = {
+  kind: 'ENTRY',
+  date: '2026-12-26',
+  title: HIRED_AUTO,
+  effectiveDate: null,
+  formula: '$1,825.00 x 200 / 365 days = $1,000.00',
+  reversesId: null,
+  settledBy: null,
+  reason: null,
+  balance: '0.00',
+} as const
+
+/** Everything before the correction is settled, so it is left out. */
+export const refundAfterCorrectionStatement: Statement = {
+  lines: [
+    { ...corrected, id: 11, type: 'REVERSAL', amount: '-1000.00' },
+    { ...corrected, id: 12, type: 'REBILL', amount: '985.00' },
+    { ...corrected, id: 13, type: 'REVERSAL', amount: '950.00' },
+    { ...corrected, id: 14, type: 'CANCELLATION_CREDIT', amount: '-950.00' },
+  ],
+  balance: '-15.00',
+}
+
 /** As in the list, where a payment under way still counts as unpaid. */
 export function summaryOf(policy: Policy): PolicySummary {
   const { amountDue, inProgress, credit } = policy.account

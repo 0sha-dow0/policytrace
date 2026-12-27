@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatMoney } from '../format/money'
-import { entryKind, type EntryType } from '../statement/statement'
+import { openRefund } from '../refunds/refunds'
+import { CANCELLATION_FEE, entryKind, type EntryType } from '../statement/statement'
 import { amountStyle, colors } from '../theme'
 import { isPaying } from './nextStep'
 import { statementQuery, type Policy } from './policies'
@@ -13,9 +14,10 @@ type UnsettledLine = { id: number; type: EntryType; coverageName: string | null;
 /**
  * The sentence of the latest correction, for the amount that is open. Null when no correction is part of it.
  * The sentence is about one correction only. When the amount has other parts as well, `lines` names all of them.
+ * With `ask` off, it only uses what an earlier page has already loaded.
  */
-export function useOpenCorrection(policy: Policy, amount: string | undefined) {
-  const lines = useUnsettledLines(policy)
+export function useOpenCorrection(policy: Policy, amount: string | undefined, { ask = true } = {}) {
+  const lines = useUnsettledLines(policy, ask)
   const sentence = policy.corrections[0]?.sentence
   if (!sentence || !amount) {
     return null
@@ -32,14 +34,21 @@ export function useOpenCorrection(policy: Policy, amount: string | undefined) {
   return { sentence, lines: isOneCorrection && namesAmount ? [] : lines }
 }
 
-/** The lines behind the amount. A payment under way has reserved them, and then only the statement has them. */
-function useUnsettledLines(policy: Policy): UnsettledLine[] | undefined {
-  const paying = isPaying(policy)
-  const statement = useQuery({
-    ...statementQuery(policy.id),
-    enabled: paying && policy.corrections.length > 0,
-  })
-  if (!paying) {
+/** The lines behind the amount. A payment or refund under way has reserved them, and then only the statement has them. */
+function useUnsettledLines(policy: Policy, ask: boolean): UnsettledLine[] | undefined {
+  const client = useQueryClient()
+  const reserved = isPaying(policy) || openRefund(policy) !== undefined
+  const needsStatement = ask && reserved && policy.corrections.length > 0
+  const statement = useQuery({ ...statementQuery(policy.id), enabled: needsStatement })
+
+  // One refund can replace another in a single change, so the lines have to follow the policy.
+  useEffect(() => {
+    if (needsStatement) {
+      void client.invalidateQueries(statementQuery(policy.id))
+    }
+  }, [client, needsStatement, policy])
+
+  if (!reserved) {
     return policy.openLines
   }
   const notReserved = policy.openLines.map((line) => line.id)
@@ -49,12 +58,12 @@ function useUnsettledLines(policy: Policy): UnsettledLine[] | undefined {
     .map(({ id, type, title, amount }) => ({ id, type, coverageName: title, amount }))
 }
 
-type Props = { sentence: string; lines: UnsettledLine[]; children: ReactNode }
+type Props = { sentence: string; lines: UnsettledLine[]; children?: ReactNode }
 
 /** Why the amount below is what it is. */
 export function CorrectionSummary({ sentence, lines, children }: Props) {
   return (
-    <Box sx={{ mb: 3, display: 'grid', gap: 1.5 }}>
+    <Box sx={{ display: 'grid', gap: 1.5, width: '100%' }}>
       <Typography sx={{ fontSize: '1.1875rem', maxWidth: '52ch', overflowWrap: 'anywhere' }}>{sentence}</Typography>
       {lines.length > 0 && (
         <Box
@@ -82,8 +91,7 @@ export function CorrectionSummary({ sentence, lines, children }: Props) {
 }
 
 /** Only the early cancellation fee belongs to no coverage. */
-function nameOf({ type, coverageName }: UnsettledLine): string {
-  return type === 'EARLY_CANCELLATION_FEE'
-    ? entryKind(type)
-    : `${entryKind(type)}: ${coverageName ?? entryKind('EARLY_CANCELLATION_FEE')}`
+function nameOf(line: UnsettledLine): string {
+  const kind = entryKind(line)
+  return line.type === 'EARLY_CANCELLATION_FEE' ? kind : `${kind}: ${line.coverageName ?? CANCELLATION_FEE}`
 }

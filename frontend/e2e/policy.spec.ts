@@ -134,7 +134,7 @@ test('the broker records a paper signature, then withdraws the policy', async ({
   await expect(page.getByRole('heading', { name: 'This policy was withdrawn' })).toBeFocused()
   await expect(page.getByText(/Signed on paper \(simulated\)/)).toBeVisible()
   const reversal = page.getByRole('table', { name: 'Statement' }).getByRole('row').filter({ hasText: 'Reversal' })
-  await expect(reversal).toContainText('Reversal: General liability')
+  await expect(reversal).toContainText('Reversal of the charge: General liability')
   await expect(reversal).toContainText('$7,300.00 x 365 / 365 days = $7,300.00')
   await expect(reversal).toContainText('Takes back the charge of')
   await expect(reversal).toContainText('-$7,300.00')

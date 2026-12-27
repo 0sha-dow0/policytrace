@@ -28,7 +28,7 @@ it.each([
     'Jun 15, 2026Original charge: Hired and non-owned auto$1,825.00 x 200 / 365 days = $1,000.00' +
       'Covered from Jun 15, 2026. Taken back on Jul 6, 2026.$1,000.00$1,000.00',
     'Jun 15, 2026Payment, Mastercard ending in 4444-$1,000.00$0.00',
-    'Jul 6, 2026Reversal: Hired and non-owned auto$1,825.00 x 200 / 365 days = $1,000.00' +
+    'Jul 6, 2026Reversal of the charge: Hired and non-owned auto$1,825.00 x 200 / 365 days = $1,000.00' +
       'Takes back the charge of Jun 15, 2026.-$1,000.00-$1,000.00',
     'Jul 6, 2026Corrected charge: Hired and non-owned auto$1,825.00 x 207 / 365 days = $1,035.00' +
       'Covered from Jun 8, 2026. Reason: The car was rented a week earlier.$1,035.00$35.00',

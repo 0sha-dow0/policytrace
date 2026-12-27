@@ -22,12 +22,14 @@ import { RetryAlert } from '../components/RetryAlert'
 import { Section } from '../components/Section'
 import { formatMoney, isZero } from '../format/money'
 import { cardText } from '../payments/payments'
-import { policyQuery, refreshPolicies } from '../policies/policies'
+import { CorrectionSummary, useOpenCorrection } from '../policies/CorrectionSummary'
+import { policyQuery, refreshPolicies, type Policy } from '../policies/policies'
 import { useUser } from '../session/UserContext'
 import {
   cardName,
   confirmRefund,
   hasFailedPart,
+  openRefund,
   partStatusWords,
   refundCardsQuery,
   refundQuery,
@@ -77,6 +79,7 @@ function RefundById({ refundId }: { refundId: number }) {
         title="Choose the card for your refund"
         more={
           <>
+            <RefundReason refund={refund} />
             <ChooseCard refund={refund} />
             <PolicyLink refund={refund} />
           </>
@@ -87,6 +90,17 @@ function RefundById({ refundId }: { refundId: number }) {
     )
   }
   return <RefundResult refund={refund} />
+}
+
+/** Why there is a refund, if the page before this one has already loaded it for the same refund. */
+function RefundReason({ refund }: { refund: Refund }) {
+  const { data: policy } = useQuery({ ...policyQuery(refund.policyId), enabled: false })
+  return policy && openRefund(policy)?.id === refund.id ? <KnownReason policy={policy} refund={refund} /> : null
+}
+
+function KnownReason({ policy, refund }: { policy: Policy; refund: Refund }) {
+  const correction = useOpenCorrection(policy, refund.amount, { ask: false })
+  return correction && <CorrectionSummary {...correction} />
 }
 
 function ChooseCard({ refund }: { refund: Refund }) {

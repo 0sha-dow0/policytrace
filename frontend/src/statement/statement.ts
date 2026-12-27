@@ -1,3 +1,5 @@
+import { isNegative } from '../format/money'
+
 export type EntryType =
   | 'PREMIUM'
   | 'ENDORSEMENT'
@@ -40,19 +42,22 @@ export type StatementLine = EntryLine | MoneyLine
 /** Oldest first. */
 export type Statement = { lines: StatementLine[]; balance: string }
 
+export const CANCELLATION_FEE = 'Early cancellation fee'
+
 /** The first words of a line. They have to tell a stranger what it is. */
-export function entryKind(type: EntryType, wasReversed = false): string {
+export function entryKind({ type, amount }: { type: EntryType; amount: string }, wasReversed = false): string {
   switch (type) {
     case 'PREMIUM':
     case 'ENDORSEMENT':
       return wasReversed ? 'Original charge' : 'Charge'
     case 'REVERSAL':
-      return 'Reversal'
+      // Its amount is the opposite of what it takes back.
+      return isNegative(amount) ? 'Reversal of the charge' : 'Reversal of the credit'
     case 'REBILL':
       return 'Corrected charge'
     case 'CANCELLATION_CREDIT':
       return 'Credit for unused days'
     case 'EARLY_CANCELLATION_FEE':
-      return 'Early cancellation fee'
+      return CANCELLATION_FEE
   }
 }
