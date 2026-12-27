@@ -20,9 +20,9 @@ import { QueryContent } from '../components/QueryContent'
 import { ResultPage } from '../components/ResultPage'
 import { RetryAlert } from '../components/RetryAlert'
 import { Section } from '../components/Section'
-import { formatMoney } from '../format/money'
+import { formatMoney, isZero } from '../format/money'
 import { cardText } from '../payments/payments'
-import { refreshPolicies } from '../policies/policies'
+import { policyQuery, refreshPolicies } from '../policies/policies'
 import { useUser } from '../session/UserContext'
 import {
   cardName,
@@ -190,7 +190,12 @@ function useRefundAction<TInput>(send: (input: TInput) => Promise<Refund>, { id 
 
 function RefundResult({ refund }: { refund: Refund }) {
   const retry = useRefundAction<void>(() => retryRefund(refund.id), refund)
-  const { title, text } = describe(refund, useUser().role === 'BROKER')
+  // After a refund that failed completely, a later charge can use up the credit. Then nothing is left to send.
+  const failed = refund.status === 'FAILED'
+  const policy = useQuery({ ...policyQuery(refund.policyId), enabled: failed })
+  const creditLeft = policy.data !== undefined && !isZero(policy.data.account.credit)
+  const canSendAgain = failed ? creditLeft : hasFailedPart(refund)
+  const { title, text } = describe(refund, useUser().role === 'BROKER', creditLeft)
   return (
     <ResultPage
       title={title}
@@ -219,7 +224,7 @@ function RefundResult({ refund }: { refund: Refund }) {
             </Box>
           )}
           <ActionAlert error={retry.error} onTryAgain={() => retry.start()} neverTwice />
-          {hasFailedPart(refund) && (
+          {canSendAgain && (
             <Button variant="contained" loading={retry.isPending} onClick={() => retry.start()}>
               Send the failed part again
             </Button>
@@ -233,7 +238,7 @@ function RefundResult({ refund }: { refund: Refund }) {
   )
 }
 
-function describe(refund: Refund, isBroker: boolean): { title: string; text: string } {
+function describe(refund: Refund, isBroker: boolean, creditLeft: boolean): { title: string; text: string } {
   const amount = formatMoney(refund.amount)
   switch (refund.status) {
     case 'WAITING_FOR_CARD':
@@ -251,7 +256,7 @@ function describe(refund: Refund, isBroker: boolean): { title: string; text: str
     case 'SUCCEEDED':
       return { title: 'The refund is complete', text: `${amount} went back. Stripe confirmed it.` }
     case 'FAILED':
-      return { title: 'The refund did not go through', text: 'No money moved. You can send it again.' }
+      return { title: 'The refund did not go through', text: `No money moved.${creditLeft ? ' It can be sent again.' : ''}` }
     case 'CLOSED':
       return {
         title: 'This refund was replaced',

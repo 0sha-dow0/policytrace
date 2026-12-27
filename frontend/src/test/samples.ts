@@ -5,7 +5,7 @@ import type { Payment, PaymentCheck } from '../payments/payments'
 import type { Policy, PolicySummary } from '../policies/policies'
 import type { Quote } from '../policies/quotes'
 import type { Refund } from '../refunds/refunds'
-import type { EntryLine, Statement } from '../statement/statement'
+import type { Statement } from '../statement/statement'
 
 /** Answers as docs/contracts/m3.md and m4-5.md describe them. All made up. */
 
@@ -189,7 +189,7 @@ export const withdrawnAfterSigning: Policy = {
     ...unpaidPolicy.openLines.map((line) => ({
       ...line,
       id: line.id + 10,
-      type: 'REVERSAL',
+      type: 'REVERSAL' as const,
       amount: `-${line.amount}`,
     })),
   ],
@@ -204,8 +204,8 @@ export function statementOf(policy: Policy, balances: string[]): Statement {
       kind: 'ENTRY',
       id: line.id,
       date: line.recordedOn,
-      type: line.type as EntryLine['type'],
-      title: line.coverageName,
+      type: line.type,
+      title: line.coverageName ?? 'Early cancellation fee',
       effectiveDate: policy.startDate,
       amount: line.amount,
       formula: line.formula,
@@ -255,6 +255,32 @@ export const correctedPolicy: Policy = {
     },
   ],
   corrections: [{ recordedOn: '2026-07-06', sentence: correctionSentence }],
+}
+
+/** Corrected a second time, to two weeks earlier, before the first difference was paid. */
+export const correctedTwice: Policy = {
+  ...correctedPolicy,
+  version: 7,
+  account: { ...correctedPolicy.account, amountDue: '70.00' },
+  openLines: [
+    ...correctedPolicy.openLines,
+    { ...correctedPolicy.openLines[1]!, id: 5, type: 'REVERSAL', amount: '-1035.00' },
+    {
+      id: 6,
+      type: 'REBILL',
+      coverageName: HIRED_AUTO,
+      amount: '1070.00',
+      formula: '$1,825.00 x 214 / 365 days = $1,070.00',
+      recordedOn: '2026-07-06',
+    },
+  ],
+  corrections: [
+    {
+      recordedOn: '2026-07-06',
+      sentence: `Your ${HIRED_AUTO} coverage started Jun 1, 2026, not Jun 8, 2026. That is 7 more days: $35.00 more.`,
+    },
+    ...correctedPolicy.corrections,
+  ],
 }
 
 const payment = { kind: 'PAYMENT', type: null, effectiveDate: null, formula: null, reversesId: null } as const

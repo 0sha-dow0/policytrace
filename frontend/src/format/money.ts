@@ -19,6 +19,10 @@ export function isZero(amount: string): boolean {
   return /^-?0+(\.0+)?$/.test(amount)
 }
 
+export function isNegative(amount: string): boolean {
+  return amount.startsWith('-')
+}
+
 /** What people type, such as "$500,000", as the API wants it: "500000.00". Null when it is not an amount. */
 export function parseMoneyInput(typed: string): string | null {
   const plain = typed.replace(/[\s,]/g, '').replace(/^\$/, '')

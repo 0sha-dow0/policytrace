@@ -36,7 +36,7 @@ export function CancelPolicyDialog(controls: DialogControls) {
           <ChoiceGroup
             label="Who asked to cancel"
             name="cancelledBy"
-            hint="If the customer asked, a fee of 10% of the credit is kept."
+            hint="If the customer asked, a fee is kept: 10% of the credit for coverage that has already started."
             error={previewErrors.cancelledBy ?? errors.cancelledBy}
             options={[
               { value: 'CUSTOMER', label: 'The customer' },

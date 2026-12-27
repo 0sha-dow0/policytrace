@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
+import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import type { LiveAnswer } from '../api/useLiveAnswer'
 import { AmountTable } from '../components/AmountTable'
 import { Formula } from '../components/Formula'
 import { LivePanel, PanelTotal } from '../components/LivePanel'
-import { formatMoney, isZero } from '../format/money'
+import { formatMoney, isNegative, isZero } from '../format/money'
 import type { CorrectionPreview } from './previews'
 
 type Props = { preview: LiveAnswer<CorrectionPreview>; missing: string }
@@ -50,11 +51,40 @@ export function CorrectionPanel({ preview, missing }: Props) {
             ]}
             total={{ label: 'Difference', amount: answer.difference }}
           />
+          <PartsOfTheRest {...answer} />
           <AmountAfterwards {...answer} />
           <CustomerReads>{answer.sentence}</CustomerReads>
         </>
       )}
     </LivePanel>
+  )
+}
+
+/** When more than this correction is open, the difference alone does not explain what is due afterwards. */
+function PartsOfTheRest(answer: CorrectionPreview) {
+  const others = [
+    { key: 'credit', label: 'Change of the cancellation credit', amount: answer.cancellationCreditChange },
+    { key: 'fee', label: 'Change of the cancellation fee', amount: answer.cancellationFeeChange },
+  ].filter(({ amount }) => !isZero(amount))
+  if (isZero(answer.openBefore) && others.length === 0) {
+    return null
+  }
+  const before = isNegative(answer.openBefore) ? 'Credit before this correction' : 'Open before this correction'
+  return (
+    <Box sx={{ mt: 3 }}>
+      <Typography id="open-afterwards" sx={{ fontWeight: 600 }}>
+        What is open afterwards
+      </Typography>
+      <AmountTable
+        labelledBy="open-afterwards"
+        headings={['Part', 'Amount']}
+        lines={[
+          ...(isZero(answer.openBefore) ? [] : [{ key: 'before', label: before, amount: answer.openBefore }]),
+          { key: 'difference', label: 'This correction', amount: answer.difference },
+          ...others,
+        ].filter(({ amount }) => !isZero(amount))}
+      />
+    </Box>
   )
 }
 

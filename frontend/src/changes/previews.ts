@@ -18,7 +18,12 @@ export type CorrectionPreview = After & {
   oldFormula: string
   newCharge: string
   newFormula: string
+  /** What was open before the correction, below zero for a credit. With the three below it adds up to `After`. */
+  openBefore: string
   difference: string
+  /** Signed as they change what is due. Only for cancelled policies. */
+  cancellationCreditChange: string
+  cancellationFeeChange: string
   /** What the customer will read. */
   sentence: string
   /** Only for corrections of the price: where the new yearly price comes from. */
