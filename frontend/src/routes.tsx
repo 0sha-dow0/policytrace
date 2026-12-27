@@ -15,6 +15,9 @@ import { SessionGate } from './session/SessionGate'
 // Only brokers need these pages, and the first one brings the largest inputs with it.
 const newPolicyPage = async () => ({ Component: (await import('./policies/NewPolicyPage')).NewPolicyPage })
 const activityPage = async () => ({ Component: (await import('./activity/ActivityPage')).ActivityPage })
+const reconciliationPage = async () => ({
+  Component: (await import('./reconciliation/ReconciliationPage')).ReconciliationPage,
+})
 
 export const routes: RouteObject[] = [
   {
@@ -34,6 +37,7 @@ export const routes: RouteObject[] = [
                 children: [
                   { path: '/policies/new', lazy: newPolicyPage },
                   { path: '/activity', lazy: activityPage },
+                  { path: '/reconciliation', lazy: reconciliationPage },
                 ],
               },
               { path: '/policies/:id', element: <PolicyPage /> },
