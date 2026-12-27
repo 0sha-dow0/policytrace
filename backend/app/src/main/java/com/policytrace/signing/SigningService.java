@@ -185,7 +185,7 @@ public class SigningService {
 			.map(Signature::getEnvelopeId)
 			.filter(Objects::nonNull)
 			.toList();
-		all.forEach(Signature::close);
+		all.forEach(Signature::closeUnlessSigned);
 		return waiting;
 	}
 

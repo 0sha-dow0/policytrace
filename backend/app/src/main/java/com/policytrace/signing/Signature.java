@@ -71,10 +71,11 @@ public class Signature {
 		status = SignatureStatus.DECLINED;
 	}
 
-	/** The database allows a signing time only on a SIGNED signature. It stays in the policy's history. */
-	void close() {
-		status = SignatureStatus.CLOSED;
-		signedAt = null;
+	/** The policy was withdrawn, so nobody has to sign any more. A signature that was given stays what it is. */
+	void closeUnlessSigned() {
+		if (status != SignatureStatus.SIGNED) {
+			status = SignatureStatus.CLOSED;
+		}
 	}
 
 	public SignatureStatus getStatus() {

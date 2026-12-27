@@ -16,6 +16,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Immutable;
 
 import com.policytrace.payment.PaymentGateway.Receipt;
 
@@ -28,17 +29,19 @@ public class Payment {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-	@Column(nullable = false)
+	@Column(nullable = false, updatable = false)
 	private Long policyId;
 
-	@Column(nullable = false, precision = 12, scale = 2)
+	/** Never changes, just like the lines. The customer pays exactly what was reserved. */
+	@Column(nullable = false, updatable = false, precision = 12, scale = 2)
 	private BigDecimal amount;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private PaymentStatus status;
 
-	/** The ledger entries it settles. The amount is their sum. */
+	/** The ledger entries it settles. The amount is their sum. Hibernate refuses any change to them. */
+	@Immutable
 	@ElementCollection
 	@CollectionTable(name = "payment_lines", joinColumns = @JoinColumn(name = "payment_id"))
 	@Column(name = "ledger_entry_id", nullable = false)
@@ -58,7 +61,8 @@ public class Payment {
 
 	private String failureReason;
 
-	@Column(nullable = false)
+	/** Stripe finds the page again by the id and this time, so it never changes either. */
+	@Column(nullable = false, updatable = false)
 	private Instant createdAt;
 
 	private Instant completedAt;

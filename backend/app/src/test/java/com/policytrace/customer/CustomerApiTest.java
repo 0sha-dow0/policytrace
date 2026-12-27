@@ -117,6 +117,20 @@ class CustomerApiTest {
 		assertThat(error.get("fields").toString()).isEqualTo("{\"" + field + "\":\"" + message + "\"}");
 	}
 
+	/** DocuSign takes no more than 100 characters for a signer's name and email. */
+	@Test
+	void namesAndEmailsCanBeAsLongAsDocusignTakes() {
+		String longest = UUID.randomUUID() + "@" + "m".repeat(55) + ".example";
+		assertThat(longest).hasSize(100);
+		String name = "N".repeat(100);
+		created(create(name, "SHOP", "500000.00", longest));
+
+		assertThat(body(create(name + "N", "SHOP", "500000.00", "b" + longest), 400).get("fields"))
+			.isEqualTo(Story.JSON.readTree("""
+					{ "businessName": "Use at most 100 characters.", "contactEmail": "Use at most 100 characters." }
+					"""));
+	}
+
 	/** $0.4745 a year with the $1M limit, but $0.5694 with the $2M limit. That one can be paid. */
 	@Test
 	void lowSalesAreFineAsLongAsOneLimitCanBePriced() {
