@@ -8,6 +8,8 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -42,6 +44,7 @@ import com.policytrace.web.RequestKey;
 public class SigningService {
 
 	/** @param url where to sign, or null when there is nothing left to sign */
+	@Schema(name = "SigningLink")
 	record Link(SignatureStatus status, String url) {
 	}
 
@@ -170,6 +173,15 @@ public class SigningService {
 			signed(policy, documentId, SigningMethod.PAPER, clock.now(), event);
 			return views.page(policy);
 		});
+	}
+
+	/** Simulated, for demo data. Shown as "Signed (demo)". */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void signedForDemo(AppUser customer, long documentId) {
+		Policy policy = policies.lock(customer, policyId(documentId));
+		long event = events.byPerson(policy.getId(), EventType.SIGNED, customer.id(), null,
+				Map.of("method", SigningMethod.DEMO));
+		signed(policy, documentId, SigningMethod.DEMO, clock.shownTime(), event);
 	}
 
 	/**

@@ -10,6 +10,8 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
 	Optional<UserAccount> findByEmail(String email);
 
+	Optional<UserAccount> findFirstByRoleOrderById(Role role);
+
 	/** The login of a customer. Each customer has one. */
 	Optional<UserAccount> findFirstByCustomerIdOrderById(long customerId);
 

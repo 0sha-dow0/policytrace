@@ -15,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
@@ -32,7 +33,7 @@ class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain apiSecurity(HttpSecurity http, ApiErrorWriter errors, AppProperties props,
-			SecurityContextRepository contextRepository) throws Exception {
+			SecurityContextRepository contextRepository, DeletedLogins deletedLogins) throws Exception {
 		// The browser reads XSRF-TOKEN and sends it back as the X-XSRF-TOKEN header on every change.
 		// spa() loads the token on every request, so the browser always has the cookie.
 		CookieCsrfTokenRepository csrfTokens = CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -45,6 +46,7 @@ class SecurityConfig {
 				// Stripe has no browser and no cookie. Its messages are checked by their signature.
 				.ignoringRequestMatchers(STRIPE_WEBHOOK))
 			.securityContext(context -> context.securityContextRepository(contextRepository))
+			.addFilterAfter(deletedLogins.filter(), SecurityContextHolderFilter.class)
 			.formLogin(AbstractHttpConfigurer::disable)
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.requestCache(AbstractHttpConfigurer::disable)
@@ -55,7 +57,9 @@ class SecurityConfig {
 				.requestMatchers(HttpMethod.GET, "/api/health", "/api/health/**").permitAll()
 				.requestMatchers(HttpMethod.HEAD, "/api/health", "/api/health/**").permitAll()
 				.requestMatchers(HttpMethod.POST, STRIPE_WEBHOOK).permitAll()
-				.requestMatchers("/api/metrics", "/api/metrics/**").hasRole(broker)
+				.requestMatchers(HttpMethod.GET, "/api/docs", "/api/docs/**", "/api/swagger-ui/**").permitAll()
+				.requestMatchers("/api/metrics", "/api/metrics/**", "/api/integration-events", "/api/demo/**")
+				.hasRole(broker)
 				.requestMatchers("/api/customers/**", "/api/quotes").hasRole(broker)
 				.requestMatchers("/api/coverages/**", "/api/policies/*/coverages/**",
 						"/api/policies/*/price-corrections/**", "/api/policies/*/cancellation/**",

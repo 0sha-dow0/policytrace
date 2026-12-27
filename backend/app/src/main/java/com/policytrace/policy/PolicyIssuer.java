@@ -13,7 +13,7 @@ import com.policytrace.web.RequestKey;
 
 /** Creates a policy that waits for its signature. Nothing is charged yet. */
 @Service
-class PolicyIssuer {
+public class PolicyIssuer {
 
 	private final Quotes quotes;
 
@@ -47,7 +47,7 @@ class PolicyIssuer {
 		this.clock = clock;
 	}
 
-	PolicyPage issue(AppUser broker, NewPolicy request, RequestKey key) {
+	public PolicyPage issue(AppUser broker, NewPolicy request, RequestKey key) {
 		return keys.once(key, HttpStatus.CREATED, PolicyPage.class, () -> {
 			Quote quote = quotes.price(request);
 			LocalDate today = clock.today();

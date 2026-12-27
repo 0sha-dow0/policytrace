@@ -8,6 +8,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +31,7 @@ import com.policytrace.web.ReasonedChange;
 import com.policytrace.web.RequestKey;
 
 /** Changes to a signed policy, each with a preview. Broker only, see SecurityConfig. */
+@Tag(name = "Changes")
 @RestController
 @RequestMapping("/api")
 class ChangesController {
@@ -94,12 +98,14 @@ class ChangesController {
 		this.coverages = coverages;
 	}
 
+	@Operation(summary = "What an added coverage would cost (broker)")
 	@PostMapping("/policies/{id}/coverages/preview")
 	AddedCoverages.Preview previewCoverage(@AuthenticationPrincipal AppUser user, @PathVariable long id,
 			@Valid @RequestBody CoverageChoice request) {
 		return added.preview(user, id, request.code(), request.effectiveDate());
 	}
 
+	@Operation(summary = "Add a coverage, which then waits for its signature (broker)")
 	@PostMapping("/policies/{id}/coverages")
 	@ResponseStatus(HttpStatus.CREATED)
 	PolicyPage addCoverage(@AuthenticationPrincipal AppUser user, @PathVariable long id,
@@ -109,6 +115,7 @@ class ChangesController {
 				new RequestKey(user.id(), key, "POST /api/policies/" + id + "/coverages"));
 	}
 
+	@Operation(summary = "Take back an added coverage that is not signed yet (broker)")
 	@PostMapping("/coverages/{id}/withdraw")
 	PolicyPage withdrawCoverage(@AuthenticationPrincipal AppUser user, @PathVariable long id,
 			@RequestHeader(name = RequestKey.HEADER, required = false) String key,
@@ -117,12 +124,15 @@ class ChangesController {
 				new RequestKey(user.id(), key, "POST /api/coverages/" + id + "/withdraw"));
 	}
 
+	@Operation(summary = "What a corrected start date would change (broker)")
 	@PostMapping("/coverages/{id}/corrections/preview")
 	CorrectionPreview previewDate(@AuthenticationPrincipal AppUser user, @PathVariable long id,
 			@Valid @RequestBody DateChoice request) {
 		return corrections.preview(user, policyOf(id), policy -> dates.workOut(policy, id, request.effectiveDate()));
 	}
 
+	@Operation(summary = "Correct the start date of an added coverage: reverse the latest charge, then charge "
+			+ "again (broker)")
 	@PostMapping("/coverages/{id}/corrections")
 	PolicyPage correctDate(@AuthenticationPrincipal AppUser user, @PathVariable long id,
 			@RequestHeader(name = RequestKey.HEADER, required = false) String key,
@@ -132,12 +142,14 @@ class ChangesController {
 				policy -> dates.workOut(policy, id, request.effectiveDate()));
 	}
 
+	@Operation(summary = "What corrected sales, business type or limit would change (broker)")
 	@PostMapping("/policies/{id}/price-corrections/preview")
 	CorrectionPreview previewPrice(@AuthenticationPrincipal AppUser user, @PathVariable long id,
 			@Valid @RequestBody PriceChoice request) {
 		return corrections.preview(user, id, price(request.annualSales(), request.businessType(), request.limit()));
 	}
 
+	@Operation(summary = "Correct the sales, the business type or the limit (broker)")
 	@PostMapping("/policies/{id}/price-corrections")
 	PolicyPage correctPrice(@AuthenticationPrincipal AppUser user, @PathVariable long id,
 			@RequestHeader(name = RequestKey.HEADER, required = false) String key,

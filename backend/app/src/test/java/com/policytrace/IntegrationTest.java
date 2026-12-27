@@ -16,15 +16,16 @@ import com.policytrace.fake.FakeGateways;
 /**
  * Starts the whole app against a real Postgres, with a fake Stripe and DocuSign, reachable through MockMvc and
  * through real HTTP. Test classes with only this annotation share one app and one database, which keeps the suite
- * fast.
+ * fast. The demo data is not loaded, only one customer who can log in.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
-@Import({ TestcontainersConfiguration.class, FakeGateways.class })
+@Import({ TestcontainersConfiguration.class, FakeGateways.class, RosewoodLogin.class })
 @TestPropertySource(properties = { "DATABASE_URL=jdbc:postgresql://replaced-by-testcontainers/db",
 		"DATABASE_USERNAME=unused", "DATABASE_PASSWORD=unused", "COOKIE_SECURE=true", "DEMO_MODE=true",
+		"app.demo.load-at-start=false",
 		"DEMO_BROKER_PASSWORD=" + IntegrationTest.BROKER_PASSWORD,
 		"DEMO_POLICYHOLDER_PASSWORD=" + IntegrationTest.POLICYHOLDER_PASSWORD, "APP_URL=http://localhost:5173",
 		"STRIPE_SECRET_KEY=sk_test_made-up", "STRIPE_WEBHOOK_SECRET=made-up", "DOCUSIGN_INTEGRATION_KEY=made-up",

@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.policytrace.IntegrationTest;
@@ -40,7 +42,8 @@ class AuthApiTest {
 
 		mvc.perform(get("/api/auth/me").session(session))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.length()").value(5))
+			.andExpect(jsonPath("$.length()").value(6))
+			.andExpect(jsonPath("$.demoMode").value(true))
 			.andExpect(jsonPath("$.id").isNumber())
 			.andExpect(jsonPath("$.email").value(BROKER_EMAIL))
 			.andExpect(jsonPath("$.role").value("BROKER"))
@@ -58,6 +61,19 @@ class AuthApiTest {
 			.andExpect(jsonPath("$.role").value("POLICYHOLDER"))
 			.andExpect(jsonPath("$.customerId").isNumber())
 			.andExpect(jsonPath("$.customerName").value("Rosewood Bakery"));
+	}
+
+	/** The website uses the answer to the login as it is, without asking again. */
+	@Test
+	void theLoginAnswersLikeMe() throws Exception {
+		String login = mvc.perform(loginRequest(BROKER_EMAIL, BROKER_PASSWORD).with(csrfCookie()))
+			.andExpect(jsonPath("$.demoMode").value(true))
+			.andReturn()
+			.getResponse()
+			.getContentAsString();
+
+		mvc.perform(get("/api/auth/me").session(login(BROKER_EMAIL, BROKER_PASSWORD)))
+			.andExpect(content().json(login, JsonCompareMode.STRICT));
 	}
 
 	@Test

@@ -22,6 +22,7 @@ import com.stripe.model.PaymentIntent;
 import com.stripe.model.Refund;
 import com.stripe.model.checkout.Session;
 import com.stripe.net.RequestOptions;
+import com.stripe.param.PaymentIntentCreateParams;
 import com.stripe.param.RefundCreateParams;
 import com.stripe.param.RefundListParams;
 import com.stripe.param.checkout.SessionCreateParams;
@@ -57,6 +58,9 @@ class StripeGateway implements PaymentGateway {
 
 	private static final String REFUND_ATTEMPT = "refund_attempt";
 
+	/** Marks what was made for demo data. It has no app address, so {@link #read} takes no message about it. */
+	private static final String DEMO = "demo";
+
 	private static final String DOLLARS = "usd";
 
 	/** How long the second of two clicks waits for the page of the first one. */
@@ -76,6 +80,10 @@ class StripeGateway implements PaymentGateway {
 	private static final String REFUND = "Refund part of a payment";
 
 	private static final String CHECK_REFUND = "Check refund";
+
+	private static final String DEMO_PAYMENT = "Demo payment";
+
+	private static final String DEMO_REFUND = "Demo refund";
 
 	private final StripeClient stripe;
 
@@ -302,6 +310,43 @@ class StripeGateway implements PaymentGateway {
 	@Override
 	public RefundState checkRefund(String refundId) {
 		return state(CHECK_REFUND, ask(CHECK_REFUND, refundId, () -> stripe.v1().refunds().retrieve(refundId)));
+	}
+
+	@Override
+	public Receipt payDemo(BigDecimal amount, TestCard card, String description) {
+		PaymentIntentCreateParams payment = PaymentIntentCreateParams.builder()
+			.setAmount(amount.movePointRight(2).longValueExact())
+			.setCurrency(DOLLARS)
+			.setPaymentMethod(card == TestCard.VISA ? "pm_card_visa" : "pm_card_mastercard")
+			.addAllowedPaymentMethodType(PaymentIntentCreateParams.AllowedPaymentMethodType.CARD)
+			.setConfirm(true)
+			.setDescription(description)
+			.putMetadata(DEMO, "true")
+			.addExpand("latest_charge")
+			.build();
+		PaymentIntent paid = ask(DEMO_PAYMENT, null, () -> stripe.v1().paymentIntents().create(payment));
+		if (!"succeeded".equals(paid.getStatus())) {
+			throw failed(DEMO_PAYMENT, paid.getId(), "The payment is " + paid.getStatus() + ".", null);
+		}
+		Receipt receipt = receipt(paid);
+		log.sent(STRIPE, DEMO_PAYMENT, paid.getId(), true, "Took %s from the test card %s ending in %s."
+			.formatted(text(receipt.amount()), receipt.cardBrand(), receipt.cardLast4()));
+		return receipt;
+	}
+
+	@Override
+	public RefundState refundDemo(String paymentIntentId, BigDecimal amount) {
+		RefundCreateParams part = RefundCreateParams.builder()
+			.setPaymentIntent(paymentIntentId)
+			.setAmount(amount.movePointRight(2).longValueExact())
+			.putMetadata(DEMO, "true")
+			.build();
+		RefundState state = state(DEMO_REFUND,
+				ask(DEMO_REFUND, paymentIntentId, () -> stripe.v1().refunds().create(part)));
+		if (state.status() == RefundState.Status.FAILED) {
+			throw failed(DEMO_REFUND, state.refundId(), "The refund failed.", null);
+		}
+		return state;
 	}
 
 	private RefundState state(String action, Refund refund) {

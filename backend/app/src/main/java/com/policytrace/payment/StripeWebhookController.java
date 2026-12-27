@@ -4,6 +4,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -15,6 +18,7 @@ import com.policytrace.refund.RefundService;
 import com.policytrace.web.ApiException;
 
 /** Messages from Stripe. Open to anyone, so nothing is believed before its signature is checked. */
+@Tag(name = "Payments")
 @RestController
 class StripeWebhookController {
 
@@ -34,6 +38,7 @@ class StripeWebhookController {
 	}
 
 	/** The signature covers the exact text, so the body is read as it is and not as JSON. */
+	@Operation(summary = "For messages from Stripe only. Each needs a valid signature")
 	@PostMapping("/api/webhooks/stripe")
 	void receive(InputStream body, @RequestHeader(name = "Stripe-Signature", required = false) String signature)
 			throws IOException {

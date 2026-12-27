@@ -185,7 +185,7 @@ public class PolicyViews {
 	private static PolicyPage.PaymentPart payment(Payment payment) {
 		return new PolicyPage.PaymentPart(payment.getId(), payment.getAmount(), payment.getStatus(),
 				payment.getCreatedAt(), payment.getCompletedAt(), payment.getCardBrand(), payment.getCardLast4(),
-				payment.getFailureReason());
+				payment.getFailureReason(), payment.isDemo());
 	}
 
 }

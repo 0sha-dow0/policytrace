@@ -14,7 +14,7 @@ import com.policytrace.web.ApiException;
 
 /** Works out what happens when an added coverage started on another day (SPEC 4.4). */
 @Component
-class DateCorrections {
+public class DateCorrections {
 
 	private final CoverageRepository coverages;
 
@@ -28,7 +28,7 @@ class DateCorrections {
 		this.clock = clock;
 	}
 
-	Correction workOut(Policy policy, long coverageId, LocalDate newDate) {
+	public Correction workOut(Policy policy, long coverageId, LocalDate newDate) {
 		WithVersion current = coverages.current(policy.getId())
 			.stream()
 			.filter(each -> each.coverage().getId() == coverageId)

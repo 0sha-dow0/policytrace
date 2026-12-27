@@ -1,16 +1,16 @@
 package com.policytrace.policy;
 
 import java.math.BigDecimal;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -48,14 +48,16 @@ public class Statements {
 	 * @param settledBy the payment or refund that this entry was part of
 	 * @param reason why an amount was corrected, taken back or given back. A first charge has none
 	 * @param balance the total up to this line
+	 * @param stripeId only for a payment or a refund
+	 * @param demo loaded as demo data, so Stripe shows another date
 	 */
 	public record Line(Kind kind, long id, LocalDate date, EntryType type, String title, LocalDate effectiveDate,
 			BigDecimal amount, String formula, Long reversesId, SettledBy settledBy, String reason,
-			BigDecimal balance) {
+			BigDecimal balance, String stripeId, boolean demo) {
 
 		private Line with(BigDecimal newBalance) {
 			return new Line(kind, id, date, type, title, effectiveDate, amount, formula, reversesId, settledBy, reason,
-					newBalance);
+					newBalance, stripeId, demo);
 		}
 	}
 
@@ -63,6 +65,20 @@ public class Statements {
 	}
 
 	private record Dated(Line line, Instant time) {
+	}
+
+	/**
+	 * A payment or a refund that succeeded.
+	 *
+	 * @param card like: Visa ending in 4242. A refund can have more than one
+	 * @param stripeId a refund to more than one payment has more than one
+	 */
+	record Money(Kind kind, long id, BigDecimal amount, String card, String stripeId, boolean demo, Instant time) {
+
+		private String title() {
+			String what = kind == Kind.PAYMENT ? "Payment" : "Refund";
+			return card == null ? what : what + ", " + card;
+		}
 	}
 
 	private final Policies policies;
@@ -89,11 +105,11 @@ public class Statements {
 
 	public Statement of(long policyId) {
 		List<Dated> all = new ArrayList<>(entries(policyId));
-		all.addAll(payments(policyId));
-		all.addAll(refunds(policyId));
-		// By day first, because the time of a pre-loaded entry is when it was loaded. At the same moment, a charge
-		// comes before its payment.
+		money(policyId).forEach(each -> all.add(moved(each)));
+		// By day first, because the time of a pre-loaded entry is when it was loaded. A pre-loaded payment has the time
+		// of its story, so it goes to the end of its day. At the same moment, a charge comes before its payment.
 		all.sort(Comparator.comparing((Dated each) -> each.line().date())
+			.thenComparing(each -> each.line().demo())
 			.thenComparing(Dated::time)
 			.thenComparing(each -> each.line().kind())
 			.thenComparing(each -> each.line().id()));
@@ -123,22 +139,23 @@ public class Statements {
 					entry.coverageVersionId() == null ? "Early cancellation fee"
 							: coverageNames.get(entry.coverageVersionId()),
 					effectiveDate(entry), entry.amount(), entry.calculation().formula(), entry.reversesId(),
-					settled.get(entry.id()), isFirstCharge(entry) ? null : reasons.get(entry.eventId()), null),
-					entry.recordedAt()))
+					settled.get(entry.id()), isFirstCharge(entry) ? null : reasons.get(entry.eventId()), null,
+					null, false), entry.recordedAt()))
 			.toList();
 	}
 
 	/** The reason of its event would be why it was signed on paper, which says nothing about the money. */
-	private static boolean isFirstCharge(LedgerEntry entry) {
+	static boolean isFirstCharge(LedgerEntry entry) {
 		return entry.type() == EntryType.PREMIUM || entry.type() == EntryType.ENDORSEMENT;
 	}
 
 	/** From the calculation, so a reversal shows the old day that its formula counts from. */
-	private static LocalDate effectiveDate(LedgerEntry entry) {
+	static LocalDate effectiveDate(LedgerEntry entry) {
 		return entry.calculation() instanceof Proration days ? days.from() : null;
 	}
 
-	private Map<Long, SettledBy> settled(long policyId) {
+	/** For each entry, the payment or refund that settled it. */
+	Map<Long, SettledBy> settled(long policyId) {
 		Map<Long, SettledBy> settled = new HashMap<>();
 		jdbc.sql("""
 				select l.ledger_entry_id, 'PAYMENT' as kind, p.id from payment_lines l
@@ -155,50 +172,45 @@ public class Statements {
 		return settled;
 	}
 
-	private List<Dated> payments(long policyId) {
+	/** One for each refund, also when it went to more than one card. */
+	List<Money> money(long policyId) {
 		return jdbc.sql("""
-				select id, amount, completed_at, card_brand, card_last4 from payments
-				where policy_id = ? and status = 'SUCCEEDED'
+				select 'PAYMENT' as kind, id, amount, completed_at, demo, card_brand, card_last4,
+					stripe_payment_intent_id as stripe_id, id as part
+				from payments where policy_id = :policyId and status = 'SUCCEEDED'
+				union all
+				select 'REFUND', r.id, r.amount, r.completed_at, r.demo, p.card_brand, p.card_last4,
+					t.stripe_refund_id, t.id
+				from refunds r
+				left join refund_parts t on t.refund_id = r.id
+				left join payments p on p.id = t.payment_id
+				where r.policy_id = :policyId and r.status = 'SUCCEEDED'
+				order by kind, id, part
 				""")
-			.param(policyId)
-			.query((rs, n) -> moved(Kind.PAYMENT, rs, rs.getBigDecimal("amount").negate(),
-					title("Payment", card(rs.getString("card_brand"), rs.getString("card_last4")))))
-			.list();
+			.param("policyId", policyId)
+			.query((rs, row) -> new Money(Kind.valueOf(rs.getString("kind")), rs.getLong("id"),
+					rs.getBigDecimal("amount"), card(rs.getString("card_brand"), rs.getString("card_last4")),
+					rs.getString("stripe_id"), rs.getBoolean("demo"),
+					rs.getObject("completed_at", OffsetDateTime.class).toInstant()))
+			.list()
+			.stream()
+			.collect(Collectors.toMap(each -> new SettledBy(each.kind(), each.id()), each -> each,
+					(one, other) -> new Money(one.kind(), one.id(), one.amount(), join(one.card(), other.card(), " and "),
+							join(one.stripeId(), other.stripeId(), ", "), one.demo(), one.time()),
+					LinkedHashMap::new))
+			.values()
+			.stream()
+			.toList();
 	}
 
-	/** One line for each refund, also when it went to more than one card. */
-	private List<Dated> refunds(long policyId) {
-		Map<Long, String> cards = new HashMap<>();
-		jdbc.sql("""
-				select r.id, p.card_brand, p.card_last4 from refunds r
-				join refund_parts t on t.refund_id = r.id
-				join payments p on p.id = t.payment_id
-				where r.policy_id = ? and r.status = 'SUCCEEDED'
-				group by r.id, p.card_brand, p.card_last4
-				order by min(t.id)
-				""")
-			.param(policyId)
-			.query(rs -> {
-				String card = card(rs.getString("card_brand"), rs.getString("card_last4"));
-				if (card != null) {
-					cards.merge(rs.getLong("id"), card, (one, other) -> one + " and " + other);
-				}
-			});
-		return jdbc.sql("select id, amount, completed_at from refunds where policy_id = ? and status = 'SUCCEEDED'")
-			.param(policyId)
-			.query((rs, n) -> moved(Kind.REFUND, rs, rs.getBigDecimal("amount"),
-					title("Refund", cards.get(rs.getLong("id")))))
-			.list();
+	private static String join(String one, String other, String between) {
+		return other == null || one != null && one.contains(other) ? one : one == null ? other : one + between + other;
 	}
 
-	private Dated moved(Kind kind, ResultSet rs, BigDecimal amount, String title) throws SQLException {
-		Instant time = rs.getObject("completed_at", OffsetDateTime.class).toInstant();
-		return new Dated(new Line(kind, rs.getLong("id"), clock.dateOf(time), null, title, null, amount, null, null,
-				null, null, null), time);
-	}
-
-	private static String title(String what, String card) {
-		return card == null ? what : what + ", " + card;
+	private Dated moved(Money money) {
+		return new Dated(new Line(money.kind(), money.id(), clock.dateOf(money.time()), null, money.title(), null,
+				money.kind() == Kind.PAYMENT ? money.amount().negate() : money.amount(), null, null, null, null, null,
+				money.stripeId(), money.demo()), money.time());
 	}
 
 	private static String card(String brand, String last4) {

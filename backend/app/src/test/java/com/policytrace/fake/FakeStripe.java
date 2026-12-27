@@ -77,8 +77,13 @@ public class FakeStripe implements PaymentGateway {
 
 	private final List<String> sentBack = new CopyOnWriteArrayList<>();
 
+	/** Payments without a page, by their id. */
+	private final Map<String, Receipt> demoPayments = new ConcurrentHashMap<>();
+
 	/** In the order they were made. Guarded by itself. */
 	private final List<MadeRefund> refunds = new ArrayList<>();
+
+	private volatile BigDecimal tooMuch = BigDecimal.ZERO;
 
 	private volatile Function<RefundRequest, RefundState.Status> refundResult = request -> RefundState.Status.SUCCEEDED;
 
@@ -173,6 +178,28 @@ public class FakeStripe implements PaymentGateway {
 	}
 
 	@Override
+	public Receipt payDemo(BigDecimal amount, TestCard card, String description) {
+		exchange.start("payDemo");
+		String last4 = card == TestCard.VISA ? VISA : MASTERCARD;
+		Receipt receipt = receipt("pi_fake_demo_" + UUID.randomUUID(), amount.add(tooMuch), last4);
+		demoPayments.put(receipt.paymentIntentId(), receipt);
+		exchange.answer("payDemo", receipt.paymentIntentId(), "Paid " + amount);
+		return receipt;
+	}
+
+	@Override
+	public RefundState refundDemo(String paymentIntentId, BigDecimal amount) {
+		MadeRefund refund = new MadeRefund(new RefundRequest(0, Instant.EPOCH, paymentIntentId, amount),
+				refundResult.apply(null));
+		exchange.start("refundDemo");
+		synchronized (refunds) {
+			refunds.add(refund);
+		}
+		exchange.answer("refundDemo", refund.id, "The refund is " + refund.status);
+		return state(refund);
+	}
+
+	@Override
 	public RefundState checkRefund(String refundId) {
 		exchange.start("checkRefund");
 		RefundState state = state(refund(refundId));
@@ -207,10 +234,14 @@ public class FakeStripe implements PaymentGateway {
 	public void customerPays(String sessionId, String last4) {
 		Session session = session(sessionId);
 		synchronized (session) {
-			session.receipt = new Receipt("pi_fake_" + session.request.paymentId(), session.request.amount(),
-					last4.equals(MASTERCARD) ? "mastercard" : "visa", last4, "fingerprint-" + last4);
+			session.receipt = receipt("pi_fake_" + session.request.paymentId(), session.request.amount(), last4);
 			session.status = PageState.Status.PAID;
 		}
+	}
+
+	private static Receipt receipt(String paymentIntentId, BigDecimal amount, String last4) {
+		return new Receipt(paymentIntentId, amount, last4.equals(MASTERCARD) ? "mastercard" : "visa", last4,
+				"fingerprint-" + last4);
 	}
 
 	/** What our app asked Stripe to charge on this page. */
@@ -284,6 +315,12 @@ public class FakeStripe implements PaymentGateway {
 	public void reset() {
 		exchange.reset();
 		refundResult = request -> RefundState.Status.SUCCEEDED;
+		tooMuch = BigDecimal.ZERO;
+	}
+
+	/** Makes Stripe take more for demo data than we asked for, until the reset. */
+	public void takeTooMuch(String amount) {
+		tooMuch = new BigDecimal(amount);
 	}
 
 	/** How new refunds go, until the reset. */
@@ -308,9 +345,18 @@ public class FakeStripe implements PaymentGateway {
 
 	/** The money that really went back to one of our payments. */
 	public BigDecimal refunded(long paymentId) {
+		return refunded("pi_fake_" + paymentId);
+	}
+
+	public BigDecimal refunded(String paymentIntentId) {
 		synchronized (refunds) {
-			return sum("pi_fake_" + paymentId, Set.of(RefundState.Status.SUCCEEDED));
+			return sum(paymentIntentId, Set.of(RefundState.Status.SUCCEEDED));
 		}
+	}
+
+	/** Every payment for demo data so far. */
+	public Map<String, Receipt> demoPayments() {
+		return demoPayments;
 	}
 
 	/** One line for each call, also when a call is repeated for the same money. */
@@ -335,6 +381,9 @@ public class FakeStripe implements PaymentGateway {
 	}
 
 	private BigDecimal received(String paymentIntentId) {
+		if (demoPayments.containsKey(paymentIntentId)) {
+			return demoPayments.get(paymentIntentId).amount();
+		}
 		return session(sessionOf(Long.parseLong(paymentIntentId.substring("pi_fake_".length())))).receipt.amount();
 	}
 
