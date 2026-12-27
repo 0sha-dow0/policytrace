@@ -218,7 +218,9 @@ public class PaymentService {
 		Optional<Payment> known = find(message);
 		if (message.type() == Message.Type.OTHER || known.isEmpty()) {
 			log.ignored(IntegrationLog.STRIPE, message.type().name(), message.id(),
-					known.isEmpty() ? "Not about one of our payments" : "Nothing to do for this kind of message");
+					// Demo payments are ours too, but nothing waits for a message about them.
+					message.type() == Message.Type.OTHER ? "Nothing to do for this message"
+							: "Not about one of our payments");
 			return;
 		}
 		long paymentId = known.get().getId();

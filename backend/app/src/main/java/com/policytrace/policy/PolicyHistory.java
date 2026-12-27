@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.policytrace.auth.AppUser;
 import com.policytrace.pricing.AddOn;
+import com.policytrace.pricing.BasePremium;
 import com.policytrace.pricing.BusinessType;
 import com.policytrace.pricing.CancelledBy;
 import com.policytrace.pricing.CoverageLimit;
@@ -48,10 +49,6 @@ class PolicyHistory {
 
 	/** @param before null for a value that replaces nothing, such as the amount of a payment */
 	record Detail(String label, String before, String after) {
-	}
-
-	/** @param who null when a service did it */
-	record Author(String who, String reason) {
 	}
 
 	private static final String EVENTS = """
@@ -79,6 +76,14 @@ class PolicyHistory {
 	/** Newest first. */
 	List<Event> of(AppUser user, long policyId) {
 		policies.visible(user, policyId);
+		return all(policyId);
+	}
+
+	Event event(long policyId, long eventId) {
+		return all(policyId).stream().filter(event -> event.id() == eventId).findFirst().orElseThrow();
+	}
+
+	private List<Event> all(long policyId) {
 		Map<Long, String> coverageNames = new HashMap<>();
 		coverages.findByPolicyIdOrderById(policyId).forEach(each -> coverageNames.put(each.getId(), each.getName()));
 		return jdbc.sql(EVENTS + "where e.policy_id = ? order by e.id desc")
@@ -87,11 +92,33 @@ class PolicyHistory {
 			.list();
 	}
 
-	Author author(long eventId) {
-		return jdbc.sql(EVENTS + "where e.id = ?")
-			.param(eventId)
-			.query((rs, row) -> new Author(rs.getString("who"), rs.getString("reason")))
-			.single();
+	/**
+	 * How the yearly price of the main cover was calculated right after this event: the values of now, with every later
+	 * correction taken back. An event names the old business type and limit, but not their rates. So if the price list
+	 * ever changes, this can lead to another price than the one that was charged.
+	 */
+	BasePremium priceAfter(Policy policy, long eventId) {
+		BasePremium now = policy.basePremium();
+		BigDecimal sales = now.annualSales();
+		BigDecimal rate = now.ratePerThousand();
+		BigDecimal factor = now.limitFactor();
+		List<String> later = jdbc.sql("""
+				select details from policy_events where policy_id = ? and type = 'PRICE_CORRECTED' and id > ?
+				order by id desc
+				""").params(policy.getId(), eventId).query(String.class).list();
+		for (String saved : later) {
+			JsonNode corrected = json.readTree(saved);
+			if (corrected.has("annualSales")) {
+				sales = new BigDecimal(corrected.get("annualSales").get("old").asString());
+			}
+			if (corrected.has("businessType")) {
+				rate = BusinessType.valueOf(corrected.get("businessType").get("old").asString()).ratePerThousand();
+			}
+			if (corrected.has("limit")) {
+				factor = CoverageLimit.valueOf(corrected.get("limit").get("old").asString()).factor();
+			}
+		}
+		return BasePremium.of(sales, rate, factor);
 	}
 
 	private Event event(ResultSet rs, Map<Long, String> coverageNames) throws SQLException {

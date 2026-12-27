@@ -4,9 +4,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -19,9 +21,11 @@ import com.policytrace.auth.AppUser;
 import com.policytrace.ledger.EntryType;
 import com.policytrace.ledger.Ledger;
 import com.policytrace.ledger.LedgerEntry;
-import com.policytrace.policy.PolicyHistory.Author;
+import com.policytrace.policy.PolicyHistory.Detail;
+import com.policytrace.policy.PolicyHistory.Event;
 import com.policytrace.policy.Statements.Kind;
 import com.policytrace.policy.Statements.SettledBy;
+import com.policytrace.pricing.BasePremium;
 import com.policytrace.pricing.Percentage;
 import com.policytrace.pricing.Proration;
 import com.policytrace.web.ApiException;
@@ -36,13 +40,15 @@ class Explanations {
 	 *
 	 * @param words one sentence for the customer
 	 * @param unrounded text, because money always has 2 decimals
+	 * @param priceFormula how the yearly price was calculated at that time. Only for the main cover, because the price
+	 *     of an added coverage is fixed
+	 * @param changes what a correction changed. Empty for everything else
 	 * @param effectiveDate the first day the amount is for. The fee has none
-	 * @param why the reason of the change. A first charge has none
 	 * @param settledBy null as long as nothing has settled it
 	 */
 	record Explanation(long id, EntryType type, String title, BigDecimal amount, String words, String formula,
-			String unrounded, LocalDate effectiveDate, LocalDate recordedOn, Instant recordedAt, String who, String why,
-			Other reverses, Other reversedBy, Settled settledBy) {
+			String unrounded, String priceFormula, List<Detail> changes, LocalDate effectiveDate, LocalDate recordedOn,
+			Instant recordedAt, String who, String why, Other reverses, Other reversedBy, Settled settledBy) {
 	}
 
 	record Other(long id, String title, BigDecimal amount, LocalDate recordedOn) {
@@ -84,23 +90,48 @@ class Explanations {
 			.query(Long.class)
 			.optional()
 			.orElseThrow(ApiException::notFound);
-		policies.visible(user, policyId);
+		Policy policy = policies.visible(user, policyId);
 
 		Map<Long, String> coverageNames = new HashMap<>();
-		coverages.versions(policyId)
-			.forEach(each -> coverageNames.put(each.version().getId(), each.coverage().getName()));
+		Set<Long> mainVersions = new HashSet<>();
+		coverages.versions(policyId).forEach(each -> {
+			coverageNames.put(each.version().getId(), each.coverage().getName());
+			if (each.coverage().isMainCover()) {
+				mainVersions.add(each.version().getId());
+			}
+		});
 		List<LedgerEntry> all = ledger.entries(policyId);
 		LedgerEntry entry = find(all, each -> each.id() == entryId);
 		LedgerEntry reversed = find(all, each -> Objects.equals(each.id(), entry.reversesId()));
 		LedgerEntry reversal = find(all, each -> Objects.equals(each.reversesId(), entryId));
 		String coverage = coverageNames.get(entry.coverageVersionId());
-		Author author = history.author(entry.eventId());
+		Event event = history.event(policyId, entry.eventId());
+		boolean corrected = event.type() == EventType.DATE_CORRECTED || event.type() == EventType.PRICE_CORRECTED;
+		// A reversal repeats the old calculation, so its price is the old one too.
+		String priceFormula = mainVersions.contains(entry.coverageVersionId())
+				? priceFormula(policy, reversed == null ? entry : reversed) : null;
 		return new Explanation(entryId, entry.type(), title(entry, coverageNames), entry.amount(),
-				words(entry, reversed, coverage), entry.calculation().formula(),
-				entry.calculation().unrounded().toPlainString(), Statements.effectiveDate(entry), entry.recordedOn(),
-				entry.recordedAt(), author.who(), Statements.isFirstCharge(entry) ? null : author.reason(),
-				other(reversed, coverageNames), other(reversal, coverageNames),
+				reversal == null ? words(entry, reversed, coverage) : wordsOfReversed(entry, reversal, coverage),
+				entry.calculation().formula(), entry.calculation().unrounded().toPlainString(), priceFormula,
+				corrected ? event.details() : List.of(), Statements.effectiveDate(entry), entry.recordedOn(),
+				entry.recordedAt(), event.who(), why(entry, event), other(reversed, coverageNames),
+				other(reversal, coverageNames),
 				settled(policyId, statements.settled(policyId).get(entryId)));
+	}
+
+	/** Null rather than a calculation that leads to another price than the one in the entry. */
+	private String priceFormula(Policy policy, LedgerEntry entry) {
+		BasePremium price = history.priceAfter(policy, entry.eventId());
+		return price.yearlyPrice().equals(((Proration) entry.calculation()).yearlyPrice()) ? price.formula() : null;
+	}
+
+	/** The reason of the event behind a first charge says why it was signed on paper, not why it costs money. */
+	private static String why(LedgerEntry entry, Event event) {
+		return switch (entry.type()) {
+			case PREMIUM -> "Charged when the policy was signed.";
+			case ENDORSEMENT -> "Charged when the added coverage was signed.";
+			default -> event.reason();
+		};
 	}
 
 	private static LedgerEntry find(List<LedgerEntry> entries, Predicate<LedgerEntry> which) {
@@ -161,10 +192,27 @@ class Explanations {
 		};
 	}
 
+	/** Like: This was the charge for 200 days of Liquor liability, from Oct 8, 2026. It was taken back on Oct 28, 2026. */
+	private static String wordsOfReversed(LedgerEntry entry, LedgerEntry reversal, String coverage) {
+		String what = switch (entry.calculation()) {
+			case Proration days when entry.type() == EntryType.CANCELLATION_CREDIT ->
+				"credit for " + count(days, "unused day") + " of " + coverage + ", from " + Wording.date(days.from());
+			case Proration days ->
+				"charge for " + count(days, "day") + " of " + coverage + ", from " + Wording.date(days.from());
+			case Percentage fee -> "early cancellation fee, " + fee.percent().toPlainString() + "% of the "
+					+ Wording.money(fee.base()) + " credit for unused days";
+		};
+		return "This was the " + what + ". It was taken back on " + Wording.date(reversal.recordedOn()) + ".";
+	}
+
+	private static String count(Proration proration, String day) {
+		return proration.days() + " " + day + (proration.days() == 1 ? "" : "s");
+	}
+
 	/** Like: 207 days of Hired and non-owned auto, from Nov 28, 2026 to Jun 23, 2027 */
 	private static String days(LedgerEntry entry, String what) {
 		Proration proration = (Proration) entry.calculation();
-		return proration.days() + (proration.days() == 1 ? " day" : " days") + what + ", from "
+		return count(proration, "day") + what + ", from "
 				+ Wording.date(proration.from()) + " to " + Wording.date(proration.to());
 	}
 
