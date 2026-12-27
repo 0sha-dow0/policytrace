@@ -57,9 +57,9 @@ Any other date works too. From the starting point above:
 
 ## See that the money is right
 
-As the broker, open **Compare with Stripe** in the header. The app asks Stripe about each payment and refund by its id, and shows both amounts next to each other. The difference should be $0.00. If a message from Stripe got lost, the row does not match, and **Check with Stripe** asks again and saves the answer. It never changes a charge.
+As the broker, open **Compare with Stripe** in the header. The app asks Stripe about each payment and refund by its id, and shows both amounts next to each other. The difference should be $0.00. If a message from Stripe got lost, the row does not match, and **Check with Stripe** asks again and saves the answer. A refund that Stripe never received is sent then. The button never changes a charge.
 
-**Integration log**, next to it, lists every message to and from Stripe and DocuSign. Logs from both services are also in [`docs/evidence/`](docs/evidence/README.md).
+**Integration log**, next to it, lists the messages to and from Stripe and DocuSign, and one line for each comparison. Logs from both services are also in [`docs/evidence/`](docs/evidence/README.md).
 
 ## What is live and what is simulated
 
