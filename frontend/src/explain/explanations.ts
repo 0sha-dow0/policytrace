@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { apiGet } from '../api/http'
 import { untilAwake } from '../api/untilAwake'
+import type { Change } from '../components/Changed'
 import type { EntryType, StatementLine } from '../statement/statement'
 
 /** Another entry that this one belongs to. */
@@ -16,6 +17,10 @@ export type Explanation = {
   formula: string
   /** The result before it was rounded to the cent. */
   unrounded: string
+  /** How the yearly price was calculated at that time. Only for the main coverage. */
+  priceFormula?: string | null
+  /** What a correction changed. */
+  changes?: Change[]
   effectiveDate: string | null
   recordedOn: string
   recordedAt: string
