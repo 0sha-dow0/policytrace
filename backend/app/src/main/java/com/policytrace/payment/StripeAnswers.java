@@ -88,7 +88,7 @@ class StripeAnswers {
 		}
 		if (newMoney) {
 			checkAmount(payment, page.receipt());
-			payment.succeeded(page.receipt(), clock.now());
+			payment.succeeded(page.receipt(), clock.shownTime());
 			policy.paid();
 			event(payment, EventType.PAID, null);
 		}

@@ -67,6 +67,10 @@ public class Payment {
 
 	private Instant completedAt;
 
+	/** Made at Stripe while demo data was loaded, so Stripe shows another date. */
+	@Column(nullable = false)
+	private boolean demo;
+
 	protected Payment() {
 	}
 
@@ -84,6 +88,11 @@ public class Payment {
 		attempt.stripeSessionId = stripeSessionId;
 		attempt.end(PaymentStatus.FAILED, reason, now);
 		return attempt;
+	}
+
+	Payment markDemo() {
+		demo = true;
+		return this;
 	}
 
 	void pageOpened(String sessionId) {
@@ -179,6 +188,10 @@ public class Payment {
 
 	public Instant getCompletedAt() {
 		return completedAt;
+	}
+
+	public boolean isDemo() {
+		return demo;
 	}
 
 }

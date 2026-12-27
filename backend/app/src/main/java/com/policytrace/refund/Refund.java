@@ -51,6 +51,10 @@ public class Refund {
 
 	private Instant completedAt;
 
+	/** Made at Stripe while demo data was loaded, so Stripe shows another date. */
+	@Column(nullable = false)
+	private boolean demo;
+
 	protected Refund() {
 	}
 
@@ -60,6 +64,10 @@ public class Refund {
 		this.lines = new HashSet<>(lines);
 		this.status = RefundStatus.WAITING_FOR_CARD;
 		this.createdAt = now;
+	}
+
+	void markDemo() {
+		demo = true;
 	}
 
 	void closed(Instant now) {
@@ -108,6 +116,10 @@ public class Refund {
 
 	Instant getCompletedAt() {
 		return completedAt;
+	}
+
+	boolean isDemo() {
+		return demo;
 	}
 
 }

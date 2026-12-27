@@ -44,6 +44,11 @@ export function SignedInLayout({ children }: { children: ReactNode }) {
           <MuiLink component={Link} to="/" underline="none" aria-label="PolicyTrace, start page">
             <Logo />
           </MuiLink>
+          {user.role === 'BROKER' && (
+            <MuiLink component={Link} to="/activity" sx={{ py: 0.5, order: { xs: 2, md: 0 }, ml: { md: 2 } }}>
+              Integration log
+            </MuiLink>
+          )}
           <Box
             sx={{
               // On a phone, who is signed in gets a line of its own below the logo and the button.

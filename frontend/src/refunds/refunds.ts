@@ -24,6 +24,8 @@ export type Refund = {
   completedAt: string | null
   /** Empty until a card is chosen. */
   parts: RefundPart[]
+  /** Made while the demo data was loaded. Only on the policy page. */
+  demo?: boolean
 }
 
 export type RefundCard = {

@@ -8,7 +8,7 @@ import com.policytrace.pricing.CancelledBy;
 import com.policytrace.web.Reason;
 
 /** Cancelling for real. The preview needs only the first two. */
-record CancellationRequest(
+public record CancellationRequest(
 
 		@NotNull(message = "Choose a date.")
 		LocalDate cancelledOn,
@@ -31,7 +31,7 @@ record CancellationRequest(
 			CancelledBy cancelledBy) {
 	}
 
-	CancellationRequest {
+	public CancellationRequest {
 		reason = reason == null ? null : reason.strip();
 	}
 

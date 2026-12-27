@@ -1,6 +1,8 @@
 package com.policytrace.payment;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
@@ -40,15 +42,27 @@ public class OneAtATime {
 	/** @throws ServiceUnavailableException when the others take too long. Then nothing was done */
 	public <T> T run(long policyId, Supplier<T> work) {
 		ReentrantLock lock = lockOf(policyId);
-		if (!acquire(lock)) {
-			throw new ServiceUnavailableException(IntegrationLog.STRIPE,
-					"Another request for this policy is still waiting for Stripe", null);
-		}
+		acquire(lock);
 		try {
 			return work.get();
 		}
 		finally {
 			lock.unlock();
+		}
+	}
+
+	/** For the demo reset, which must not meet a payment or a refund halfway. Waits for all of them. */
+	public void runAlone(Runnable work) {
+		List<ReentrantLock> held = new ArrayList<>();
+		try {
+			for (ReentrantLock lock : locks) {
+				acquire(lock);
+				held.add(lock);
+			}
+			work.run();
+		}
+		finally {
+			held.forEach(ReentrantLock::unlock);
 		}
 	}
 
@@ -61,13 +75,17 @@ public class OneAtATime {
 		return locks[Math.floorMod(policyId, locks.length)];
 	}
 
-	private boolean acquire(ReentrantLock lock) {
+	private void acquire(ReentrantLock lock) {
+		boolean acquired = false;
 		try {
-			return lock.tryLock(longestWait.toMillis(), TimeUnit.MILLISECONDS);
+			acquired = lock.tryLock(longestWait.toMillis(), TimeUnit.MILLISECONDS);
 		}
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			return false;
+		}
+		if (!acquired) {
+			throw new ServiceUnavailableException(IntegrationLog.STRIPE,
+					"Another request for this policy is still waiting for Stripe", null);
 		}
 	}
 

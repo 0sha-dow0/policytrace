@@ -11,6 +11,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,6 +32,7 @@ import com.policytrace.web.Reason;
 import com.policytrace.web.RequestKey;
 
 /** Broker only, see SecurityConfig. */
+@Tag(name = "Customers")
 @RestController
 @RequestMapping("/api/customers")
 class CustomerController {
@@ -121,17 +125,20 @@ class CustomerController {
 		this.correction = correction;
 	}
 
+	@Operation(summary = "All customers (broker)")
 	@GetMapping
 	List<CustomerView> all() {
 		return customers.findAllByOrderByIdDesc().stream().map(CustomerView::of).toList();
 	}
 
+	@Operation(summary = "Create a customer and their login (broker)")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	CustomerView create(@Valid @RequestBody NewCustomer request) {
 		return CustomerView.of(service.create(request.toCustomer()));
 	}
 
+	@Operation(summary = "Correct the name or the email of a customer (broker)")
 	@PostMapping("/{id}/corrections")
 	CustomerView correct(@AuthenticationPrincipal AppUser user, @PathVariable long id,
 			@RequestHeader(name = RequestKey.HEADER, required = false) String key,

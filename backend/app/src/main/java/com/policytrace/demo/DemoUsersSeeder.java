@@ -1,7 +1,5 @@
 package com.policytrace.demo;
 
-import java.math.BigDecimal;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,14 +14,11 @@ import com.policytrace.AppProperties;
 import com.policytrace.auth.Role;
 import com.policytrace.auth.UserAccount;
 import com.policytrace.auth.UserAccountRepository;
-import com.policytrace.pricing.BusinessType;
-import com.policytrace.customer.Customer;
-import com.policytrace.customer.CustomerRepository;
 
 /**
- * Creates the demo logins at startup when demo mode is on. Passwords come from the environment and are
- * re-applied on each start, so changing them in the environment takes effect after a restart.
- * RequiredSettings has already checked that they are set.
+ * Creates the broker login at startup when demo mode is on. {@link DemoData} creates the customers. Passwords come
+ * from the environment and are re-applied on each start, so changing them in the environment takes effect after a
+ * restart. RequiredSettings has already checked that they are set.
  */
 @Component
 @ConditionalOnProperty(name = "app.demo.enabled", havingValue = "true")
@@ -31,23 +26,17 @@ class DemoUsersSeeder implements ApplicationRunner {
 
 	static final String BROKER_EMAIL = "broker@policytrace.example";
 
-	static final String ROSEWOOD_EMAIL = "owner@rosewoodbakery.example";
-
 	private static final Logger log = LoggerFactory.getLogger(DemoUsersSeeder.class);
 
 	private final AppProperties.Demo demo;
 
 	private final UserAccountRepository users;
 
-	private final CustomerRepository customers;
-
 	private final PasswordEncoder encoder;
 
-	DemoUsersSeeder(AppProperties props, UserAccountRepository users, CustomerRepository customers,
-			PasswordEncoder encoder) {
+	DemoUsersSeeder(AppProperties props, UserAccountRepository users, PasswordEncoder encoder) {
 		this.demo = props.demo();
 		this.users = users;
-		this.customers = customers;
 		this.encoder = encoder;
 	}
 
@@ -58,17 +47,14 @@ class DemoUsersSeeder implements ApplicationRunner {
 			.orElseGet(() -> new UserAccount(BROKER_EMAIL, "", Role.BROKER, null));
 		applyPassword(broker, demo.brokerPassword());
 
-		UserAccount rosewood = users.findByEmail(ROSEWOOD_EMAIL).orElseGet(() -> {
-			Customer customer = customers.save(new Customer("Rosewood Bakery", BusinessType.BAKERY,
-					new BigDecimal("500000.00"), ROSEWOOD_EMAIL));
-			return new UserAccount(ROSEWOOD_EMAIL, "", Role.POLICYHOLDER, customer.getId());
+		// Every policyholder shares one password. One query, because checking each hash would take long on the
+		// small server.
+		users.findFirstByRoleOrderById(Role.POLICYHOLDER).ifPresent(first -> {
+			applyPassword(first, demo.policyholderPassword());
+			users.setPasswordOfEveryPolicyholder(first.getPasswordHash());
 		});
-		applyPassword(rosewood, demo.policyholderPassword());
-		// Customers the broker created share this password. One query, because checking each hash would take
-		// long on the small server.
-		users.setPasswordOfEveryPolicyholder(rosewood.getPasswordHash());
 
-		log.info("Demo logins ready: {}, {}", BROKER_EMAIL, ROSEWOOD_EMAIL);
+		log.info("Demo login ready: {}", BROKER_EMAIL);
 	}
 
 	private void applyPassword(UserAccount account, String password) {

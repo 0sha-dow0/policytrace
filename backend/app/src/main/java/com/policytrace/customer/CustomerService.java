@@ -6,6 +6,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
@@ -18,7 +20,7 @@ import com.policytrace.pricing.CoverageLimit;
 import com.policytrace.web.ApiException;
 
 @Service
-class CustomerService {
+public class CustomerService {
 
 	private final CustomerRepository customers;
 
@@ -48,13 +50,11 @@ class CustomerService {
 		if (users.findByEmail(customer.getContactEmail()).isPresent()) {
 			throw emailTaken();
 		}
-		// Slow on purpose, so it stays outside the transaction.
-		String passwordHash = encoder.encode(demoPassword);
+		String passwordHash = hashDemoPassword();
 		try {
 			return transaction.execute(status -> {
-				Customer saved = customers.save(customer);
-				users.save(new UserAccount(saved.getContactEmail(), passwordHash, Role.POLICYHOLDER, saved.getId()));
-				return saved;
+				save(customer, passwordHash);
+				return customer;
 			});
 		}
 		catch (DataIntegrityViolationException e) {
@@ -64,6 +64,18 @@ class CustomerService {
 			}
 			throw e;
 		}
+	}
+
+	/** Slow on purpose, so it stays outside any transaction. */
+	public String hashDemoPassword() {
+		return encoder.encode(demoPassword);
+	}
+
+	/** @return the login of the new customer */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public UserAccount save(Customer customer, String passwordHash) {
+		customers.save(customer);
+		return users.save(new UserAccount(customer.getContactEmail(), passwordHash, Role.POLICYHOLDER, customer.getId()));
 	}
 
 	/** The higher limit gives the higher price. If even that one is too low, no policy is possible. */

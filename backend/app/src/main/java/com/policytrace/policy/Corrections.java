@@ -21,7 +21,7 @@ import com.policytrace.web.RequestKey;
  * {@link PriceCorrections}. The steps are the same for both.
  */
 @Service
-class Corrections {
+public class Corrections {
 
 	/** What the first look at the policy found. */
 	private record FirstLook(PolicyPage firstAnswer, PolicyStatus status, boolean changesCharge) {
@@ -80,7 +80,7 @@ class Corrections {
 		});
 	}
 
-	PolicyPage correct(AppUser broker, long policyId, long version, String reason, RequestKey key,
+	public PolicyPage correct(AppUser broker, long policyId, long version, String reason, RequestKey key,
 			Function<Policy, Correction> workOut) {
 		// 1. Everything that can be refused is refused before Stripe is asked to close anything.
 		FirstLook first = transaction.execute(status -> {

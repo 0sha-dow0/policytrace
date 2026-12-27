@@ -40,8 +40,10 @@ import com.policytrace.payment.PaymentGateway.Message;
 import com.policytrace.payment.PaymentGateway.Page;
 import com.policytrace.payment.PaymentGateway.PageRequest;
 import com.policytrace.payment.PaymentGateway.PageState;
+import com.policytrace.payment.PaymentGateway.Receipt;
 import com.policytrace.payment.PaymentGateway.RefundRequest;
 import com.policytrace.payment.PaymentGateway.RefundState;
+import com.policytrace.payment.PaymentGateway.TestCard;
 import com.policytrace.payment.stripe.LocalServer.Answer;
 import com.policytrace.payment.stripe.LocalServer.Request;
 
@@ -547,6 +549,47 @@ class StripeGatewayTest {
 		assertThat(read(event("payment_intent.payment_failed", "pi_1", "").replace(APP_URL, "https://live.example")))
 			.as("payment 7 of another copy of this app")
 			.isEqualTo(other);
+	}
+
+	/** Without our notes, so no message about it is ever taken for one of our payments. */
+	@Test
+	void takesADemoPaymentFromATestCard() {
+		stripe.answer(200, """
+				{"id":"pi_1","object":"payment_intent","status":"succeeded","amount_received":100000,"currency":"usd",
+				 "latest_charge":{"id":"ch_1","object":"charge","payment_method_details":{"type":"card",
+				  "card":{"brand":"mastercard","last4":"4444","fingerprint":"abc123"}}}}""");
+
+		assertThat(gateway.payDemo(new BigDecimal("1000.00"), TestCard.MASTERCARD, "Demo data: Rosewood Bakery"))
+			.isEqualTo(new Receipt("pi_1", new BigDecimal("1000.00"), "mastercard", "4444", "abc123"));
+
+		assertThat(stripe.only().method() + " " + stripe.only().path()).isEqualTo("POST /v1/payment_intents");
+		assertThat(stripe.only().fields()).containsExactlyInAnyOrderEntriesOf(Map.of("amount", "100000", "currency", "usd",
+				"payment_method", "pm_card_mastercard", "allowed_payment_method_types[0]", "card", "confirm", "true",
+				"description", "Demo data: Rosewood Bakery", "metadata[demo]", "true", "expand[0]", "latest_charge"));
+		assertThat(log.last().summary()).isEqualTo("Took $1,000.00 from the test card mastercard ending in 4444.");
+	}
+
+	@Test
+	void aDemoPaymentThatDidNotSucceedIsAFailure() {
+		stripe.answer(200, "{\"id\":\"pi_1\",\"object\":\"payment_intent\",\"status\":\"requires_action\"}");
+		assertUnavailable(() -> gateway.payDemo(new BigDecimal("1000.00"), TestCard.VISA, "x"));
+
+		stripe.answer(200, refund("failed", ""));
+		assertUnavailable(() -> gateway.refundDemo("pi_1", new BigDecimal("1242.00")));
+	}
+
+	@Test
+	void sendsAPartOfADemoPaymentBack() {
+		stripe.answer(200, refund("succeeded", ""));
+
+		assertThat(gateway.refundDemo("pi_1", new BigDecimal("1242.00")))
+			.isEqualTo(new RefundState("re_1", RefundState.Status.SUCCEEDED, null));
+
+		assertThat(stripe.only().fields()).containsExactlyInAnyOrderEntriesOf(
+				Map.of("payment_intent", "pi_1", "amount", "124200", "metadata[demo]", "true"));
+		assertThat(read("{\"id\":\"evt_1\",\"object\":\"event\",\"type\":\"refund.updated\",\"data\":{\"object\":"
+				+ "{\"id\":\"re_1\",\"object\":\"refund\",\"metadata\":{\"demo\":\"true\"}}}}").type())
+			.isEqualTo(Message.Type.OTHER);
 	}
 
 	@Test

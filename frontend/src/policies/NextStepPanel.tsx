@@ -7,12 +7,14 @@ import { FocusedAlert } from '../components/FocusedAlert'
 import { DocumentDialog } from '../documents/DocumentDialog'
 import { waitsForSignature } from '../documents/documents'
 import { SignButton } from '../documents/SignButton'
+import { Amount } from '../explain/Amount'
+import type { Topic } from '../explain/explanations'
 import { formatMoney, isZero } from '../format/money'
 import { latestFailure } from '../payments/payments'
 import { PayButton } from '../payments/PayButton'
 import { openRefund } from '../refunds/refunds'
 import { useUser } from '../session/UserContext'
-import { amountStyle, colors } from '../theme'
+import { colors } from '../theme'
 import { CorrectionSummary, useOpenCorrection } from './CorrectionSummary'
 import { cancellationText, isPaying, nextStep, type Action } from './nextStep'
 import type { Policy } from './policies'
@@ -116,37 +118,38 @@ export function NextStepPanel({ policy, headingRef, explainFailure = true, child
 }
 
 /** The one amount that matters most right now. Before signing, that is what the customer is about to agree to. */
-function mainAmount(policy: Policy) {
+function mainAmount(policy: Policy): Topic | null {
   const { status, account, annualTotal } = policy
   // While a payment page is open, its amount is what the button on this page is about.
   const due = isPaying(policy) ? account.inProgress : account.amountDue
   if (!isZero(due)) {
-    return { label: 'Amount due', amount: due }
+    return { subject: { kind: 'OPEN' }, title: 'Amount due', amount: due }
   }
   const refund = openRefund(policy)
   if (refund) {
-    return { label: 'Refund', amount: refund.amount }
+    return { subject: { kind: 'REFUND', id: refund.id }, title: 'Refund', amount: refund.amount }
   }
   if (!isZero(account.credit)) {
-    return { label: 'Credit', amount: account.credit }
+    return { subject: { kind: 'OPEN' }, title: 'Credit', amount: account.credit }
   }
-  return status === 'AWAITING_SIGNATURE' ? { label: 'Total per year', amount: annualTotal } : null
+  return status === 'AWAITING_SIGNATURE'
+    ? { subject: { kind: 'YEARLY_TOTAL' }, title: 'Total per year', amount: annualTotal }
+    : null
 }
 
-function BigAmount({ label, amount }: { label: string; amount: string }) {
+function BigAmount(topic: Topic) {
   return (
     <Box>
-      <Typography sx={{ fontWeight: 600 }}>{label}</Typography>
+      <Typography sx={{ fontWeight: 600 }}>{topic.title}</Typography>
       <Typography
         sx={{
-          ...amountStyle,
           fontSize: { xs: '2.5rem', md: '3rem' },
           fontWeight: 700,
           lineHeight: 1.1,
           letterSpacing: '-0.03em',
         }}
       >
-        {formatMoney(amount)}
+        <Amount {...topic} />
       </Typography>
     </Box>
   )

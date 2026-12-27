@@ -2,6 +2,42 @@
 
 Newest first. Each entry: decision, options considered, reason.
 
+## 2026-12-27: How reviewers get the passwords
+
+- **Decision:** Only in the submission form. The README says so and holds no password.
+- **Options considered:** In the README; only in the submission form.
+- **Reason:** Owner's decision. The repository becomes public, and only reviewers should get in.
+
+## 2026-12-27: The choice to leave out partial payments
+
+- **Decision:** No partial payments and no monthly installments. This is the choice to explain in the debrief.
+- **Options considered:** Partial payments; double-entry accounting; a minimum premium. All three are left out.
+- **Reason:** A payment settles everything that is open, so each line is settled by exactly one payment or refund. That keeps every amount easy to trace and to explain.
+
+## 2026-12-27: Milestones 6 and 7 together
+
+- **Decision:** Explanations, history, demo data, integration log, README and evidence are built together, with one review and one deploy.
+- **Options considered:** Together; separately.
+- **Reason:** Owner's decision, for pace.
+
+## 2026-12-27: Ready-made data (SPEC 13)
+
+- **Decision:** Six customers instead of three. The three from SPEC, plus one corrected and paid, one with a credit waiting, and one cancelled with its refund done. New data can be added next to it at any time.
+- **Options considered:** Six; only the three.
+- **Reason:** Owner's decision. Reviewers see every situation without doing anything.
+
+## 2026-12-27: What the demo reset deletes (SPEC 7 and 13)
+
+- **Decision:** Everything, also customers and policies that people added. A dialog warns first.
+- **Options considered:** Delete everything; keep what people added.
+- **Reason:** Each reviewer starts clean.
+
+## 2026-12-27: Dates of ready-made payments (SPEC 13)
+
+- **Decision:** Our statement shows the date of the story and marks the payment as a demo payment. Stripe shows the day of loading. The README says so.
+- **Options considered:** The date of the story; the day of loading.
+- **Reason:** An old policy must not look as if it was paid today.
+
 ## 2026-12-26: Preview of a correction after cancelling (SPEC 4.7)
 
 - **Decision:** The preview shows each part: what was open before, the corrected charge, and the change in the cancellation credit and fee.

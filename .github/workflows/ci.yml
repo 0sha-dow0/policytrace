@@ -121,6 +121,10 @@ jobs:
       - name: Run the browser tests
         working-directory: frontend
         run: npm run e2e -- --project=chromium
+      # On its own and last, because it deletes everything the other tests created.
+      - name: Run the browser test of the demo reset
+        working-directory: frontend
+        run: npm run e2e -- --project=reset --no-deps
       - name: Show the server logs
         if: failure()
         run: tail -n +1 "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/preview.log"

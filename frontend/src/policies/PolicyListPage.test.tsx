@@ -26,6 +26,15 @@ describe("the broker's policy list", () => {
     expect(screen.getByRole('link', { name: 'New policy' }).getAttribute('href')).toBe('/policies/new')
   })
 
+  it('shows a credit instead of an amount due of zero', async () => {
+    const inCredit = { ...summaryOf(unpaidPolicy), amountDue: '0.00', credit: '25.00' }
+    fakeApi({ [ME]: [json(200, broker)], [LIST]: [json(200, [inCredit])] })
+    renderApp('/')
+
+    const table = await screen.findByRole('table', { name: 'Policies' })
+    expect(within(table).getAllByRole('cell').at(-1)?.textContent).toBe('$25.00 credit')
+  })
+
   it('says what to do first while it is empty', async () => {
     fakeApi({ [ME]: [json(200, broker)], [LIST]: [json(200, [])] })
     renderApp('/')

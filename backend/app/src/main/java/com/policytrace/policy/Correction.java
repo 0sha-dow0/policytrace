@@ -18,7 +18,7 @@ import com.policytrace.pricing.Charge;
  * @param saveInputs saves the corrected values themselves
  * @param post adds the reversal and the new charge to the ledger
  */
-record Correction(EventType type, WithVersion current, LocalDate effectiveDate, Charge oldCharge, Charge newCharge,
+public record Correction(EventType type, WithVersion current, LocalDate effectiveDate, Charge oldCharge, Charge newCharge,
 		BigDecimal difference, String sentence, Map<String, ?> details, String basePriceFormula, Runnable saveInputs,
 		Posting post) {
 

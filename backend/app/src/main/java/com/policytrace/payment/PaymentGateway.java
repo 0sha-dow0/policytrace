@@ -28,6 +28,19 @@ public interface PaymentGateway {
 	/** Asks Stripe for the real state of a refund. */
 	RefundState checkRefund(String refundId);
 
+	/** For demo data: pays with a test card, without the page. Messages about it are OTHER. */
+	Receipt payDemo(BigDecimal amount, TestCard card, String description);
+
+	/** For demo data: sends a part of such a payment back. Messages about it are OTHER. */
+	RefundState refundDemo(String paymentIntentId, BigDecimal amount);
+
+	/** Stripe takes these only in its sandbox. */
+	enum TestCard {
+
+		VISA, MASTERCARD
+
+	}
+
 	/**
 	 * Reads a message from Stripe after checking its signature.
 	 *

@@ -26,7 +26,7 @@ public class RefundViews {
 	}
 
 	public record View(long id, long policyId, BigDecimal amount, RefundStatus status, Instant createdAt,
-			Instant completedAt, List<PartView> parts) {
+			Instant completedAt, List<PartView> parts, boolean demo) {
 	}
 
 	/** @param reason why it failed */
@@ -71,7 +71,8 @@ public class RefundViews {
 					Collectors.mapping(part -> view(part, cards.get(part.getPaymentId())), Collectors.toList())));
 		return found.stream()
 			.map(refund -> new View(refund.getId(), refund.getPolicyId(), refund.getAmount(), refund.getStatus(),
-					refund.getCreatedAt(), refund.getCompletedAt(), ofRefund.getOrDefault(refund.getId(), List.of())))
+					refund.getCreatedAt(), refund.getCompletedAt(), ofRefund.getOrDefault(refund.getId(), List.of()),
+					refund.isDemo()))
 			.toList();
 	}
 

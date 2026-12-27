@@ -9,7 +9,7 @@ import com.policytrace.pricing.AddOn;
 import com.policytrace.pricing.CoverageLimit;
 
 /** What the broker chooses. The same for a price preview and for issuing. */
-record NewPolicy(
+public record NewPolicy(
 
 		@NotNull(message = "Choose a customer.")
 		Long customerId,
@@ -22,7 +22,7 @@ record NewPolicy(
 
 		List<AddOn> addOns) {
 
-	NewPolicy {
+	public NewPolicy {
 		addOns = addOns == null ? List.of() : addOns;
 	}
 

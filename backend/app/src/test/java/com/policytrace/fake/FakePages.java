@@ -7,6 +7,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 
+import io.swagger.v3.oas.annotations.Hidden;
+
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -47,6 +49,7 @@ public class FakePages {
 		return http.build();
 	}
 
+	@Hidden
 	@RestController
 	@RequestMapping("/api/fake/stripe/{sessionId}")
 	static class StripePage {
@@ -135,6 +138,7 @@ public class FakePages {
 
 	}
 
+	@Hidden
 	@RestController
 	@RequestMapping("/api/fake/docusign/{envelopeId}")
 	static class DocusignPage {

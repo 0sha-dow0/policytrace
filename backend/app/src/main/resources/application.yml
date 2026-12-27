@@ -81,6 +81,14 @@ management:
     db:
       enabled: false
 
+springdoc:
+  api-docs:
+    path: /api/docs/openapi
+  swagger-ui:
+    path: /api/docs
+    # Only for reading. The website is the place to try things.
+    supported-submit-methods: []
+
 app:
   url: ${APP_URL:}
   cookie-secure: ${COOKIE_SECURE:true}

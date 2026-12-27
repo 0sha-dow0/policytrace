@@ -50,18 +50,21 @@ class StatementTest {
 				{ "kind": "ENTRY", "id": %d, "date": "2026-07-06", "type": "ENDORSEMENT",
 				  "title": "Hired and non-owned auto", "effectiveDate": "2026-06-15", "amount": "1000.00",
 				  "formula": "$1,825.00 x 200 / 365 days = $1,000.00", "reversesId": null,
-				  "settledBy": { "kind": "PAYMENT", "id": %d }, "reason": null, "balance": "1000.00" }
+				  "settledBy": { "kind": "PAYMENT", "id": %d }, "reason": null, "balance": "1000.00",
+				  "stripeId": null, "demo": false }
 				""".formatted(charge, payment)));
 		assertThat(lines.get(3)).isEqualTo(Story.JSON.readTree("""
 				{ "kind": "PAYMENT", "id": %d, "date": "2026-07-06", "type": null,
 				  "title": "Payment, Visa ending in 4242", "effectiveDate": null, "amount": "-1000.00",
-				  "formula": null, "reversesId": null, "settledBy": null, "reason": null, "balance": "0.00" }
-				""".formatted(payment)));
+				  "formula": null, "reversesId": null, "settledBy": null, "reason": null, "balance": "0.00",
+				  "stripeId": "pi_fake_%d", "demo": false }
+				""".formatted(payment, payment)));
 		assertThat(lines.get(4)).isEqualTo(Story.JSON.readTree("""
 				{ "kind": "ENTRY", "id": %d, "date": "2026-07-06", "type": "REVERSAL",
 				  "title": "Hired and non-owned auto", "effectiveDate": "2026-06-15", "amount": "-1000.00",
 				  "formula": "$1,825.00 x 200 / 365 days = $1,000.00", "reversesId": %d, "settledBy": null,
-				  "reason": "Wrong date entered", "balance": "-1000.00" }
+				  "reason": "Wrong date entered", "balance": "-1000.00",
+				  "stripeId": null, "demo": false }
 				""".formatted(lines.get(4).get("id").longValue(), charge)));
 		assertThat(text(lines.get(5), "effectiveDate")).isEqualTo("2026-06-08");
 	}

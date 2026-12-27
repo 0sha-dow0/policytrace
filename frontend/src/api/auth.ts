@@ -8,6 +8,8 @@ export type User = {
   role: Role
   customerId: number | null
   customerName: string | null
+  /** With demo data that a broker can reset. */
+  demoMode: boolean
 }
 
 export type Credentials = {

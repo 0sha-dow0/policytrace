@@ -58,7 +58,7 @@ public class RefundRequests {
 			return;
 		}
 		Refund refund = refunds.saveAndFlush(new Refund(policyId, amount,
-				lines.stream().map(LedgerEntry::id).collect(Collectors.toSet()), clock.now()));
+				lines.stream().map(LedgerEntry::id).collect(Collectors.toSet()), clock.shownTime()));
 		event(refund, EventType.REFUND_REQUESTED, change);
 	}
 
