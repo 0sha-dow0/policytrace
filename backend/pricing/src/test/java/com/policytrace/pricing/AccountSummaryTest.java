@@ -66,6 +66,26 @@ class AccountSummaryTest {
 		assertUnpaid("0.00");
 	}
 
+	/** What goes back to the customer, whether it is already on its way or not. */
+	@Test
+	void whatIsOwedBackIncludesARefundUnderWay() {
+		assertOwedBack("920.00", line("-920.00", IN_PROGRESS));
+		assertOwedBack("25.00", line("-1000.00", OPEN), line("975.00", OPEN));
+		assertOwedBack("0.00", line("35.00", OPEN));
+		assertOwedBack("0.00");
+	}
+
+	/** Stripe takes no payment under $0.50. */
+	@Test
+	void anAmountDueUnder50CentsIsTooSmallToPay() {
+		assertTooSmall(true, line("0.01", OPEN));
+		assertTooSmall(true, line("0.49", OPEN));
+		assertTooSmall(false, line("0.50", OPEN));
+		assertTooSmall(false, line("-0.03", OPEN));
+		assertTooSmall(false, line("0.03", IN_PROGRESS));
+		assertTooSmall(false);
+	}
+
 	@Test
 	void afterTheRefundNothingIsOpen() {
 		AccountSummary summary = AccountSummary.of(
@@ -97,6 +117,14 @@ class AccountSummaryTest {
 
 	private static void assertUnpaid(String unpaid, Line... lines) {
 		assertEquals(money(unpaid), AccountSummary.of(List.of(lines), money("0.00"), money("0.00")).unpaid());
+	}
+
+	private static void assertOwedBack(String owedBack, Line... lines) {
+		assertEquals(money(owedBack), AccountSummary.of(List.of(lines), money("0.00"), money("0.00")).owedBack());
+	}
+
+	private static void assertTooSmall(boolean tooSmall, Line... lines) {
+		assertEquals(tooSmall, AccountSummary.of(List.of(lines), money("0.00"), money("0.00")).tooSmallToPay());
 	}
 
 	private static void assertSummary(AccountSummary summary, String balance, String open, String inProgress) {

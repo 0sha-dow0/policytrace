@@ -47,7 +47,7 @@ public class Signature {
 	}
 
 	/** Also after the customer declined, because they can change their mind. */
-	boolean isOpen() {
+	public boolean isOpen() {
 		return status == SignatureStatus.PENDING || status == SignatureStatus.DECLINED;
 	}
 
@@ -71,7 +71,7 @@ public class Signature {
 		status = SignatureStatus.DECLINED;
 	}
 
-	/** The policy was withdrawn, so nobody has to sign any more. A signature that was given stays what it is. */
+	/** The document was withdrawn or replaced, so nobody has to sign it any more. A given signature stays. */
 	void closeUnlessSigned() {
 		if (status != SignatureStatus.SIGNED) {
 			status = SignatureStatus.CLOSED;

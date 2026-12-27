@@ -24,6 +24,9 @@ public class Document {
 	@Column(nullable = false)
 	private Long eventId;
 
+	/** The one coverage it is about. Empty for a document about the whole policy. */
+	private Long coverageId;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private DocumentType type;
@@ -39,7 +42,13 @@ public class Document {
 
 	/** @param content one page of HTML, with every name escaped */
 	public Document(long policyId, long eventId, DocumentType type, String title, String content) {
+		this(policyId, null, eventId, type, title, content);
+	}
+
+	/** @param coverageId when it is about one coverage, otherwise null */
+	public Document(long policyId, Long coverageId, long eventId, DocumentType type, String title, String content) {
 		this.policyId = policyId;
+		this.coverageId = coverageId;
 		this.eventId = eventId;
 		this.type = type;
 		this.title = title;
@@ -52,6 +61,10 @@ public class Document {
 
 	public Long getPolicyId() {
 		return policyId;
+	}
+
+	public Long getCoverageId() {
+		return coverageId;
 	}
 
 	public DocumentType getType() {

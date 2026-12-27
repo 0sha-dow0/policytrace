@@ -47,6 +47,11 @@ public class UserAccount {
 		return email;
 	}
 
+	/** When the email of the customer was wrong. It is also their login. */
+	public void setEmail(String email) {
+		this.email = email;
+	}
+
 	public String getPasswordHash() {
 		return passwordHash;
 	}

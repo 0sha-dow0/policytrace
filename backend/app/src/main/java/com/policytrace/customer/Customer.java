@@ -11,10 +11,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import com.policytrace.pricing.BusinessType;
 
 @Entity
 @Table(name = "customers")
+// Two corrections can save the same customer at once, one the name and one the sales. Each writes only its own.
+@DynamicUpdate
 public class Customer {
 
 	@Id
@@ -41,6 +45,17 @@ public class Customer {
 		this.businessName = businessName;
 		this.businessType = businessType;
 		this.annualSales = annualSales;
+		this.contactEmail = contactEmail;
+	}
+
+	/** From a price correction of a policy, so the next policy starts right. */
+	public void correctPriceInputs(BigDecimal annualSales, BusinessType businessType) {
+		this.annualSales = annualSales;
+		this.businessType = businessType;
+	}
+
+	void correct(String businessName, String contactEmail) {
+		this.businessName = businessName;
 		this.contactEmail = contactEmail;
 	}
 

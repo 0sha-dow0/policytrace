@@ -374,7 +374,7 @@ class PaymentConcurrencyTest {
 		assertThat(page.get("version").longValue()).isEqualTo(2);
 		assertThat(page.get("payments")).extracting(row -> row.get("status").stringValue()).containsExactly("SUCCEEDED");
 		assertThat(page.get("account").toString())
-			.isEqualTo("{\"amountDue\":\"0.00\",\"credit\":\"0.00\",\"inProgress\":\"0.00\"}");
+			.isEqualTo("{\"amountDue\":\"0.00\",\"credit\":\"0.00\",\"inProgress\":\"0.00\",\"tooSmallToPay\":false}");
 		assertThat(events(story, "PAID")).isEqualTo(1);
 	}
 

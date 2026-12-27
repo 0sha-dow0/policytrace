@@ -167,19 +167,28 @@ public class SigningService {
 				throw ApiException.notPossibleNow(whyNot(signature.getStatus()));
 			}
 			long event = events.byPerson(policy.getId(), EventType.SIGNED_ON_PAPER, broker.id(), reason, Map.of());
-			signed(policy, signature, SigningMethod.PAPER, clock.now(), event);
+			signed(policy, documentId, SigningMethod.PAPER, clock.now(), event);
 			return views.page(policy);
 		});
 	}
 
 	/**
-	 * Part of withdrawing a policy.
+	 * Part of withdrawing a policy, or of replacing its documents.
 	 *
 	 * @return the envelopes the customer could still sign, to cancel afterwards
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public List<String> closeSignatures(long policyId) {
-		List<Signature> all = signatures.ofPolicy(policyId);
+		return close(signatures.ofPolicy(policyId));
+	}
+
+	/** The same for one added coverage. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public List<String> closeSignaturesOfCoverage(long coverageId) {
+		return close(signatures.ofCoverage(coverageId));
+	}
+
+	private static List<String> close(List<Signature> all) {
 		List<String> waiting = all.stream()
 			.filter(signature -> signature.getStatus() == SignatureStatus.PENDING)
 			.map(Signature::getEnvelopeId)
@@ -211,7 +220,7 @@ public class SigningService {
 			if (state.status() == State.Status.SIGNED) {
 				long event = events.byPerson(policyId, EventType.SIGNED, signer, null, Map.of("service",
 						IntegrationLog.DOCUSIGN, "envelope", envelope, "signedAt", state.signedAt().toString()));
-				signed(policy, signature, SigningMethod.DOCUSIGN, state.signedAt(), event);
+				signed(policy, documentId, SigningMethod.DOCUSIGN, state.signedAt(), event);
 			}
 			else if (state.status() == State.Status.DECLINED) {
 				events.byPerson(policyId, EventType.SIGNATURE_DECLINED, signer, null,
@@ -221,9 +230,14 @@ public class SigningService {
 		});
 	}
 
-	/** The same for DocuSign and paper: the coverages are confirmed, charged, and the customer can pay. */
-	private void signed(Policy policy, Signature signature, SigningMethod method, Instant when, long event) {
-		signature.signed(method, when);
+	/** The same for DocuSign and paper: what the document is about is confirmed, charged, and can be paid. */
+	private void signed(Policy policy, long documentId, SigningMethod method, Instant when, long event) {
+		signature(documentId).signed(method, when);
+		Long added = documents.findById(documentId).orElseThrow().getCoverageId();
+		if (added != null) {
+			charges.confirmAndChargeAdded(policy, added, event);
+			return;
+		}
 		policy.signed();
 		charges.confirmAndCharge(policy, event);
 	}
@@ -250,7 +264,7 @@ public class SigningService {
 
 	private static String whyNot(SignatureStatus status) {
 		return status == SignatureStatus.SIGNED ? "This document is already signed."
-				: "This document needs no signature any more, because the policy was withdrawn.";
+				: "This document needs no signature any more, because it was withdrawn or replaced.";
 	}
 
 }

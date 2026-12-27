@@ -18,6 +18,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.policytrace.IntegrationTest;
+import com.policytrace.policy.Statements;
+import com.policytrace.policy.Statements.Line;
+import com.policytrace.policy.Statements.Statement;
 import com.policytrace.pricing.AccountSummary;
 import com.policytrace.pricing.AddOn;
 import com.policytrace.pricing.Cancellation;
@@ -26,6 +29,7 @@ import com.policytrace.pricing.Cancellation.Covered;
 import com.policytrace.pricing.CancelledBy;
 import com.policytrace.pricing.Charge;
 import com.policytrace.pricing.DateCorrection;
+import com.policytrace.pricing.PriceCorrection;
 import com.policytrace.pricing.Proration;
 
 /**
@@ -38,10 +42,13 @@ class LedgerRandomTest {
 	/** Policy 1 uses this seed, policy 2 the next one, and so on. To replay one policy, put its seed here. */
 	private static final long FIRST_SEED = 20_260_615;
 
-	private static final int POLICIES = 100;
+	private static final int POLICIES = 200;
 
 	@Autowired
 	Ledger ledger;
+
+	@Autowired
+	Statements statements;
 
 	@Autowired
 	TransactionTemplate transaction;
@@ -71,7 +78,7 @@ class LedgerRandomTest {
 
 		final long id;
 
-		final BigDecimal yearlyPrice;
+		BigDecimal yearlyPrice;
 
 		long version;
 
@@ -110,9 +117,10 @@ class LedgerRandomTest {
 		void live() {
 			add("GENERAL_LIABILITY", new BigDecimal("3650.00"), YEAR_2026.start(), EntryType.PREMIUM);
 			for (int steps = 5 + random.nextInt(10); steps > 0; steps--) {
-				switch (random.nextInt(4)) {
+				switch (random.nextInt(5)) {
 					case 0 -> addNext();
 					case 1 -> settle();
+					case 2 -> correctPrice();
 					default -> correct();
 				}
 			}
@@ -160,6 +168,21 @@ class LedgerRandomTest {
 				ledger.correctDate(policy.id, cover.version, policy.event("DATE_CORRECTED"), correction, TODAY);
 			});
 			cover.from = newDate;
+			check();
+		}
+
+		/** The sales, the business type or the limit were wrong, so the main cover costs something else. */
+		void correctPrice() {
+			Cover main = covers.getFirst();
+			BigDecimal newPrice = BigDecimal.valueOf(50 + random.nextInt(2_000_000), 2);
+			transaction.executeWithoutResult(status -> {
+				jdbc.sql("update coverages set annual_price = ? where id = ?").params(newPrice, main.id).update();
+				main.version = policy.version(main.id, main.from);
+				ledger.correctPrice(policy.id, main.version, policy.event("PRICE_CORRECTED"),
+						PriceCorrection.of(ledger.latestCharge(main.id).orElseThrow().charge(), newPrice, YEAR_2026),
+						TODAY);
+			});
+			main.yearlyPrice = newPrice;
 			check();
 		}
 
@@ -223,6 +246,19 @@ class LedgerRandomTest {
 			assertThat(summary.inProgress()).as("in progress").isEqualByComparingTo(moneyUnderWay);
 			assertThat(summary.open()).as("open")
 				.isEqualByComparingTo(expected.subtract(moneyReceived).subtract(moneyUnderWay));
+			checkStatement(summary.balance());
+		}
+
+		/** The statement adds up line by line, and ends at the balance of the account. */
+		void checkStatement(BigDecimal balance) {
+			Statement statement = statements.of(policy.id);
+			BigDecimal sum = BigDecimal.ZERO;
+			for (Line line : statement.lines()) {
+				sum = sum.add(line.amount());
+				assertThat(line.balance()).as("balance after each line").isEqualByComparingTo(sum);
+			}
+			assertThat(sum).as("last line").isEqualByComparingTo(balance);
+			assertThat(statement.balance()).as("balance of the statement").isEqualTo(balance);
 		}
 
 		/** A second opinion on the price for the current date, in whole cents and without the pricing module. */

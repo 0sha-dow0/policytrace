@@ -76,7 +76,7 @@ class CustomerService {
 		}
 	}
 
-	private static ApiException emailTaken() {
+	static ApiException emailTaken() {
 		return new ApiException(HttpStatus.CONFLICT, "EMAIL_TAKEN", "This email already has a login.",
 				Map.of("contactEmail", "This email already has a login."));
 	}

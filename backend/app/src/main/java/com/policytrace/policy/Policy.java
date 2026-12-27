@@ -2,6 +2,7 @@ package com.policytrace.policy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.stream.Stream;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -70,7 +71,10 @@ public class Policy {
 	@Column(nullable = false)
 	private BigDecimal limitFactor;
 
-	/** Goes up by itself with every change to this row. */
+	/** Only on a cancelled policy. */
+	private LocalDate cancelledOn;
+
+	/** Goes up by itself with every change to this row. See {@link Policies#newVersion} for all other changes. */
 	@Version
 	@Column(nullable = false)
 	private long version;
@@ -109,6 +113,24 @@ public class Policy {
 		if (status == PolicyStatus.AWAITING_PAYMENT) {
 			status = PolicyStatus.ACTIVE;
 		}
+	}
+
+	/** @throws ApiException when a coverage cannot start on this day */
+	void checkInTerm(LocalDate date) {
+		if (!term().covers(date)) {
+			throw ApiException.invalid("effectiveDate", "Choose a date from " + Wording.date(startDate) + " to "
+					+ Wording.date(endDate.minusDays(1)) + ".");
+		}
+	}
+
+	/** The broker corrected the sales, the business type or the limit. */
+	void correctPrice(BasePremium base, BusinessType type, CoverageLimit limit) {
+		annualSales = base.annualSales();
+		ratePerThousand = base.ratePerThousand();
+		limitFactor = base.limitFactor();
+		baseAnnualPrice = base.yearlyPrice();
+		businessType = type;
+		limitAmount = limit.amount();
 	}
 
 	void withdraw() {
@@ -161,6 +183,22 @@ public class Policy {
 
 	public BigDecimal getLimitAmount() {
 		return limitAmount;
+	}
+
+	CoverageLimit limit() {
+		return Stream.of(CoverageLimit.values())
+			.filter(limit -> limit.amount().compareTo(limitAmount) == 0)
+			.findFirst()
+			.orElseThrow();
+	}
+
+	public BusinessType getBusinessType() {
+		return businessType;
+	}
+
+	/** Null as long as the policy is not cancelled. */
+	public LocalDate getCancelledOn() {
+		return cancelledOn;
 	}
 
 	public long getVersion() {

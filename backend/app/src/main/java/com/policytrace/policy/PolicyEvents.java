@@ -1,6 +1,8 @@
 package com.policytrace.policy;
 
+import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -16,6 +18,10 @@ import com.policytrace.BusinessClock;
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
 public class PolicyEvents {
+
+	/** @param sentence what the customer reads */
+	public record Corrected(LocalDate recordedOn, String sentence) {
+	}
 
 	private final JdbcClient jdbc;
 
@@ -37,6 +43,15 @@ public class PolicyEvents {
 	/** @param service a tag such as service:stripe */
 	public long byService(long policyId, EventType type, String service, String reason, Map<String, ?> details) {
 		return insert(policyId, type, null, service, reason, details);
+	}
+
+	/** The corrections of dates and prices, newest first, each with the sentence saved when it was made. */
+	List<Corrected> corrections(long policyId) {
+		return jdbc.sql("""
+				select recorded_on, details ->> 'sentence' as sentence from policy_events
+				where policy_id = ? and type in ('DATE_CORRECTED', 'PRICE_CORRECTED')
+				order by id desc
+				""").param(policyId).query(Corrected.class).list();
 	}
 
 	private long insert(long policyId, EventType type, Long userId, String service, String reason,
