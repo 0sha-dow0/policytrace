@@ -109,13 +109,16 @@ public class RefundService {
 		this.clock = clock;
 	}
 
-	/** The broker gives the whole open credit back now, instead of leaving it for the next bill. */
+	/**
+	 * The broker gives the whole open credit back now, instead of leaving it for the next bill. On a cancelled policy
+	 * this is for a refund that failed, so the customer can choose another card.
+	 */
 	PolicyPage approveCredit(AppUser broker, long policyId, long version, RequestKey key) {
 		return keys.once(key, HttpStatus.OK, PolicyPage.class, () -> {
 			Policy policy = policies.lock(broker, policyId);
 			policy.checkVersion(version);
-			if (policy.getStatus() != PolicyStatus.ACTIVE) {
-				throw ApiException.notPossibleNow("Only the credit of an active policy can be refunded this way.");
+			if (policy.getStatus() != PolicyStatus.ACTIVE && policy.getStatus() != PolicyStatus.CANCELLED) {
+				throw ApiException.notPossibleNow("Only the credit of an active or cancelled policy can be refunded.");
 			}
 			requests.checkNoneIsBeingSent(policyId);
 			if (ledger.summary(policyId).credit().signum() == 0) {

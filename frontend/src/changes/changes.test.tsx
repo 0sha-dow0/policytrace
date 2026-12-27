@@ -404,4 +404,22 @@ describe('refunding a credit', () => {
     expect(api.calls.find((call) => call.path.endsWith('/credit-refund'))?.body).toEqual({ version: 5 })
     expect(screen.getByRole('table', { name: 'Refunds' }).textContent).toContain('Waiting for a card')
   })
+
+  it('starts a new refund after one failed on a cancelled policy, so the customer can choose another card', async () => {
+    const failed = aRefund({ status: 'FAILED', completedAt: '2026-12-26T18:06:00Z' })
+    const stuck = { ...cancelledPolicy, account: { ...credit, credit: '1242.00' }, refunds: [failed] }
+    const waiting = { ...cancelledPolicy, refunds: [aRefund({ id: 2 }), failed] }
+    const api = await openPolicy({
+      [POLICY]: [json(200, stuck), json(200, waiting)],
+      'POST /api/policies/1/credit-refund': [json(200, waiting)],
+    })
+
+    press('Refund credit')
+    expect(dialog().getByText(/another card than last time/).textContent).not.toContain('next bill')
+    fireEvent.click(confirmButton('Refund $1,242.00'))
+
+    expect(await screen.findByRole('heading', { name: 'Waiting for the customer to choose a card' })).toBeTruthy()
+    expect(api.calls.find((call) => call.path.endsWith('/credit-refund'))?.body).toEqual({ version: 4 })
+    expect(screen.queryByRole('button', { name: 'Refund credit' })).toBeNull()
+  })
 })
