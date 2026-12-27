@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import Typography from '@mui/material/Typography'
 import { useNavigationType } from 'react-router'
 
@@ -10,7 +10,8 @@ export function PageHeading({ title, children }: { title: string; children: Reac
   const heading = useRef<HTMLHeadingElement>(null)
   const arrivedInsideApp = useNavigationType() !== 'POP'
 
-  useEffect(() => {
+  // Together with the new page, not a moment later: in between, nothing would have the focus.
+  useLayoutEffect(() => {
     if (arrivedInsideApp) {
       heading.current?.focus()
     }

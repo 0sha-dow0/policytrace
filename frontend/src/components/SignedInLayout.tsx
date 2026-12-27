@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -17,6 +17,7 @@ import { errorMessage } from './errorMessage'
 import { Logo } from './Logo'
 import { Notices } from './Notices'
 import { RetryAlert } from './RetryAlert'
+import { useKeepFocus } from './useKeepFocus'
 import { WakingMessage } from './WakingMessage'
 
 const ROLES: Record<Role, { name: string; color: string }> = {
@@ -31,9 +32,11 @@ export function SignedInLayout({ children }: { children: ReactNode }) {
   const logOut = useLogOut()
   const serverSlept = logOut.error instanceof ServerAsleepError
   const wakingServer = useIsWaking(logOut)
+  const page = useRef<HTMLDivElement>(null)
+  useKeepFocus(page)
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
+    <Box ref={page} sx={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <Box component="header" sx={{ borderBottom: 1, borderColor: 'divider' }}>
         <Container
           sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2, rowGap: 1, py: 1.5 }}

@@ -15,6 +15,7 @@ type Decision = {
   /** What the broker was looking at when they decided, not a newer version that arrives meanwhile. */
   version: number
   path: string
+  openedBy: HTMLElement
 }
 
 type Props = {
@@ -33,8 +34,8 @@ export function BrokerActions({ policy, focusAfterChange }: Props) {
 
   const refresh = useSignatureRefresh(policy)
 
-  const decide = (type: Decision['type'], path: string) => {
-    setDecision({ type, version: policy.version, path })
+  const decide = (type: Decision['type'], path: string, openedBy: HTMLElement) => {
+    setDecision({ type, version: policy.version, path, openedBy })
     setOpen(true)
   }
 
@@ -50,13 +51,18 @@ export function BrokerActions({ policy, focusAfterChange }: Props) {
               </Button>
               <Button
                 variant="outlined"
-                onClick={() => decide('paper-signature', `/documents/${toSign.id}/paper-signature`)}
+                onClick={(event) =>
+                  decide('paper-signature', `/documents/${toSign.id}/paper-signature`, event.currentTarget)
+                }
               >
                 Record a paper signature
               </Button>
             </>
           )}
-          <Button variant="outlined" onClick={() => decide('withdraw', `/policies/${policy.id}/withdraw`)}>
+          <Button
+            variant="outlined"
+            onClick={(event) => decide('withdraw', `/policies/${policy.id}/withdraw`, event.currentTarget)}
+          >
             Withdraw policy
           </Button>
         </Box>

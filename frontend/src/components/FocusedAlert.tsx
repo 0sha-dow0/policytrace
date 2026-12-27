@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import Alert, { type AlertProps } from '@mui/material/Alert'
 
 /**
@@ -7,6 +7,6 @@ import Alert, { type AlertProps } from '@mui/material/Alert'
  */
 export function FocusedAlert(props: AlertProps) {
   const alert = useRef<HTMLDivElement>(null)
-  useEffect(() => alert.current?.focus(), [])
+  useLayoutEffect(() => alert.current?.focus(), [])
   return <Alert ref={alert} tabIndex={-1} {...props} />
 }

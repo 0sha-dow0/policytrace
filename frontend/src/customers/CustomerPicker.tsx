@@ -26,17 +26,27 @@ export function CustomerPicker({ customer, onChange, error, disabled }: Props) {
   const customers = useQuery(customersQuery)
   const [creating, setCreating] = useState(false)
   const [justCreated, setJustCreated] = useState<Customer | null>(null)
+  const [leftForm, setLeftForm] = useState(false)
 
   return (
     <QueryContent query={customers}>
       {(list) =>
         creating || list.length === 0 ? (
           <NewCustomerForm
-            onCancel={list.length > 0 ? () => setCreating(false) : undefined}
+            autoFocus={creating}
+            onCancel={
+              list.length > 0
+                ? () => {
+                    setCreating(false)
+                    setLeftForm(true)
+                  }
+                : undefined
+            }
             onCreated={(created) => {
               onChange(created)
               setJustCreated(created)
               setCreating(false)
+              setLeftForm(true)
             }}
           />
         ) : (
@@ -54,7 +64,7 @@ export function CustomerPicker({ customer, onChange, error, disabled }: Props) {
               error={error}
               disabled={disabled}
               // Continue here after creating a customer or going back to the list.
-              autoFocus={justCreated !== null && justCreated.id === customer?.id}
+              autoFocus={leftForm}
             />
             <Button
               variant="outlined"

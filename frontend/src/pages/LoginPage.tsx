@@ -1,4 +1,4 @@
-import { useEffect, useRef, type FormEvent } from 'react'
+import { useLayoutEffect, useRef, type FormEvent } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -73,7 +73,7 @@ function LoginForm() {
   const busy = logIn.isPending || wakingServer
   const fields = logIn.error instanceof ApiError ? logIn.error.fields : {}
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (busy || !logIn.error) {
       return
     }
