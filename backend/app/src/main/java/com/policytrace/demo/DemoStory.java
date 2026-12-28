@@ -30,7 +30,7 @@ import com.policytrace.pricing.Term;
 import com.policytrace.pricing.Total;
 
 /**
- * One ready-made customer, and what happened on which day (SPEC 13).
+ * One ready-made customer, and what happened on which day.
  *
  * @param addOns on the policy from the start
  */

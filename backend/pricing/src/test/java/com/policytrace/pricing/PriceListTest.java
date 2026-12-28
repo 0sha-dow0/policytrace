@@ -7,7 +7,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
-/** The price list of SPEC 3, written out in full. Changing, adding or removing a price fails here. */
+/** The price list, written out in full. Changing, adding or removing a price fails here. */
 class PriceListTest {
 
 	@Test

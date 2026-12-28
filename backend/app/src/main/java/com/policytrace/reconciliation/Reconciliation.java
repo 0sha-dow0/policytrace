@@ -16,7 +16,7 @@ import com.policytrace.payment.PaymentStatus;
 import com.policytrace.reconciliation.OurRecords.OurPayment;
 import com.policytrace.refund.RefundService;
 
-/** Compares our payments and refunds with Stripe (SPEC 9). It never writes to the ledger. */
+/** Compares our payments and refunds with Stripe. It never writes to the ledger. */
 @Service
 class Reconciliation {
 

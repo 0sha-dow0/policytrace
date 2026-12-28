@@ -122,7 +122,6 @@ class WithdrawTest {
 		assertThat(story.payment(payment).get("url").isNull()).isTrue();
 	}
 
-	/** SPEC 9, rule 3. */
 	@Test
 	void aCustomerWhoPaidAMomentAgoKeepsThePolicy() {
 		Story story = new Story(port).issued().signed(docusign);
@@ -138,7 +137,6 @@ class WithdrawTest {
 		error(story.withdraw(page.get("version").longValue()), 409, "NOT_POSSIBLE_NOW");
 	}
 
-	/** SPEC 9, rule 4. */
 	@Test
 	void whenStripeDoesNotAnswerNothingChanges() {
 		Story story = new Story(port).issued().signed(docusign);

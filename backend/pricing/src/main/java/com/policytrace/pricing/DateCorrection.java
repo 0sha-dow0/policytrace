@@ -3,7 +3,7 @@ package com.policytrace.pricing;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Changing the date a coverage took effect: take back the latest charge, then charge again (SPEC 4.4). */
+/** Changing the date a coverage took effect: take back the latest charge, then charge again. */
 public record DateCorrection(Charge reversal, Charge rebill, BigDecimal difference) {
 
 	public DateCorrection {

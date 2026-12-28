@@ -117,7 +117,7 @@ class PaymentTest {
 			.list()).containsExactly("PAID service:stripe");
 	}
 
-	/** SPEC 17: the same Stripe message sent 5 times is 1 payment. */
+	/** The same Stripe message sent 5 times is 1 payment. */
 	@Test
 	void theSameMessageFiveTimesAndTheReturnAreOnePayment() {
 		long payment = story.pressPay();

@@ -31,7 +31,7 @@ import com.policytrace.fake.FakeStripe;
 import com.policytrace.refund.RefundStory;
 import com.policytrace.signing.SigningGateway.State;
 
-/** Cancelling through the API, up to the money at the fake Stripe (SPEC 4.6). */
+/** Cancelling through the API, up to the money at the fake Stripe. */
 @InJuly2026
 class CancelPolicyTest {
 

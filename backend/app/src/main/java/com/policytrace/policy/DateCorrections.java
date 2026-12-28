@@ -12,7 +12,7 @@ import com.policytrace.pricing.Charge;
 import com.policytrace.pricing.DateCorrection;
 import com.policytrace.web.ApiException;
 
-/** Works out what happens when an added coverage started on another day (SPEC 4.4). */
+/** Works out what happens when an added coverage started on another day. */
 @Component
 public class DateCorrections {
 

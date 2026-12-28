@@ -15,16 +15,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** SPEC 4.4: take back the latest charge, then charge again for the right date. */
+/** Take back the latest charge, then charge again for the right date. */
 class DateCorrectionTest {
 
 	@ParameterizedTest(name = "{0} a year, from {1} to {2}: {5}")
 	@CsvSource(textBlock = """
-			# SPEC 4.4 and 15
+			# Reference examples
 			1825.00, 2026-06-15, 2026-06-08, -1000.00, 1035.00, 35.00
 			1200.00, 2026-06-15, 2026-06-08, -657.53, 680.55, 23.02
 			1200.00, 2026-06-15, 2026-06-20, -657.53, 641.10, -16.43
-			# The other dates of SPEC 15
+			# Other dates
 			1825.00, 2026-06-15, 2026-06-20, -1000.00, 975.00, -25.00
 			1825.00, 2026-06-15, 2026-06-10, -1000.00, 1025.00, 25.00
 			# To the first and the last covered day

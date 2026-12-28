@@ -15,12 +15,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** SPEC 4.1: yearly price x days / days in term, rounded once. */
+/** Yearly price x days / days in term, rounded once. */
 class ProrationTest {
 
 	@ParameterizedTest(name = "{0} from {2}: {3} of {4} days is {5}")
 	@CsvSource(textBlock = """
-			# SPEC 15
+			# Reference examples
 			1825.00, 2026-01-01, 2026-06-15, 200, 365, 1000.00
 			1825.00, 2026-01-01, 2026-06-08, 207, 365, 1035.00
 			1825.00, 2026-01-01, 2026-06-20, 195, 365, 975.00
@@ -32,7 +32,7 @@ class ProrationTest {
 			1200.00, 2026-01-01, 2026-06-20, 195, 365, 641.10
 			1200.00, 2026-01-01, 2026-12-31, 1, 365, 3.29
 			1200.00, 2027-06-01, 2027-12-01, 183, 366, 600.00
-			# SPEC 4.6, the parts of the cancellation
+			# The parts of the cancellation
 			3650.00, 2026-01-01, 2026-10-01, 92, 365, 920.00
 			1825.00, 2026-01-01, 2026-10-01, 92, 365, 460.00
 			# A full year is the full price, whether it has 365 or 366 days

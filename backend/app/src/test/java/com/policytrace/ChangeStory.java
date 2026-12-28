@@ -9,7 +9,7 @@ import com.policytrace.fake.FakeStripe;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** A policy for Jan 1, 2026 to Jan 1, 2027, like the examples in SPEC, and what a broker can change on it. */
+/** A policy for Jan 1, 2026 to Jan 1, 2027, like the examples in the README, and what a broker can change on it. */
 public class ChangeStory extends Story {
 
 	public static final String AUTO = "HIRED_AUTO";

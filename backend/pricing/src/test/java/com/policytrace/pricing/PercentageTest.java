@@ -14,7 +14,7 @@ class PercentageTest {
 
 	@ParameterizedTest(name = "{0}% of {1} is {2}")
 	@CsvSource(textBlock = """
-			# SPEC 4.6
+			# The cancellation fee
 			10, 1380.00, 138.00
 			# Exactly half a cent goes up: 138.005 and 0.005
 			10, 1380.05, 138.01

@@ -33,7 +33,7 @@ import com.policytrace.fake.FakeStripe;
 import com.policytrace.fake.FakeStripe.SignedMessage;
 import com.policytrace.payment.PaymentGateway.RefundState;
 
-/** Sending money back, one step after the other (SPEC 4.8). RefundConcurrencyTest has the same at the same moment. */
+/** Sending money back, one step after the other. RefundConcurrencyTest has the same at the same moment. */
 @InJuly2026
 class RefundTest {
 

@@ -12,7 +12,7 @@ import com.policytrace.pricing.Cancellation.CoverageCredit;
 import com.policytrace.pricing.Cancellation.Covered;
 
 /**
- * A made-up policy that lives through SPEC 4.3 to 4.6, one random step at a time. It plays the part of the ledger,
+ * A made-up policy that lives through charges, corrections and cancelling, one random step at a time. It plays the part of the ledger,
  * and every amount comes from the pricing classes. It writes down each step, so a person can redo a failed case by
  * hand. The same seed always gives the same history.
  */
@@ -280,7 +280,7 @@ final class PolicyHistory {
 		refund = null;
 	}
 
-	/** Before a change, an open payment page and a refund without a card are closed (SPEC 4.8 and 9). */
+	/** Before a change, an open payment page and a refund without a card are closed. */
 	private void closeWhatIsWaiting() {
 		if (payment != null && random.nextInt(4) == 0) {
 			tell("The customer already paid, so that is recorded before the change");

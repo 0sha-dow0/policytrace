@@ -19,7 +19,7 @@ import com.policytrace.pricing.AccountSummary.LineState;
 import com.policytrace.pricing.Cancellation.Covered;
 import com.policytrace.pricing.Cancellation.CoverageCredit;
 
-/** SPEC 4.6: the unused days go back to the customer, minus the fee when the customer asked. */
+/** The unused days go back to the customer, minus the fee when the customer asked. */
 class CancellationTest {
 
 	private static final Covered BASE = new Covered(1, money("3650.00"), day("2026-01-01"));

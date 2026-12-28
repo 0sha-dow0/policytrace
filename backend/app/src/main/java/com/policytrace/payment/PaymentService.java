@@ -262,7 +262,7 @@ public class PaymentService {
 	}
 
 	/**
-	 * To call before any change to what the customer owes, so nobody pays an old amount (SPEC 9). Asks Stripe, so
+	 * To call before any change to what the customer owes, so nobody pays an old amount. Asks Stripe, so
 	 * no transaction may be open. Afterwards, call {@link #checkNoOpenPage} inside the change.
 	 *
 	 * @param reason what the customer reads about the closed page

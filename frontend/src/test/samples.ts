@@ -8,7 +8,7 @@ import type { Refund } from '../refunds/refunds'
 import type { Explanation } from '../explain/explanations'
 import type { Statement } from '../statement/statement'
 
-/** Answers as docs/contracts/m3.md and m4-5.md describe them. All made up. */
+/** Answers like the ones the server gives. All made up. */
 
 export const diner: Customer = {
   id: 2,

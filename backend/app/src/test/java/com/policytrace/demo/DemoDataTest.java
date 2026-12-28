@@ -46,7 +46,7 @@ import com.policytrace.fake.FakeStripe.SignedMessage;
 import com.policytrace.integrationlog.IntegrationLog;
 import com.policytrace.integrationlog.ServiceUnavailableException;
 
-/** The six customers of SPEC 13, over real HTTP. */
+/** The six ready-made customers, over real HTTP. */
 @DemoTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DemoDataTest {
@@ -144,7 +144,7 @@ class DemoDataTest {
 			.containsExactly("$1,825.00 x 200 / 365 days = $1,000.00", "$1,825.00 x 207 / 365 days = $1,035.00");
 	}
 
-	/** SPEC 9: the $35.00 are paid on the page, and the credit of Corner Flowers goes back to the card. */
+	/** The $35.00 are paid on the page, and the credit of Corner Flowers goes back to the card. */
 	@Test
 	void theComparisonWithStripeShowsNoDifference() {
 		reset();

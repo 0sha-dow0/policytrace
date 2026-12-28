@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import com.policytrace.pricing.AccountSummary.Line;
 import com.policytrace.pricing.AccountSummary.LineState;
 
-/** SPEC 4.2 and 4.3: balance, open lines and lines in progress. */
+/** Balance, open lines and lines in progress. */
 class AccountSummaryTest {
 
 	@Test
@@ -22,7 +22,7 @@ class AccountSummaryTest {
 		assertSummary(AccountSummary.of(List.of(), money("0"), money("0")), "0.00", "0.00", "0.00");
 	}
 
-	/** SPEC 4.4: $1,000.00 paid, then corrected from Jun 15 to Jun 8. */
+	/** $1,000.00 paid, then corrected from Jun 15 to Jun 8. */
 	@Test
 	void theDebriefScenarioLeaves35DollarsDue() {
 		AccountSummary summary = AccountSummary.of(List.of(line("3650.00", SETTLED), line("1000.00", SETTLED),
@@ -33,7 +33,7 @@ class AccountSummaryTest {
 		assertEquals(money("0.00"), summary.credit());
 	}
 
-	/** SPEC 15: cancelled Oct 1 by the insurer with $35 unpaid. */
+	/** Cancelled Oct 1 by the insurer with $35 unpaid. */
 	@Test
 	void unpaidLinesAreNettedWithTheCancellation() {
 		AccountSummary summary = AccountSummary.of(

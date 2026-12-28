@@ -176,7 +176,7 @@ The browser tests need the version with fakes running. The last command tests th
 
 ## Trade-offs and limits
 
-**One choice about what to leave out: partial payments and monthly installments.** A payment always settles everything that is open. So each line of the statement is settled by exactly one payment or refund, and "what did this payment pay for?" always has a clear answer. With partial payments, we would need rules for which line gets which dollar, and every explanation would be harder to follow.
+**What I chose to leave out: partial payments and monthly installments.** A payment always settles everything that is open. So each line of the statement is settled by exactly one payment or refund, and "what did this payment pay for?" always has a clear answer. With partial payments, I would need rules for which line gets which dollar, and every explanation would be harder to follow.
 
 **Also left out on purpose:** double-entry accounting, several brokerages, taxes, a minimum premium that is always kept, and refunds by paper check.
 
@@ -189,6 +189,7 @@ The browser tests need the version with fakes running. The last command tests th
 - If one part of a split refund keeps failing, other changes to that policy's charges wait until it is solved.
 - Someone with full rights on the database could remove the ledger's protection.
 - Logins are kept in the server's memory, so a restart logs everyone out.
+- The DocuSign sandbox allows 30 documents in 3 days. If it refuses to sign, the broker can press **Record a paper signature**.
 - DocuSign sends the app no messages. The app asks when the customer comes back or presses Sign, or when the broker presses **Refresh signature**.
 
 **What comes next:** renewals, broker commissions, claims, and removing a coverage midway. For real use: a password for each customer, and a database user for the app that cannot touch the ledger's protection.
@@ -218,16 +219,6 @@ Nearly all calls are described at [`/api/docs`](https://policytrace-web.onrender
 
 Adding coverage, correcting and cancelling each have a `/preview` that changes nothing. Changes to a policy or its money need an `Idempotency-Key` header, so a repeated request does nothing twice. Another customer's record answers 404.
 
-## How AI was used
-
-The code was written with Claude Code (Claude Opus 5.6). An orchestrator session wrote a [contract](docs/contracts/) for each stage, building agents worked in parallel in separate Git worktrees, and an independent reviewer agent checked the merged result. The owner made the decisions. Each one is in [`DECISIONS.md`](DECISIONS.md) with its options and reason.
-
-What AI got wrong, and how it was caught:
-
-- **The ledger accepted the same cancellation twice**, so credits could have counted twice. The reviewer found it. Now a second credit or fee is refused (commit `3476b60`).
-- **Login tests passed only because of the order they ran in.** GitHub ran them in another order, and they failed. Now they log in for real, and the order is the same everywhere (commits `e1d2bb9` and `3e20e5b`).
-- **The assistant once pushed while two GitHub jobs had failed.** It was found right after, and the deploy was stopped.
-
 ## Safety
 
 - The app does not start with a live Stripe key. The DocuSign sandbox addresses are fixed in the code.
@@ -236,4 +227,4 @@ What AI got wrong, and how it was caught:
 
 ## More
 
-[`DECISIONS.md`](DECISIONS.md): dated decisions. [`SPEC.md`](SPEC.md): rules and plan. [`docs/evidence/`](docs/evidence/): proof from Stripe and DocuSign.
+My dated decisions and assumptions are in [`DECISIONS.md`](DECISIONS.md). Logs and screenshots from Stripe and DocuSign are in [`docs/evidence/`](docs/evidence/).

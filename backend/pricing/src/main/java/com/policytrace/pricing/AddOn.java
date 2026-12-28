@@ -2,7 +2,7 @@ package com.policytrace.pricing;
 
 import java.math.BigDecimal;
 
-/** Extra coverages with a fixed yearly price. Fictional prices (SPEC 3). */
+/** Extra coverages with a fixed yearly price. Fictional prices. */
 public enum AddOn {
 
 	HIRED_AUTO("Hired and non-owned auto", "1825.00"), LIQUOR_LIABILITY("Liquor liability", "1200.00");

@@ -11,7 +11,7 @@ import org.junit.jupiter.api.function.Executable;
 /** Short names for the values that most examples use. */
 final class TestValues {
 
-	/** The term of the SPEC examples: Jan 1, 2026 to Jan 1, 2027, 365 days. */
+	/** The term of the examples: Jan 1, 2026 to Jan 1, 2027, 365 days. */
 	static final Term YEAR_2026 = new Term(LocalDate.of(2026, 1, 1), LocalDate.of(2027, 1, 1));
 
 	/** Jun 1, 2027 to Jun 1, 2028, 366 days, because Feb 29, 2028 is inside. */

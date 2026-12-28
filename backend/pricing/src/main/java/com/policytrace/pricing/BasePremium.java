@@ -2,7 +2,7 @@ package com.policytrace.pricing;
 
 import java.math.BigDecimal;
 
-/** The yearly price of the general liability coverage: sales / 1,000 x rate x limit factor (SPEC 3). */
+/** The yearly price of the general liability coverage: sales / 1,000 x rate x limit factor. */
 public record BasePremium(BigDecimal annualSales, BigDecimal ratePerThousand, BigDecimal limitFactor,
 		BigDecimal unrounded, BigDecimal yearlyPrice) {
 

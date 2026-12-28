@@ -10,12 +10,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** SPEC 3: sales / 1,000 x rate x limit factor, rounded once. */
+/** Sales / 1,000 x rate x limit factor, rounded once. */
 class BasePremiumTest {
 
 	@ParameterizedTest(name = "{1} with {0} of sales, {2}: {3}")
 	@CsvSource(textBlock = """
-			# SPEC 15
+			# Reference examples
 			500000.00, SHOP, ONE_MILLION, 1825.00
 			500000.00, BAKERY, ONE_MILLION, 3650.00
 			500000.00, RESTAURANT, ONE_MILLION, 7300.00

@@ -19,7 +19,7 @@ import com.policytrace.fake.FakeStripe.SignedMessage;
 import com.policytrace.ledger.Ledger;
 
 /**
- * The policy of SPEC 4.6: Jan 1, 2026 to Jan 1, 2027, a main cover of $3,650.00 a year, paid with a Visa card. Days
+ * One policy: Jan 1, 2026 to Jan 1, 2027, a main cover of $3,650.00 a year, paid with a Visa card. Days
  * are counted from its start, so Jun 15 is day 165. Everything goes through the real API.
  */
 public class RefundStory extends ChangeStory {

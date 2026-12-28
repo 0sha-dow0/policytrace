@@ -2,7 +2,7 @@ package com.policytrace.pricing;
 
 import java.math.BigDecimal;
 
-/** The most the policy pays out, and how much it changes the price (SPEC 3). */
+/** The most the policy pays out, and how much it changes the price. */
 public enum CoverageLimit {
 
 	ONE_MILLION("1000000.00", "1.0"), TWO_MILLION("2000000.00", "1.2");

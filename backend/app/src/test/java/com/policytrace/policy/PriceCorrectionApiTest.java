@@ -28,7 +28,7 @@ import com.policytrace.payment.PaymentGateway.PageState;
 
 import tools.jackson.databind.JsonNode;
 
-/** SPEC 4.4, rule 5: the sales, the business type or the limit were wrong. The customer starts as a restaurant. */
+/** The sales, the business type or the limit were wrong. The customer starts as a restaurant. */
 @InJuly2026
 class PriceCorrectionApiTest {
 
@@ -145,7 +145,7 @@ class PriceCorrectionApiTest {
 		assertThat(settlement.calls()).isEmpty();
 	}
 
-	/** SPEC 4.3: Stripe takes nothing under $0.50, so it waits for the next payment. */
+	/** Stripe takes nothing under $0.50, so it waits for the next payment. */
 	@Test
 	void threeCentsAreTooSmallToPay() {
 		ChangeStory story = new ChangeStory(port, docusign, stripe).active();

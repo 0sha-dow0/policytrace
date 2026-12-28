@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 import com.policytrace.pricing.RefundPlan.Paid;
 import com.policytrace.pricing.RefundPlan.Part;
 
-/** Where the money goes back to (SPEC 4.8). */
+/** Where the money goes back to. */
 class RefundPlanTest {
 
 	@Test

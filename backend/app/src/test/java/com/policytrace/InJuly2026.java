@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Primary;
 import com.policytrace.policy.RecordingSettlement;
 
 /**
- * The whole app, on July 6, 2026. So tests can use the dates and amounts of SPEC, whatever day it really is. Time
+ * The whole app, on July 6, 2026. So tests can use the dates and amounts of the examples, whatever day it really is. Time
  * goes on from there, so entries keep their order. It also writes down when the settlement was called.
  */
 @Target(ElementType.TYPE)

@@ -36,7 +36,7 @@ import com.policytrace.payment.PaymentGateway.PageState;
 
 import tools.jackson.databind.JsonNode;
 
-/** SPEC 4.4: the date of an added coverage was wrong. The main cover costs $7,300.00 a year here. */
+/** The date of an added coverage was wrong. The main cover costs $7,300.00 a year here. */
 @InJuly2026
 class DateCorrectionApiTest {
 
@@ -206,7 +206,7 @@ class DateCorrectionApiTest {
 		assertThat(account(page)).isEqualTo("due 1035.00, credit 0.00, in progress 0.00");
 	}
 
-	/** SPEC 9, rule 3. The customer paid at Stripe, but we have not heard of it. */
+	/** The customer paid at Stripe, but we have not heard of it. */
 	@Test
 	void aCustomerWhoWasFasterHasPaidAndOwesOnlyTheDifference() {
 		ChangeStory story = new ChangeStory(port, docusign, stripe).active().added(AUTO, "2026-06-15");
@@ -232,7 +232,6 @@ class DateCorrectionApiTest {
 		assertThat(account(page)).isEqualTo("due 0.00, credit 825.00, in progress 0.00");
 	}
 
-	/** SPEC 9, rule 4. */
 	@Test
 	void whenStripeDoesNotAnswerNothingChanges() {
 		ChangeStory story = new ChangeStory(port, docusign, stripe).active().added(AUTO, "2026-06-15");

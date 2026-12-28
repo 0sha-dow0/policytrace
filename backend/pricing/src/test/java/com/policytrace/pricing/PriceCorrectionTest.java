@@ -15,10 +15,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** SPEC 4.4, rule 5: take back the latest charge, then charge the same days at the right yearly price. */
+/** Take back the latest charge, then charge the same days at the right yearly price. */
 class PriceCorrectionTest {
 
-	/** The prices of SPEC 15 for $500,000 of sales. */
+	/** The prices for $500,000 of sales. */
 	@ParameterizedTest(name = "from {0} to {1} a year: {2}")
 	@CsvSource(textBlock = """
 			# Bakery, $1M limit, sales $600,000 instead of $500,000, and back

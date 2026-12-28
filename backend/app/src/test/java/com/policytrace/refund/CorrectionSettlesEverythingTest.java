@@ -32,8 +32,8 @@ import com.policytrace.fake.FakeStripe;
 import com.policytrace.payment.PaymentGateway.RefundState;
 
 /**
- * A correction puts everything right that depends on the charge: every row of the table in SPEC 4.4, rule 7, and
- * SPEC 4.7. Each correction and cancellation is previewed first, and the result must be what the preview said.
+ * A correction puts everything right that depends on the charge, also on a cancelled policy.
+ * Each correction and cancellation is previewed first, and the result must be what the preview said.
  * After each, the statement must add up.
  */
 @InJuly2026
@@ -205,7 +205,7 @@ class CorrectionSettlesEverythingTest {
 
 	// The policy is cancelled
 
-	/** The case of SPEC 4.7: the add-on seemed not to have started, but it had. */
+	/** The add-on seemed not to have started, but it had. */
 	@Test
 	void onACancelledPolicyTheCreditAndTheFeeAreCalculatedAgain() {
 		paidAddOnFrom(JUN_15);

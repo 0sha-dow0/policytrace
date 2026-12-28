@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** SPEC 4.1: every policy runs one year and the end date is not covered. */
+/** Every policy runs one year and the end date is not covered. */
 class TermTest {
 
 	@ParameterizedTest(name = "{0} to {1} is {2} days")

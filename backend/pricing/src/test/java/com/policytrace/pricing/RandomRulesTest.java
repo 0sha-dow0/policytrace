@@ -19,7 +19,7 @@ import com.policytrace.pricing.PolicyHistory.Coverage;
 import com.policytrace.pricing.PolicyHistory.Entry;
 
 /**
- * SPEC 15: rules that must hold for every history, tried on random ones. The expected amounts are worked out here a
+ * Rules that must hold for every history, tried on random ones. The expected amounts are worked out here a
  * second time in whole cents, without the pricing classes, so a mistake there cannot hide itself.
  */
 class RandomRulesTest {

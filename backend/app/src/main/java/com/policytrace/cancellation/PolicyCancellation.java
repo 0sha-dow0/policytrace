@@ -34,7 +34,7 @@ import com.policytrace.web.ApiException;
 import com.policytrace.web.IdempotencyKeys;
 import com.policytrace.web.RequestKey;
 
-/** Ends an active policy before its end date (SPEC 4.6). */
+/** Ends an active policy before its end date. */
 @Service
 public class PolicyCancellation {
 

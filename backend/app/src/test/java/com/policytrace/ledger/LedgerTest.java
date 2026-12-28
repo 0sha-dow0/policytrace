@@ -59,7 +59,7 @@ class LedgerTest {
 
 	static final Term YEAR_2026 = Term.oneYearFrom(JAN_1);
 
-	/** The $1,825.00 add-on, with the amounts of SPEC 15 written out. */
+	/** The $1,825.00 add-on, with the amounts written out. */
 	static final Calculation FROM_JUN_8 = proration(207, JUN_8, "1035.0000000000", "1035.00");
 
 	static final Calculation FROM_JUN_15 = proration(200, JUN_15, "1000.0000000000", "1000.00");
@@ -136,7 +136,7 @@ class LedgerTest {
 		assertThat(ledger.latestCharge(addOn)).as("a credit is not a charge").contains(charge);
 	}
 
-	/** SPEC 4.4: paid from Jun 15, corrected to Jun 8, and then corrected once more. */
+	/** Paid from Jun 15, corrected to Jun 8, and then corrected once more. */
 	@Test
 	void aCorrectionReversesTheLatestChargeAndNeverTheFirst() {
 		LedgerEntry first = addedFromJun15();
@@ -292,7 +292,7 @@ class LedgerTest {
 		assertThat(openTotal()).isEqualTo("46.00");
 	}
 
-	/** SPEC 4.7. The customer cancels on Mar 1. Later it turns out that the add-on started on Feb 1, not Jun 15. */
+	/** The customer cancels on Mar 1. Later it turns out that the add-on started on Feb 1, not Jun 15. */
 	@Test
 	void aCorrectionAfterACancellationReplacesTheCreditAndTheFee() {
 		long base = policy.coverage("GENERAL_LIABILITY", new BigDecimal("3650.00"));

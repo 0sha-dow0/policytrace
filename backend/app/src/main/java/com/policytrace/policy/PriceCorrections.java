@@ -20,7 +20,7 @@ import com.policytrace.pricing.PriceCorrection;
 import com.policytrace.pricing.Total;
 import com.policytrace.web.ApiException;
 
-/** Works out what happens when the yearly sales, the business type or the limit were wrong (SPEC 4.4, rule 5). */
+/** Works out what happens when the yearly sales, the business type or the limit were wrong. */
 @Component
 class PriceCorrections {
 

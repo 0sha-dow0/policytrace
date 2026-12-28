@@ -3,7 +3,7 @@ package com.policytrace.pricing;
 import java.math.BigDecimal;
 import java.util.List;
 
-/** What a policy owes right now (SPEC 4.2 and 4.3). */
+/** What a policy owes right now. */
 public record AccountSummary(BigDecimal balance, BigDecimal open, BigDecimal inProgress) {
 
 	public AccountSummary {

@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.Month;
 import java.time.temporal.ChronoUnit;
 
-/** The days a policy covers. The end date itself is not covered (SPEC 4.1). */
+/** The days a policy covers. The end date itself is not covered. */
 public record Term(LocalDate start, LocalDate end) {
 
 	public Term {

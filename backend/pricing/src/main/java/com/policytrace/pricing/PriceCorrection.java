@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 /**
  * Changing the yearly price of a coverage, because the sales, the business type or the limit were wrong: take back
- * the latest charge, then charge the same days again (SPEC 4.4).
+ * the latest charge, then charge the same days again.
  */
 public record PriceCorrection(Charge reversal, Charge rebill, BigDecimal difference) {
 

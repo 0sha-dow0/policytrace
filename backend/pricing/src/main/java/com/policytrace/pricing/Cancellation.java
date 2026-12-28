@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The credits, and maybe a fee, when a policy is cancelled (SPEC 4.6). The total is the sum of these lines, so it is
+ * The credits, and maybe a fee, when a policy is cancelled. The total is the sum of these lines, so it is
  * negative when money goes back to the customer.
  */
 public record Cancellation(List<CoverageCredit> credits, Optional<Charge> fee, BigDecimal total) {

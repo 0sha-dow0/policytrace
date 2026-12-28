@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Which payments a refund goes back to (SPEC 4.8). Stripe returns money payment by payment and never more than was
+ * Which payments a refund goes back to. Stripe returns money payment by payment and never more than was
  * paid, so a card can take what was paid with it minus what already went back. Payments are in order, oldest first.
  */
 public final class RefundPlan {
